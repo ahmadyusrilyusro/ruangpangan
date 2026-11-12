@@ -1,0 +1,130 @@
+'use strict';
+/* Modul direktori (Jadwal, Project, Event, Struktur, Kepengurusan, Alumni) — didefinisikan lewat konfigurasi;
+   tabel relasional, validasi, audit, dan RBAC dibuat generik. */
+const express = require('express');
+const { db, q, q1, run, tx, nextCode, nowStr, audit } = require('./db');
+const { HttpError, bad, str, dateOnly } = require('./logic');
+
+const T = (k, label, t = 'text', o = {}) => ({ k, label, t, ...o });
+const STAT_PRJ = ['Perencanaan', 'Berjalan', 'Selesai', 'Ditunda', 'Dibatalkan'];
+const STAT_EVT = ['Direncanakan', 'Selesai', 'Dibatalkan'];
+const OPS = ['admin', 'staff'];
+
+const MODS = {
+  project: { table: 'projects', code: 'PRJ', label: 'Direktori Project', singular: 'Project', write: OPS, search: ['name', 'theme', 'location', 'pic'], order: 'start_date DESC, id DESC',
+    fields: [T('name', 'Nama project', 'text', { req: 1, max: 150, full: 1 }), T('theme', 'Tema / program', 'text', { max: 100 }), T('status', 'Status', 'enum', { opts: STAT_PRJ, def: 'Perencanaan', req: 1 }),
+      T('start_date', 'Tanggal mulai', 'date', { req: 1 }), T('end_date', 'Tanggal selesai', 'date'), T('location', 'Lokasi', 'text', { max: 200 }), T('pic', 'Penanggung jawab (PIC)', 'text', { max: 100 }),
+      T('partner_id', 'Mitra terkait', 'ref', { ref: { mod: 'partners' } }), T('target_beneficiaries', 'Target penerima manfaat', 'int'), T('volunteers_count', 'Jumlah relawan', 'int'), T('description', 'Deskripsi', 'longtext', { full: 1 })],
+    list: ['code', 'name', 'theme', 'start_date', 'location', 'pic', 'status'], filters: [{ k: 'status' }] },
+  jadwal: { table: 'schedules', code: 'JDW', label: 'Jadwal Kegiatan', singular: 'Kegiatan', write: OPS, search: ['title', 'location', 'pic'], dateField: 'start_at', order: 'start_at DESC, id DESC',
+    fields: [T('title', 'Nama kegiatan', 'text', { req: 1, max: 150, full: 1 }), T('activity_type', 'Jenis kegiatan', 'enum', { opts: ['Rapat', 'Penjemputan Surplus', 'Distribusi', 'Pelatihan', 'Event', 'Lainnya'], req: 1 }), T('status', 'Status', 'enum', { opts: ['Direncanakan', 'Berlangsung', 'Selesai', 'Dibatalkan'], def: 'Direncanakan', req: 1 }),
+      T('start_at', 'Mulai', 'datetime', { req: 1 }), T('end_at', 'Selesai', 'datetime'), T('location', 'Lokasi', 'text', { max: 200 }), T('pic', 'Penanggung jawab (PIC)', 'text', { max: 100 }),
+      T('project_id', 'Project terkait', 'ref', { ref: { mod: 'project' } }), T('description', 'Deskripsi', 'longtext', { full: 1 })],
+    list: ['code', 'title', 'activity_type', 'start_at', 'location', 'pic', 'status'], filters: [{ k: 'activity_type' }, { k: 'status' }], when: true },
+  event: { table: 'events', code: 'EVT', label: 'Direktori Event', singular: 'Event', write: OPS, search: ['name', 'location', 'organizer'], order: 'event_date DESC, id DESC',
+    fields: [T('name', 'Nama event', 'text', { req: 1, max: 150, full: 1 }), T('event_type', 'Jenis event', 'enum', { opts: ['Internal', 'Eksternal', 'Publik', 'Kolaborasi'], req: 1 }), T('status', 'Status', 'enum', { opts: STAT_EVT, def: 'Direncanakan', req: 1 }),
+      T('event_date', 'Tanggal', 'date', { req: 1 }), T('end_date', 'Tanggal selesai', 'date'), T('location', 'Lokasi', 'text', { max: 200 }), T('organizer', 'Penyelenggara', 'text', { max: 150 }),
+      T('participants', 'Jumlah peserta', 'int'), T('project_id', 'Project terkait', 'ref', { ref: { mod: 'project' } }), T('doc_url', 'Tautan dokumentasi', 'url', { max: 300 }), T('description', 'Deskripsi', 'longtext', { full: 1 })],
+    list: ['code', 'name', 'event_type', 'event_date', 'location', 'participants', 'status'], filters: [{ k: 'event_type' }, { k: 'status' }] },
+  struktur: { table: 'org_members', code: 'STR', label: 'Struktur Organisasi', singular: 'Anggota', write: ['admin'], search: ['name', 'position', 'division'], order: 'division, name', tree: true,
+    fields: [T('name', 'Nama', 'text', { req: 1, max: 120 }), T('position', 'Jabatan', 'text', { req: 1, max: 120 }), T('division', 'Divisi / bidang', 'text', { max: 100 }),
+      T('parent_id', 'Atasan langsung', 'ref', { ref: { mod: 'struktur' } }), T('period', 'Periode', 'text', { max: 30, hint: 'mis. 2025–2026' }), T('phone', 'Telepon', 'text', { max: 30 }), T('email', 'Email', 'email', { max: 120 }),
+      T('status', 'Status', 'enum', { opts: ['Aktif', 'Nonaktif'], def: 'Aktif', req: 1 }), T('notes', 'Catatan', 'longtext', { full: 1 })],
+    list: ['code', 'name', 'position', 'division', 'parent_id', 'period', 'status'], filters: [{ k: 'status' }, { k: 'division', distinct: 1 }] },
+  kepengurusan: { table: 'leadership', code: 'KPG', label: 'Riwayat Kepengurusan', singular: 'Riwayat', write: ['admin'], search: ['person_name', 'position', 'division', 'period_label'], order: 'period_label DESC, id',
+    fields: [T('period_label', 'Periode kepengurusan', 'text', { req: 1, max: 30, hint: 'mis. 2024–2025' }), T('person_name', 'Nama', 'text', { req: 1, max: 120 }), T('position', 'Jabatan', 'text', { req: 1, max: 120 }), T('division', 'Divisi / bidang', 'text', { max: 100 }),
+      T('start_date', 'Tanggal mulai', 'date'), T('end_date', 'Tanggal berakhir', 'date'), T('notes', 'Catatan', 'longtext', { full: 1 })],
+    list: ['code', 'period_label', 'person_name', 'position', 'division', 'start_date', 'end_date'], filters: [{ k: 'period_label', distinct: 1 }, { k: 'division', distinct: 1 }] },
+  alumni: { table: 'alumni', code: 'ALM', label: 'Direktori Alumni', singular: 'Alumni', write: ['admin'], search: ['name', 'division', 'current_job', 'city', 'batch'], order: 'batch DESC, name',
+    fields: [T('name', 'Nama', 'text', { req: 1, max: 120 }), T('batch', 'Angkatan', 'text', { max: 30, hint: 'mis. 2022' }), T('division', 'Divisi terakhir', 'text', { max: 100 }), T('last_position', 'Jabatan terakhir', 'text', { max: 120 }),
+      T('start_year', 'Tahun bergabung', 'int'), T('end_year', 'Tahun selesai', 'int'), T('current_job', 'Pekerjaan / instansi saat ini', 'text', { max: 200 }), T('city', 'Kota', 'text', { max: 80 }),
+      T('phone', 'Telepon', 'text', { max: 30 }), T('email', 'Email', 'email', { max: 120 }), T('notes', 'Catatan', 'longtext', { full: 1 })],
+    list: ['code', 'name', 'batch', 'division', 'last_position', 'current_job', 'city'], filters: [{ k: 'batch', distinct: 1 }, { k: 'division', distinct: 1 }] },
+};
+const REF_TABLE = { partners: ['partners', 'name'], project: ['projects', 'name'], struktur: ['org_members', 'name'] };
+
+/* skema */
+const sqlType = (t) => (t === 'int' || t === 'ref' ? 'INTEGER' : 'TEXT');
+for (const m of Object.values(MODS)) {
+  db.exec(`CREATE TABLE IF NOT EXISTS ${m.table}(id INTEGER PRIMARY KEY, code TEXT UNIQUE NOT NULL, ${m.fields.map((f) => `${f.k} ${sqlType(f.t)}`).join(', ')},
+    created_by INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`);
+  const df = m.dateField || m.fields.find((f) => f.t === 'date')?.k; if (df) db.exec(`CREATE INDEX IF NOT EXISTS ix_${m.table}_date ON ${m.table}(${df})`);
+}
+for (const m of Object.values(MODS)) for (const f of m.fields) if (f.t === 'enum') f.opts = f.opts;
+
+function clean(m, body, id = 0) {
+  const o = {};
+  for (const f of m.fields) {
+    let v = body[f.k]; v = v === '' || v == null ? null : v;
+    if (v == null && f.def && !id) v = f.def;
+    if (v == null) { if (f.req) throw bad(`${f.label} wajib diisi`); o[f.k] = null; continue; }
+    switch (f.t) {
+      case 'text': case 'longtext': o[f.k] = str(v, f.t === 'longtext' ? 2000 : f.max || 200); break;
+      case 'enum': if (!f.opts.includes(v)) throw bad(`${f.label} tidak valid`); o[f.k] = v; break;
+      case 'date': o[f.k] = dateOnly(v, f.label, true); break;
+      case 'datetime': { const s = str(v, 19); if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(s) || isNaN(Date.parse(s))) throw bad(`${f.label} tidak valid`); o[f.k] = s.length === 16 ? s + ':00' : s; break; }
+      case 'int': { const n = Number(v); if (!Number.isInteger(n) || n < 0 || n > 1e9) throw bad(`${f.label} harus berupa bilangan bulat ≥ 0`); o[f.k] = n; break; }
+      case 'email': { const e = str(v, 120); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw bad('Format email tidak valid'); o[f.k] = e; break; }
+      case 'url': { const u = str(v, 300); if (!/^https?:\/\/\S+$/i.test(u)) throw bad(`${f.label} harus diawali http:// atau https://`); o[f.k] = u; break; }
+      case 'ref': { const n = Number(v); const [tb] = REF_TABLE[f.ref.mod]; if (!q1(`SELECT 1 FROM ${tb} WHERE id=?`, n)) throw bad(`${f.label} tidak ditemukan`); if (f.ref.mod === 'struktur' && id && n === id) throw bad('Atasan tidak boleh diri sendiri'); o[f.k] = n; break; }
+    }
+  }
+  for (const f of m.fields) if (f.t === 'date' || f.t === 'datetime') { /* urutan tanggal */ }
+  if (m.table === 'projects' && o.end_date && o.end_date < o.start_date) throw bad('Tanggal selesai tidak boleh sebelum tanggal mulai');
+  if (m.table === 'events' && o.end_date && o.end_date < o.event_date) throw bad('Tanggal selesai tidak boleh sebelum tanggal mulai');
+  if (m.table === 'schedules' && o.end_at && o.end_at < o.start_at) throw bad('Waktu selesai tidak boleh sebelum waktu mulai');
+  if (m.table === 'alumni' && o.start_year && o.end_year && o.end_year < o.start_year) throw bad('Tahun selesai tidak boleh sebelum tahun bergabung');
+  if (m.table === 'org_members' && id && o.parent_id) { // cegah siklus
+    let p = o.parent_id; for (let i = 0; i < 50 && p; i++) { if (p === id) throw bad('Atasan menyebabkan siklus struktur'); p = q1('SELECT parent_id FROM org_members WHERE id=?', p)?.parent_id; }
+  }
+  return o;
+}
+const like = (s) => '%' + String(s).replace(/[\\%_]/g, (c) => '\\' + c) + '%';
+const refSel = (m) => m.fields.filter((f) => f.t === 'ref').map((f) => { const [tb, lb] = REF_TABLE[f.ref.mod]; return `(SELECT ${lb} FROM ${tb} WHERE id=t.${f.k}) AS ${f.k}_label`; });
+
+module.exports = function directories({ auth, idem }) {
+  const r = express.Router();
+  r.use(auth);
+  r.get('/meta', (req, res) => res.json(Object.fromEntries(Object.entries(MODS).map(([k, m]) => [k, { label: m.label, singular: m.singular, fields: m.fields, list: m.list, filters: m.filters, when: !!m.when, tree: !!m.tree, canWrite: m.write.includes(req.user.role) }]))));
+  const mod = (req) => { const m = MODS[req.params.mod]; if (!m) throw new HttpError(404, 'Modul tidak ditemukan'); return m; };
+  const writer = (req, m) => { if (!m.write.includes(req.user.role)) throw new HttpError(403, 'Anda tidak memiliki izin untuk tindakan ini'); };
+
+  r.get('/:mod/distinct/:k', (req, res) => { const m = mod(req); if (!m.fields.some((f) => f.k === req.params.k)) throw bad('Kolom tidak valid'); res.json(q(`SELECT DISTINCT ${req.params.k} v FROM ${m.table} WHERE ${req.params.k} IS NOT NULL AND ${req.params.k}<>'' ORDER BY 1`).map((x) => x.v)); });
+  r.get('/:mod', (req, res) => {
+    const m = mod(req); let w = 'WHERE 1=1'; const a = [];
+    if (req.query.q) { w += ' AND (' + m.search.map((c) => `t.${c} LIKE ? ESCAPE '\\'`).join(' OR ') + ')'; m.search.forEach(() => a.push(like(req.query.q))); }
+    for (const f of m.filters || []) if (req.query[f.k]) { w += ` AND t.${f.k}=?`; a.push(req.query[f.k]); }
+    let order = m.order;
+    if (m.dateField) {
+      const now = nowStr();
+      if (req.query.when === 'upcoming') { w += ` AND t.${m.dateField}>=?`; a.push(now); order = `${m.dateField} ASC, id`; } else if (req.query.when === 'past') { w += ` AND t.${m.dateField}<?`; a.push(now); }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.from || '')) { w += ` AND substr(t.${m.dateField},1,10)>=?`; a.push(req.query.from); }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.to || '')) { w += ` AND substr(t.${m.dateField},1,10)<=?`; a.push(req.query.to); }
+    }
+    const all = req.query.all === '1'; const limit = all ? 500 : Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 10)); const p = all ? 1 : Math.max(1, parseInt(req.query.page, 10) || 1);
+    const total = q1(`SELECT COUNT(*) c FROM ${m.table} t ${w}`, ...a).c;
+    const rows = q(`SELECT t.*${refSel(m).map((x) => ', ' + x).join('')} FROM ${m.table} t ${w} ORDER BY ${order.replace(/\b(start_at|start_date|event_date|period_label|batch|division|name)\b/g, 't.$1')} LIMIT ${limit} OFFSET ${(p - 1) * limit}`, ...a);
+    res.json({ rows, total, page: p, pages: Math.max(1, Math.ceil(total / limit)), limit });
+  });
+  r.get('/:mod/:id', (req, res) => {
+    const m = mod(req); const row = q1(`SELECT t.*${refSel(m).map((x) => ', ' + x).join('')} FROM ${m.table} t WHERE t.id=?`, req.params.id); if (!row) throw new HttpError(404, 'Data tidak ditemukan');
+    res.json(row);
+  });
+  r.post('/:mod', idem, (req, res) => {
+    const m = mod(req); writer(req, m); const d = clean(m, req.body); const t = nowStr(); const keys = m.fields.map((f) => f.k);
+    const out = tx(() => {
+      const code = nextCode(m.code);
+      const id = Number(run(`INSERT INTO ${m.table}(code,${keys.join(',')},created_by,created_at,updated_at) VALUES(?,${keys.map(() => '?').join(',')},?,?,?)`, code, ...keys.map((k) => d[k]), req.user.id, t, t).lastInsertRowid);
+      audit(req.user, 'BUAT', m.label.toLowerCase(), code, d[keys[0]], req.ip); return { id, code };
+    });
+    res.status(201).json(out);
+  });
+  r.put('/:mod/:id', (req, res) => {
+    const m = mod(req); writer(req, m); const cur = q1(`SELECT * FROM ${m.table} WHERE id=?`, req.params.id); if (!cur) throw new HttpError(404, 'Data tidak ditemukan');
+    const d = clean(m, req.body, cur.id); const keys = m.fields.map((f) => f.k);
+    run(`UPDATE ${m.table} SET ${keys.map((k) => k + '=?').join(',')}, updated_at=? WHERE id=?`, ...keys.map((k) => d[k]), nowStr(), cur.id);
+    audit(req.user, 'UBAH', m.label.toLowerCase(), cur.code, d[keys[0]], req.ip); res.json({ id: cur.id, code: cur.code });
+  });
+  return r;
+};
+module.exports.MODS = MODS;

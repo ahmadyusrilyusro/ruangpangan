@@ -139,3 +139,26 @@ test('dashboard kumulatif: rekap resmi + transaksi sesudah tanggal batas', async
   c = (await call('GET', '/api/dashboard?range=year')).body.cumulative; assert.equal(c.live.portions, 25); assert.equal(c.portions.value, 40825);
   assert.equal((await put({ factor_co2e: 'abc' })).status, 400);
 });
+
+test('modul direktori: CRUD, validasi, RBAC, siklus struktur, project masuk dashboard', async () => {
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const meta = (await call('GET', '/api/dir/meta')).body; assert.deepEqual(Object.keys(meta).sort(), ['alumni', 'event', 'jadwal', 'kepengurusan', 'project', 'struktur']);
+  assert.equal((await call('POST', '/api/dir/project', { name: 'X' })).status, 400, 'tanggal mulai wajib');
+  assert.equal((await call('POST', '/api/dir/project', { name: 'X', start_date: '2026-12-02', end_date: '2026-12-01' })).status, 400);
+  const p = await call('POST', '/api/dir/project', { name: 'Bagi Pangan Desember', theme: 'Food Rescue', start_date: '2026-12-01', pic: 'Rina', partner_id: ctx.partner }); assert.equal(p.status, 201); assert.match(p.body.code, /^PRJ-\d{4}$/);
+  assert.equal((await call('POST', '/api/dir/project', { name: 'Y', start_date: '2026-12-01', partner_id: 99999 })).status, 400, 'ref harus ada');
+  const c = (await call('GET', '/api/dashboard?range=year')).body.cumulative; assert.equal(c.live.projects, 1); assert.equal(c.projects.value, 2001);
+  const j = await call('POST', '/api/dir/jadwal', { title: 'Rapat', activity_type: 'Rapat', start_at: '2099-01-01T10:00', project_id: p.body.id }); assert.equal(j.status, 201);
+  assert.equal((await call('GET', '/api/dir/jadwal?when=upcoming')).body.total, 1); assert.equal((await call('GET', '/api/dir/jadwal?when=past')).body.total, 0);
+  assert.equal((await call('GET', '/api/dir/jadwal?q=Rapat')).body.rows[0].project_id_label, 'Bagi Pangan Desember');
+  const a = await call('POST', '/api/dir/struktur', { name: 'Ketua', position: 'Ketua', status: 'Aktif' }); const b = await call('POST', '/api/dir/struktur', { name: 'Sekretaris', position: 'Sekretaris', parent_id: a.body.id });
+  assert.equal((await call('PUT', '/api/dir/struktur/' + a.body.id, { name: 'Ketua', position: 'Ketua', status: 'Aktif', parent_id: b.body.id })).status, 400, 'siklus ditolak');
+  assert.equal((await call('POST', '/api/dir/alumni', { name: 'Budi', email: 'bukan-email' })).status, 400);
+  assert.equal((await call('POST', '/api/dir/event', { name: 'E', event_type: 'Publik', event_date: '2026-12-05', doc_url: 'javascript:alert(1)' })).status, 400, 'url harus http(s)');
+  await call('POST', '/api/auth/login', { username: 'staff1', password: 'password1' });
+  assert.equal((await call('POST', '/api/dir/project', { name: 'Staf', start_date: '2026-12-03' })).status, 201, 'staf boleh project');
+  assert.equal((await call('POST', '/api/dir/alumni', { name: 'Z' })).status, 403, 'alumni khusus admin');
+  await call('POST', '/api/auth/login', { username: 'viewer1', password: 'password1' });
+  assert.equal((await call('POST', '/api/dir/project', { name: 'V', start_date: '2026-12-03' })).status, 403);
+  assert.equal((await call('GET', '/api/dir/project')).body.total, 2);
+});

@@ -7,7 +7,7 @@ const sv = (s) => (s.type === 'kg' ? fmtNum(s.value) + ' <small>kg</small>' : s.
 export default async function (el) {
   const L = await lookups(); const y = jakartaNow().date.slice(0, 4);
   const f = { type: 'impact', from: `${y}-01-01`, to: jakartaNow().date, partner: '', category: '', beneficiary: '' };
-  el.innerHTML = `<div class="pagehead"><div><h2>Laporan &amp; Pengukuran Dampak</h2><p>Ringkasan operasional dan dampak sosial dengan periode yang konsisten.</p></div></div>
+  el.innerHTML = `<div class="pagehead"><div><h2>Lapor Dampak</h2><p>Ringkasan operasional dan dampak sosial dengan periode yang konsisten.</p></div></div>
     <div class="tabs" id="tabs">${TABS.map(([v, l]) => `<button data-t="${v}">${l}</button>`).join('')}</div>
     <div class="toolbar"><div><label class="f">Dari tanggal</label><input type="date" class="in" id="rf" value="${f.from}"></div><div><label class="f">Sampai</label><input type="date" class="in" id="rt" value="${f.to}"></div>
       <div><label class="f">Mitra</label><select class="in" id="rp">${opts(L.partners.map((p) => [p.id, p.name]), '', 'Semua mitra')}</select></div>

@@ -41,6 +41,13 @@ const ICONS = {
   trend: '<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>',
   check: '<polyline points="20 6 9 17 4 12"/>',
   image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+  folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+  sitemap: '<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-5h14v5"/>',
+  flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  award: '<circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>',
+  user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
   percent: '<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
 };
 export const icon = (n) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
@@ -99,7 +106,7 @@ export async function busy(btn, fn) {
 
 /* ---------- komponen ---------- */
 const BADGE = { 'Aktif': 'b-ok', 'Nonaktif': 'b-gray', 'Selesai': 'b-ok', 'Dibatalkan': 'b-err', 'Tersedia': 'b-ok', 'Terdistribusi Sebagian': 'b-part', 'Hampir Kedaluwarsa': 'b-warn', 'Kedaluwarsa': 'b-err',
-  'Habis Terdistribusi': 'b-gray', 'Ditahan / Belum Disetujui': 'b-gold', 'Lulus': 'b-ok', 'Menunggu': 'b-gold', 'Tidak Lulus': 'b-err' };
+  'Habis Terdistribusi': 'b-gray', 'Ditahan / Belum Disetujui': 'b-gold', 'Perencanaan': 'b-gold', 'Berjalan': 'b-part', 'Ditunda': 'b-warn', 'Direncanakan': 'b-gold', 'Berlangsung': 'b-part', 'Internal': 'b-gray', 'Eksternal': 'b-part', 'Publik': 'b-ok', 'Kolaborasi': 'b-gold', 'Lulus': 'b-ok', 'Menunggu': 'b-gold', 'Tidak Lulus': 'b-err' };
 export const badge = (s) => `<span class="badge ${BADGE[s] || 'b-gray'}">${esc(s)}</span>`;
 export const opts = (list, sel, ph) => (ph != null ? `<option value="">${esc(ph)}</option>` : '') + list.map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}"${String(v) === String(sel) ? ' selected' : ''}>${esc(l)}</option>`; }).join('');
 export const field = (label, inner, { req = false, cls = '', hint = '' } = {}) => `<div class="${cls}"><label class="f">${esc(label)}${req ? ' <span class="req">*</span>' : ''}</label>${inner}${hint ? `<div class="hint">${esc(hint)}</div>` : ''}</div>`;

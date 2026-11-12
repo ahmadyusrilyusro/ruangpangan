@@ -31,9 +31,13 @@ Aktif otomatis bila `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` diisi; tombol 
 
 Keamanan: Authorization Code + PKCE (S256), `state` dan `nonce`, klaim `iss`/`aud`/`exp`/`email_verified` divalidasi, percobaan masuk (berhasil/ditolak) tercatat di audit log.
 
-## Modul
+## Modul (sidebar)
 
-Dashboard · Penerimaan Surplus · Distribusi Surplus · Manajemen Stok · Data Mitra · Penerima Manfaat · Data Makanan · Laporan (Dampak, Penerimaan, Distribusi, Stok; ekspor `.xlsx`/`.pdf`/`.csv`) · Pengaturan (profil, pengguna, aplikasi, jejak audit).
+- **Berdampak:** Dashboard Dampak · Jadwal Kegiatan · Direktori Project · Direktori Mitra · Lapor Dampak (ekspor `.xlsx`/`.pdf`/`.csv`). Submenu *Operasional Pangan*: Penerimaan Surplus, Distribusi Surplus, Manajemen Stok, Penerima Manfaat, Data Makanan.
+- **Bertumbuh:** Struktur Organisasi (daftar + bagan hierarki) · Direktori Event · Riwayat Kepengurusan · Direktori Alumni.
+- **Profile & Setting:** Profile (akun, kata sandi) · Settings (pengguna, aplikasi, capaian historis, jejak audit; khusus admin).
+
+Direktori Project/Jadwal/Event dapat diisi admin & staf; Struktur, Kepengurusan, Alumni khusus admin; viewer hanya membaca. Project baru (mulai setelah tanggal batas rekap) otomatis menambah angka "Project dijalankan" di Dashboard Dampak.
 
 ## Aturan bisnis yang ditegakkan di server (transaksi SQLite atomik)
 

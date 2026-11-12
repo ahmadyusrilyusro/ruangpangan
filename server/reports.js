@@ -68,11 +68,12 @@ function cumulative() {
   const h = getSettings(); const cut = /^\d{4}-\d{2}-\d{2}$/.test(h.hist_cutoff) ? h.hist_cutoff : '2026-10-31';
   const kg = q1("SELECT SUM(ii.net_kg) v FROM incoming_items ii JOIN incoming i ON i.id=ii.incoming_id WHERE i.status='Selesai' AND ii.inspection='Lulus' AND substr(i.received_at,1,10)>?", cut).v || 0;
   const d = q1("SELECT SUM(portions) portions, SUM(people_count) people, COUNT(*) trx FROM distributions WHERE status='Selesai' AND substr(dist_at,1,10)>?", cut);
+  const newProjects = q1("SELECT COUNT(*) c FROM projects WHERE status<>'Dibatalkan' AND start_date>?", cut).c;
   const newPartners = q1('SELECT COUNT(*) c FROM partners WHERE substr(created_at,1,10)>?', cut).c;
   const fC = parseFloat(h.factor_co2e) || 0, fR = parseFloat(h.factor_rupiah) || 0; const B = (k) => parseId(h['hist_' + k]);
   const r0 = (x) => Math.round(x), r1 = (x) => Math.round(x * 10) / 10;
-  return { cutoff: cut, period: h.hist_period, title: h.hist_title, live: { kg: r1(kg), portions: d.portions || 0, people: d.people || 0, partners: newPartners, dist_trx: d.trx },
-    projects: { value: B('projects').n, plus: B('projects').plus, manual: true }, volunteers: { value: B('volunteers').n, manual: true },
+  return { cutoff: cut, period: h.hist_period, title: h.hist_title, live: { kg: r1(kg), portions: d.portions || 0, people: d.people || 0, partners: newPartners, projects: newProjects, dist_trx: d.trx },
+    projects: { value: B('projects').n + newProjects, plus: B('projects').plus }, volunteers: { value: B('volunteers').n, manual: true },
     partners: { value: B('partners').n + newPartners }, portions: { value: B('portions').n + (d.portions || 0) }, people: { value: B('people').n + (d.people || 0) },
     kg: { value: r0(B('kg').n + kg) }, co2e: { value: r0(B('co2e').n + kg * fC) }, rupiah: { value: r1(B('rupiah').n + (kg * fR) / 1e6) },
     factors: { co2e: fC, rupiah: fR } };

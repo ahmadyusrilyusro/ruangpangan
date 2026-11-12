@@ -3,12 +3,16 @@ import { state, api, esc, icon, fmtDT, fmtDate, opts, field, badge, empty, listP
 const HF = [['projects', 'Project dijalankan'], ['volunteers', 'Relawan bergabung'], ['partners', 'Mitra kolaborasi'], ['portions', 'Porsi dibagikan & diselamatkan'], ['people', 'Penerima manfaat (orang)'], ['kg', 'Berat makanan diselamatkan (kg)'], ['co2e', 'Emisi CO₂ dicegah (kg CO₂e)'], ['rupiah', 'Estimasi rupiah diselamatkan (juta Rp)']];
 const ROLE = { admin: 'Administrator', staff: 'Staf Operasional', viewer: 'Manajemen / Viewer' };
 
+export function profilePage(el) {
+  el.innerHTML = `<div class="pagehead"><div><h2>Profile</h2><p>Informasi akun dan kata sandi Anda.</p></div></div><div id="tab"></div>`; profil(el.querySelector('#tab'));
+}
 export default async function (el) {
-  const tabs = [['profil', 'Profil Saya'], ...(can('admin') ? [['users', 'Pengguna'], ['app', 'Aplikasi'], ['audit', 'Jejak Audit']] : [])];
-  el.innerHTML = `<div class="pagehead"><div><h2>Pengaturan</h2><p>Profil, pengguna, konfigurasi aplikasi, dan jejak audit.</p></div></div><div class="tabs" id="tabs">${tabs.map(([v, l], i) => `<button data-t="${v}" class="${i ? '' : 'on'}">${l}</button>`).join('')}</div><div id="tab"></div>`;
-  const tab = el.querySelector('#tab'); const show = (t) => { el.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); tab.innerHTML = ''; ({ profil, users, app, audit })[t](tab); };
+  if (!can('admin')) { el.innerHTML = '<div class="card empty"><b>Akses terbatas</b>Settings hanya untuk administrator.</div>'; return; }
+  const tabs = [['users', 'Pengguna'], ['app', 'Aplikasi'], ['audit', 'Jejak Audit']];
+  el.innerHTML = `<div class="pagehead"><div><h2>Settings</h2><p>Pengguna, konfigurasi aplikasi, dan jejak audit.</p></div></div><div class="tabs" id="tabs">${tabs.map(([v, l], i) => `<button data-t="${v}" class="${i ? '' : 'on'}">${l}</button>`).join('')}</div><div id="tab"></div>`;
+  const tab = el.querySelector('#tab'); const show = (t) => { el.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); tab.innerHTML = ''; ({ users, app, audit })[t](tab); };
   el.querySelector('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
-  show('profil');
+  show('users');
 }
 
 function profil(el) {

@@ -3,7 +3,7 @@ import { state, api, esc, icon, fmtNum, fmtKg, fmtDate, fmtDT, opts, field, badg
 const CITIES = ['Bandar Lampung', 'Metro', 'Lampung Selatan', 'Pesawaran', 'Pringsewu', 'Tanggamus', 'Lampung Tengah', 'Lampung Timur', 'Lampung Utara', 'Lampung Barat', 'Way Kanan', 'Tulang Bawang', 'Mesuji', 'Pesisir Barat', 'Tulang Bawang Barat'];
 const dl = `<datalist id="cities">${CITIES.map((c) => `<option value="${c}">`).join('')}</datalist>`;
 
-function formModal({ title, html, values = {}, onSave, size = '' }) {
+export function formModal({ title, html, values = {}, onSave, size = '' }) {
   const m = modal(title, `<form id="mf" novalidate>${dl}<div class="alert err" id="mfe" hidden></div>${html}</form>`, { size, footer: '<button class="btn ghost" data-close type="button">Batal</button><button class="btn" id="mfs">Simpan</button>' });
   const form = m.el.querySelector('#mf'); const key = uuid();
   for (const [k, v] of Object.entries(values)) { const i = form.elements[k]; if (i && v != null) i.value = v; }
@@ -19,7 +19,7 @@ function formModal({ title, html, values = {}, onSave, size = '' }) {
 const inp = (name, o = {}) => `<input class="in" name="${name}" type="${o.type || 'text'}" ${o.req ? 'required' : ''} ${o.list ? `list="${o.list}"` : ''} ${o.min != null ? `min="${o.min}"` : ''} ${o.step ? `step="${o.step}"` : ''} maxlength="${o.max || 200}" ${o.ph ? `placeholder="${o.ph}"` : ''}>`;
 const sel = (name, list, o = {}) => `<select class="in" name="${name}" ${o.req ? 'required' : ''}>${opts(list, o.v, o.ph)}</select>`;
 const area = (name) => `<textarea class="in" name="${name}" maxlength="1000"></textarea>`;
-const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v == null || v === '' ? '–' : v}</dd>`).join('')}</dl>`;
+export const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v == null || v === '' ? '–' : v}</dd>`).join('')}</dl>`;
 const actions = (id) => `<div class="acts"><button class="ib" data-act="view" title="Lihat detail" aria-label="Lihat detail">${icon('eye')}</button>${can('admin') ? `<button class="ib" data-act="edit" title="Ubah" aria-label="Ubah">${icon('edit')}</button>` : ''}</div>`;
 const head = (title, sub, btn) => `<div class="pagehead"><div><h2>${title}</h2><p>${sub}</p></div><div class="sp"></div>${btn}</div>`;
 
@@ -38,7 +38,7 @@ export async function partners(el) {
       { size: 'wide', footer: `<button class="btn ghost" data-close>Tutup</button>${can('admin') ? '<button class="btn" id="ed">Ubah</button>' : ''}` });
     m.el.querySelector('#ed')?.addEventListener('click', () => { m.close(); edit(d, reload); });
   };
-  el.innerHTML = head('Data Mitra', 'Mitra industri pangan penyedia surplus makanan.', can('admin') ? `<button class="btn" id="add">${icon('plus')} Tambah Mitra</button>` : '');
+  el.innerHTML = head('Direktori Mitra', 'Mitra industri pangan penyedia surplus makanan.', can('admin') ? `<button class="btn" id="add">${icon('plus')} Tambah Mitra</button>` : '');
   const box = document.createElement('div'); el.append(box);
   const lp = listPage(box, { endpoint: '/partners', searchPlaceholder: 'Cari nama, ID, narahubung, kota…',
     filters: [{ key: 'industry', label: 'Industri', options: C.INDUSTRIES }, { key: 'status', label: 'Status', options: ['Aktif', 'Nonaktif'] }],

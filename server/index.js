@@ -102,6 +102,7 @@ const parsePhotos = (r) => ({ ...r, photos: r.photos ? JSON.parse(r.photos) : []
 const ns = (v) => (v === '' || v == null ? null : v);
 
 /* ---------- lookups ---------- */
+api.use('/dir', require('./directories')({ auth: (req, res, next) => next(), idem }));
 api.get('/lookups', (req, res) => res.json({
   partners: q('SELECT id,code,name,status FROM partners ORDER BY name'), beneficiaries: q('SELECT id,code,name,category,status,est_people FROM beneficiaries ORDER BY name'),
   foods: q('SELECT id,code,name,category,default_unit,kg_per_unit FROM foods ORDER BY name'),
