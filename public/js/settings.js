@@ -1,5 +1,6 @@
 import { state, api, esc, icon, fmtDT, fmtDate, opts, field, badge, empty, listPage, modal, toast, busy, can, uuid } from './core.js';
 
+const HF = [['projects', 'Project dijalankan'], ['volunteers', 'Relawan bergabung'], ['partners', 'Mitra kolaborasi'], ['portions', 'Porsi dibagikan & diselamatkan'], ['people', 'Penerima manfaat (orang)'], ['kg', 'Berat makanan diselamatkan (kg)'], ['co2e', 'Emisi CO₂ dicegah (kg CO₂e)'], ['rupiah', 'Estimasi rupiah diselamatkan (juta Rp)']];
 const ROLE = { admin: 'Administrator', staff: 'Staf Operasional', viewer: 'Manajemen / Viewer' };
 
 export default async function (el) {
@@ -46,11 +47,14 @@ async function app(el) {
   const s = await api('/settings');
   el.innerHTML = `<div class="card" style="max-width:720px"><h3>Konfigurasi Aplikasi</h3><div class="alert err" id="se" hidden></div><div class="fgrid">${field('Nama organisasi', `<input class="in" id="s1" maxlength="80" value="${esc(s.org_name)}">`, { req: 1 })}${field('Lokasi organisasi', `<input class="in" id="s2" maxlength="80" value="${esc(s.org_city)}">`)}
     ${field('Batas "Hampir Kedaluwarsa" (hari)', `<input class="in" type="number" min="1" max="60" id="s3" value="${esc(s.near_exp_days)}">`, { req: 1, hint: 'Batch dengan kedaluwarsa dalam N hari ditandai peringatan.' })}${field('Slogan pada laporan', `<input class="in" id="s4" maxlength="120" value="${esc(s.report_footer)}">`)}</div>
-    <div class="alert info small mt">Zona waktu: Asia/Jakarta (WIB) · Format tanggal DD/MM/YYYY · Satuan agregasi: kilogram. Metrik dampak lingkungan (mis. CO₂) tidak dihitung karena belum ada metodologi konversi yang terdokumentasi.</div>
+    <h3 class="mt">Capaian Historis Resmi</h3><p class="small muted" style="margin:0 0 12px">Rekap manual organisasi, tampil di Dashboard dan Laporan Dampak. Terpisah dari data transaksi aplikasi. Isi angka persis seperti ingin ditampilkan (mis. 1.390, 542,9, 2000+).</p>
+    <div class="fgrid">${field('Judul', `<input class="in" id="h_title" maxlength="80" value="${esc(s.hist_title)}">`)}${field('Periode', `<input class="in" id="h_period" maxlength="80" value="${esc(s.hist_period)}">`)}
+    ${HF.map(([k, l]) => field(l, `<input class="in" id="h_${k}" maxlength="14" value="${esc(s['hist_' + k])}">`)).join('')}</div>
+    <div class="alert info small mt">Zona waktu: Asia/Jakarta (WIB) · Format tanggal DD/MM/YYYY · Satuan agregasi: kilogram. Aplikasi tidak menghitung CO₂e atau rupiah dari transaksi (belum ada metodologi konversi terdokumentasi); angka tersebut hanya tampil dari rekap historis di atas.</div>
     <button class="btn" id="ss">Simpan Pengaturan</button></div>`;
   el.querySelector('#ss').onclick = (e) => busy(e.target, async () => {
     const er = el.querySelector('#se'); er.hidden = true; const g = (i) => el.querySelector('#' + i).value.trim();
-    try { state.settings = await api('/settings', { method: 'PUT', body: { org_name: g('s1'), org_city: g('s2'), near_exp_days: g('s3'), report_footer: g('s4') } }); toast('Pengaturan tersimpan'); } catch (x) { er.hidden = false; er.textContent = x.message; }
+    try { state.settings = await api('/settings', { method: 'PUT', body: { org_name: g('s1'), org_city: g('s2'), near_exp_days: g('s3'), report_footer: g('s4'), hist_title: g('h_title'), hist_period: g('h_period'), ...Object.fromEntries(HF.map(([k]) => ['hist_' + k, g('h_' + k)])) } }); toast('Pengaturan tersimpan'); } catch (x) { er.hidden = false; er.textContent = x.message; }
   });
 }
 

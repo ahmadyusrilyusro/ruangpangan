@@ -157,6 +157,12 @@ function inventoryReport(f) {
     { title: 'Kedaluwarsa (perlu penyesuaian)', columns: cols, rows: exp },
     { title: 'Kerugian dan Penyesuaian Stok', columns: [col('date', 'Waktu', 'datetime'), col('batch', 'Batch'), col('food', 'Makanan'), col('type', 'Jenis'), col('qty', 'Jumlah', 'num'), col('unit', 'Satuan'), col('kg', 'Berat (kg)', 'kg'), col('reason', 'Alasan'), col('username', 'Oleh')], rows: adj }] };
 }
+function histRows() {
+  const h = getSettings();
+  return [['Output', 'Project dijalankan', h.hist_projects, 'project'], ['Output', 'Relawan bergabung', h.hist_volunteers, 'relawan'], ['Output', 'Mitra kolaborasi', h.hist_partners, 'mitra'],
+    ['Outcome', 'Porsi makanan dibagikan & diselamatkan', h.hist_portions, 'porsi'], ['Outcome', 'Penerima manfaat', h.hist_people, 'orang'], ['Outcome', 'Berat makanan diselamatkan', h.hist_kg, 'kg'],
+    ['Outcome', 'Emisi CO₂ dicegah', h.hist_co2e, 'kg CO₂e'], ['Outcome', 'Estimasi rupiah diselamatkan', 'Rp' + h.hist_rupiah, 'juta']].map(([g, n, v, u]) => ({ name: `${g}: ${n}`, value: v, unit: u }));
+}
 function impactReport(f) {
   const S = sums(f); const D = distBase(f);
   const rescued = r3(n0(S.inc.kg)), dist = r3(n0(S.dis.kg));
@@ -175,9 +181,10 @@ function impactReport(f) {
   notes: ['Tingkat Pemenuhan Distribusi = Total Berat Terdistribusi ÷ Total Berat Diterima (lulus inspeksi) × 100%, pada periode yang sama.',
     `Estimasi individu terjangkau dihitung dari estimasi jumlah anggota tiap organisasi penerima (setiap organisasi dihitung satu kali, tidak dijumlahkan per transaksi). Jangkauan kumulatif antar-kejadian distribusi (bukan individu unik): ${(n0(S.reach.cum)).toLocaleString('id-ID')} orang.`,
     `Individu terverifikasi unik hanya dijumlahkan dari organisasi yang kolom "Jumlah Terverifikasi"-nya telah diisi (${n0(S.ben.nver)} dari ${orgs.length} organisasi).`,
-    'Metrik dampak lingkungan (mis. emisi CO₂ yang dihindari) tidak ditampilkan karena belum ada metodologi konversi terdokumentasi yang dikonfigurasi.',
+    'Metrik lingkungan (CO₂e) dan estimasi rupiah hanya tampil pada Capaian Historis resmi yang diinput manual oleh administrator; aplikasi tidak menghitungnya sendiri dari data transaksi karena belum ada metodologi konversi terdokumentasi.',
     `Kualitas data: ${n0(S.inc.no_kg)} item penerimaan dan ${n0(S.dis.no_kg)} baris distribusi belum memiliki data berat (kg) sehingga tidak masuk agregasi kilogram.`],
   sections: [
+    { title: `Capaian Historis Resmi (${getSettings().hist_period})`, columns: [col('name', 'Indikator'), col('value', 'Capaian'), col('unit', 'Satuan')], rows: histRows() },
     { title: 'Dampak per Kategori Penerima Manfaat', chart: { type: 'bar', label: 'name', value: 'kg' }, columns: [col('name', 'Kategori Penerima'), col('orgs', 'Organisasi', 'num'), col('est', 'Estimasi Individu', 'num'), col('kg', 'Berat (kg)', 'kg')],
       rows: byBen.map((r) => ({ ...r, kg: r3(n0(r.kg)), est: n0(estByCat[r.name]) })) },
     { title: 'Kontribusi Mitra terhadap Dampak', columns: [col('name', 'Mitra'), col('kg', 'Berat Diselamatkan (kg)', 'kg')],

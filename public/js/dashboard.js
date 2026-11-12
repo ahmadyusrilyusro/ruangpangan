@@ -1,4 +1,4 @@
-import { state, api, esc, icon, fmtNum, fmtKg, fmtDate, fmtMonth, fmtDay, qs, opts, lookups, chart, destroyCharts, PALETTE, jakartaNow, empty } from './core.js';
+import { histBlock, state, api, esc, icon, fmtNum, fmtKg, fmtDate, fmtMonth, fmtDay, qs, opts, lookups, chart, destroyCharts, PALETTE, jakartaNow, empty } from './core.js';
 
 const RANGES = [['today', 'Hari Ini'], ['week', 'Minggu Ini'], ['month', 'Bulan Ini'], ['year', 'Tahun Ini'], ['custom', 'Rentang Kustom']];
 const saved = (() => { try { return JSON.parse(sessionStorage.getItem('rp_dash') || '{}'); } catch { return {}; } })();
@@ -49,7 +49,7 @@ export default async function (el) {
       <div class="card"><h3>Perbandingan Masuk vs Keluar (kg)</h3><div class="chart-box"><canvas id="c3"></canvas></div></div>
       <div class="card"><h3>Komposisi Kategori Makanan (kg)</h3><div class="chart-box" id="b4"><canvas id="c4"></canvas></div></div>
       <div class="card"><h3>Distribusi per Kategori Penerima (kg)</h3><div class="chart-box" id="b5"><canvas id="c5"></canvas></div></div>
-      <div class="card"><h3>Kontribusi Mitra (kg, 10 teratas)</h3><div class="chart-box" id="b6"><canvas id="c6"></canvas></div></div></div>`;
+      <div class="card"><h3>Kontribusi Mitra (kg, 10 teratas)</h3><div class="chart-box" id="b6"><canvas id="c6"></canvas></div></div></div><div class="mt">${histBlock()}</div>`;
     const lab = d.trend.labels.map((l) => (l.length === 7 ? fmtMonth(l) : fmtDay(l)));
     const grid = { y: { beginAtZero: true, ticks: { callback: (v) => fmtNum(v) }, grid: { color: '#EEF1EC' } }, x: { grid: { display: false } } };
     const tip = { callbacks: { label: (c) => ` ${c.dataset.label ? c.dataset.label + ': ' : ''}${fmtNum(c.parsed.y ?? c.parsed.x ?? c.parsed)} kg` } };

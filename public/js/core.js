@@ -177,3 +177,11 @@ export function chart(canvas, config) {
   Chart.defaults.font.family = 'Poppins, sans-serif'; Chart.defaults.color = '#718078'; Chart.defaults.borderColor = '#E5E9E3';
   const c = new Chart(canvas, { ...config, options: { responsive: true, maintainAspectRatio: false, ...config.options } }); charts.push(c); return c;
 }
+
+/* Capaian historis resmi (rekap manual, dari Pengaturan) */
+export function histBlock() {
+  const h = state.settings || {}; const card = (ic, v, unit, label) => `<div class="hcard"><div class="hic">${icon(ic)}</div><div class="hv">${esc(v)}</div><div class="hu">${esc(unit)}</div><div class="hl">${esc(label)}</div></div>`;
+  return `<div class="card hist"><div class="hhead"><div><h3 style="margin:0">${esc(h.hist_title || 'Capaian Ruang Pangan')}</h3><div class="small muted">${esc(h.hist_period || '')} · rekap resmi organisasi (diinput manual, terpisah dari data transaksi aplikasi)</div></div></div>
+    <div class="hgrid"><div><div class="hgt">Output</div><div class="hrow r3">${card('file', h.hist_projects, 'project', 'Project dijalankan')}${card('heart', h.hist_volunteers, 'relawan', 'Relawan bergabung')}${card('briefcase', h.hist_partners, 'mitra', 'Mitra kolaborasi')}</div></div>
+    <div><div class="hgt">Outcome</div><div class="hrow r5">${card('food', h.hist_portions, 'porsi', 'Porsi makanan dibagikan & diselamatkan')}${card('users', h.hist_people, 'orang', 'Penerima manfaat')}${card('box', h.hist_kg, 'kg', 'Berat makanan diselamatkan')}${card('trend', h.hist_co2e, 'kg CO₂e', 'Emisi CO₂ dicegah')}${card('percent', 'Rp' + h.hist_rupiah, 'Juta', 'Estimasi rupiah diselamatkan')}</div></div></div></div>`;
+}

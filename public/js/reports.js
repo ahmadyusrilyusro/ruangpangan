@@ -1,4 +1,4 @@
-import { state, api, esc, icon, fmtNum, fmtKg, fmtDate, fmtDT, fmtMonth, qs, opts, lookups, chart, destroyCharts, PALETTE, jakartaNow, empty } from './core.js';
+import { histBlock, state, api, esc, icon, fmtNum, fmtKg, fmtDate, fmtDT, fmtMonth, qs, opts, lookups, chart, destroyCharts, PALETTE, jakartaNow, empty } from './core.js';
 
 const TABS = [['impact', 'Dampak Food Rescue'], ['incoming', 'Penerimaan'], ['distribution', 'Distribusi'], ['inventory', 'Stok']];
 const cell = (v, t) => { if (v == null || v === '') return '–'; switch (t) { case 'date': return fmtDate(v); case 'datetime': return fmtDT(v); case 'month': return fmtMonth(v); case 'kg': case 'num': return fmtNum(v); case 'pct': return fmtNum(v) + '%'; default: return esc(v); } };
@@ -36,7 +36,7 @@ export default async function (el) {
     const secs = r.sections.map((s, i) => { const show = s.rows.slice(0, 100); const hasChart = s.chart && s.rows.some((x) => x[s.chart.value] > 0);
       return `<div class="card mb"><h3>${esc(s.title)}</h3>${hasChart ? `<div class="chart-box" style="height:${s.chart.type === 'doughnut' ? 260 : Math.min(420, 120 + Math.min(s.rows.length, 12) * 26)}px;margin-bottom:14px"><canvas id="rc${i}"></canvas></div>` : ''}
         ${s.rows.length ? `<div class="table-wrap"><table class="t"><thead><tr>${s.columns.map((c) => `<th class="${['kg', 'num', 'pct'].includes(c.type) ? 'n' : ''}">${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${show.map((x) => `<tr>${s.columns.map((c) => `<td class="${['kg', 'num', 'pct'].includes(c.type) ? 'n' : ''}">${cell(x[c.key], c.type)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${s.rows.length > 100 ? `<div class="small muted mt">Menampilkan 100 dari ${fmtNum(s.rows.length)} baris. Ekspor untuk data lengkap.</div>` : ''}` : empty('Tidak ada data', 'Tidak ada data pada periode atau filter ini.')}</div>`; }).join('');
-    out.innerHTML = head + sum + notes + secs;
+    out.innerHTML = head + (f.type === 'impact' ? `<div class="mb">${histBlock()}</div>` : '') + sum + notes + secs;
     r.sections.forEach((s, i) => { const cv = out.querySelector('#rc' + i); if (!cv) return; const rows = s.rows.slice(0, 12); const lab = rows.map((x) => (s.chart.label === 'name' && /^\d{4}-\d{2}$/.test(x.name) ? fmtMonth(x.name) : x[s.chart.label])); const data = rows.map((x) => x[s.chart.value]);
       const tt = { callbacks: { label: (c) => ` ${fmtNum(c.parsed.y ?? c.parsed.x ?? c.parsed)} kg` } };
       if (s.chart.type === 'doughnut') chart(cv, { type: 'doughnut', data: { labels: lab, datasets: [{ data, backgroundColor: PALETTE, borderColor: '#fff', borderWidth: 2 }] }, options: { cutout: '58%', plugins: { legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } }, tooltip: tt } } });

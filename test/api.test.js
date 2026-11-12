@@ -111,3 +111,15 @@ test('login Google: hanya email terdaftar, state/nonce/PKCE divalidasi', async (
   delete process.env.GOOGLE_CLIENT_ID;
   assert.equal((await fetch(base + '/api/auth/google', { redirect: 'manual' })).headers.get('location').startsWith('/?login_error='), true);
 });
+
+test('capaian historis resmi: nilai awal sesuai slide, dapat diubah admin, validasi angka', async () => {
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const s = (await call('GET', '/api/settings')).body;
+  assert.deepEqual([s.hist_projects, s.hist_volunteers, s.hist_partners, s.hist_portions, s.hist_people, s.hist_kg, s.hist_co2e, s.hist_rupiah], ['2000+', '1.390', '240', '40.800', '27.700', '3.963', '9.839', '542,9']);
+  const rep = (await call('GET', '/api/reports/impact?from=2026-01-01&to=2026-12-31')).body;
+  assert.equal(rep.sections[0].rows.length, 8); assert.equal(rep.sections[0].rows[6].value, '9.839');
+  const put = (b) => call('PUT', '/api/settings', { org_name: 'Ruang Pangan', near_exp_days: 3, ...b });
+  assert.equal((await put({ hist_kg: '<script>' })).status, 400);
+  assert.equal((await put({ hist_kg: '4.000' })).status, 200);
+  assert.equal((await call('GET', '/api/settings')).body.hist_kg, '4.000');
+});
