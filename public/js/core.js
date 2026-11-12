@@ -44,7 +44,7 @@ const ICONS = {
   percent: '<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
 };
 export const icon = (n) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
-export const logoSvg = (s = 40, onLight = false) => `<svg width="${s}" height="${s}" viewBox="0 0 48 48" aria-label="Ruang Pangan"><circle cx="24" cy="24" r="24" fill="${onLight ? '#2B6B5C' : '#fff'}"/><path d="M24 7C35 11 35 24 24 24 13 24 13 11 24 7Z" fill="#C9B76D"/><path d="M10 27H38A14 14 0 0 1 10 27Z" fill="${onLight ? '#fff' : '#2B6B5C'}"/></svg>`;
+export const logoSvg = (s = 40) => `<img src="/logo.png" width="${s}" height="${s}" alt="Ruang Pangan" class="logo-img" style="width:${s}px;height:${s}px">`;
 
 /* ---------- api ---------- */
 export async function api(url, { method = 'GET', body, key } = {}) {

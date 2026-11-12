@@ -71,12 +71,9 @@ async function toXLSX(doc) {
 
 /* ---------- PDF ---------- */
 const F = (n) => path.join(__dirname, 'fonts', `poppins-latin-${n}-normal.woff`);
+const LOGO = path.join(__dirname, 'assets', 'logo.png');
 function logo(d, x, y, size) {
-  d.save(); d.translate(x, y).scale(size / 48);
-  d.circle(24, 24, 24).fill(GREEN);
-  d.path('M24 7 C35 11 35 24 24 24 C13 24 13 11 24 7 Z').fill(GOLD);
-  d.path('M10 27 H38 A14 14 0 0 1 10 27 Z').fill('#FFFFFF');
-  d.restore();
+  d.roundedRect(x, y, size, size, 6).fill('#FFFFFF'); d.image(LOGO, x + 2, y + 2, { width: size - 4 });
 }
 function toPDF(doc) {
   const s = getSettings();

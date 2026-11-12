@@ -12,7 +12,7 @@ const ROLE = { admin: 'Administrator', staff: 'Staf Operasional', viewer: 'Manaj
 
 function loginView(msg = '') {
   destroyCharts();
-  app.innerHTML = `<div class="login"><form class="card" id="lf" autocomplete="on"><div class="brand">${logoSvg(46, true)}<div><b>RUANG PANGAN</b><span>Food Rescue Management System</span></div></div>
+  app.innerHTML = `<div class="login"><form class="card" id="lf" autocomplete="on"><div class="brand">${logoSvg(140)}<div><b>RUANG PANGAN</b><span>Food Rescue Management System</span></div></div>
     <h2 style="font-size:18px;margin-bottom:4px">Masuk</h2><p class="muted small" style="margin:0 0 18px">Sistem pencatatan operasional internal Ruang Pangan.</p>
     ${msg ? `<div class="alert err" role="alert">${esc(msg)}</div>` : ''}<div id="le" class="alert err" hidden></div>
     ${field('Username', '<input class="in" name="username" autocomplete="username" required autofocus>', { req: true })}<div style="height:12px"></div>
@@ -44,7 +44,7 @@ function forcePassword() {
 
 function layout() {
   const u = state.user; const ini = u.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
-  app.innerHTML = `<div class="shell"><aside class="sidebar" id="sb"><div class="brand">${logoSvg(40)}<div><b>RUANG PANGAN</b><span>Food Rescue Management</span></div></div>
+  app.innerHTML = `<div class="shell"><aside class="sidebar" id="sb"><div class="brand">${logoSvg(46)}<div><b>RUANG PANGAN</b><span>Food Rescue Management</span></div></div>
     <nav class="nav" aria-label="Navigasi utama">${NAV.map(([id, l, ic]) => `<a href="#/${id}" data-nav="${id}">${icon(ic)}<span>${l}</span></a>`).join('')}</nav>
     <div class="side-foot">Rescue Food. Reduce Waste. Share Goodness.</div></aside><div class="scrim" id="scrim"></div>
     <div class="main"><header class="topbar"><button class="iconbtn burger" id="burger" aria-label="Menu">${icon('menu')}</button><h1 id="title"></h1>
