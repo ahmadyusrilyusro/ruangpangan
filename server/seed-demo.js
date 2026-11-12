@@ -4,7 +4,8 @@
 const { q, q1, run, nowStr, todayStr, addDays, nextCode } = require('./db');
 const L = require('./logic');
 
-if (q1('SELECT COUNT(*) c FROM incoming').c) { console.log('Database sudah berisi transaksi. Seed demo dibatalkan.'); process.exit(0); }
+function seedDemo() {
+if (q1('SELECT COUNT(*) c FROM incoming').c) { console.log('Database sudah berisi transaksi. Seed demo dibatalkan.'); return; }
 const admin = q1("SELECT * FROM users WHERE role='admin' ORDER BY id LIMIT 1");
 let seed = 42; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; const pick = (a) => a[Math.floor(rnd() * a.length)]; const between = (a, b) => Math.round(a + rnd() * (b - a));
 const t = nowStr(); const today = todayStr();
@@ -33,3 +34,6 @@ for (let off = -165; off <= -1; off += between(5, 9)) {
 const f1 = foods.find((f) => f.name.startsWith('Roti Tawar'));
 L.createIncoming({ partner_id: partners[1].id, received_at: dt(-4, 9), staff: 'Rina', items: [{ food_id: f1.id, qty: 30, unit: 'pcs', exp_date: addDays(today, -1), condition: 'Cukup', inspection: 'Lulus' }, { food_id: f1.id, qty: 12, unit: 'pcs', exp_date: addDays(today, 2), condition: 'Kurang Layak', inspection: 'Menunggu', notes: 'Menunggu pemeriksaan ulang' }] }, admin);
 console.log('Seed demo selesai:', q1('SELECT COUNT(*) c FROM incoming').c, 'penerimaan,', q1('SELECT COUNT(*) c FROM distributions').c, 'distribusi,', q1('SELECT COUNT(*) c FROM batches').c, 'batch.');
+}
+module.exports = seedDemo;
+if (require.main === module) seedDemo();
