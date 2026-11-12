@@ -17,8 +17,19 @@ npm test                  # tes integrasi aturan bisnis
 
 Login awal: `admin` / `admin123` — **wajib diganti** saat masuk pertama. Untuk menentukan sandi awal sendiri: `ADMIN_PASSWORD=... npm start` pada database kosong.
 
-Variabel lingkungan: `PORT` (3000), `DATA_DIR` (`./data`: database SQLite + folder `uploads/`), `JWT_SECRET` (otomatis dibuat di `data/.jwt_secret` bila kosong), `ADMIN_PASSWORD`.
+Variabel lingkungan: `PORT` (3000), `DATA_DIR` (`./data`: database SQLite + folder `uploads/`), `JWT_SECRET` (otomatis dibuat di `data/.jwt_secret` bila kosong), `ADMIN_PASSWORD`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`/`GOOGLE_REDIRECT_URI` (opsional).
 Data tersimpan di `DATA_DIR`, sehingga bertahan setelah refresh/logout/restart. **Cadangkan folder ini secara berkala.** Jalankan di belakang HTTPS (reverse proxy) pada produksi; cookie otomatis `Secure` bila koneksi HTTPS.
+
+## Login dengan Google (opsional)
+
+Aktif otomatis bila `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` diisi; tombol "Masuk dengan Google" muncul di halaman login.
+
+1. Google Cloud Console → APIs & Services → Credentials → *Create OAuth client ID* (tipe **Web application**).
+2. *Authorized redirect URIs*: `https://<domain-anda>/api/auth/google/callback` (dan `http://localhost:3000/api/auth/google/callback` untuk lokal). Bila di belakang proxy dan URI tidak terdeteksi benar, set `GOOGLE_REDIRECT_URI` persis sama.
+3. Isi kedua variabel lingkungan di atas (jangan di-commit).
+4. Administrator mengisi **Email Google** pada Pengaturan → Pengguna. Hanya email terdaftar & aktif yang bisa masuk (tidak ada pendaftaran otomatis); peran mengikuti akun. Pengguna tanpa kata sandi menjadi akun khusus Google.
+
+Keamanan: Authorization Code + PKCE (S256), `state` dan `nonce`, klaim `iss`/`aud`/`exp`/`email_verified` divalidasi, percobaan masuk (berhasil/ditolak) tercatat di audit log.
 
 ## Modul
 

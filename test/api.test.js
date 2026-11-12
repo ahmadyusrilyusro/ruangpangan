@@ -86,3 +86,28 @@ test('RBAC: viewer hanya baca, staff tidak kelola master', async () => {
   assert.equal((await call('POST', `/api/stock/${ctx.b1.id}/adjust`, {})).status, 403);
   assert.equal((await call('GET', '/api/incoming')).status, 200);
 });
+
+test('login Google: hanya email terdaftar, state/nonce/PKCE divalidasi', async () => {
+  process.env.GOOGLE_CLIENT_ID = 'cid.apps.googleusercontent.com'; process.env.GOOGLE_CLIENT_SECRET = 'sec';
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  assert.equal((await call('POST', '/api/users', { username: 'gstaff', name: 'Staf G', email: 'Staf.G@Gmail.com', role: 'staff' })).status, 201, 'akun khusus Google tanpa sandi');
+  assert.equal((await call('POST', '/api/users', { username: 'dup', name: 'Dup', email: 'staf.g@gmail.com', role: 'staff', password: 'password1' })).status, 409, 'email unik');
+  assert.equal((await call('POST', '/api/users', { username: 'nopw', name: 'X', role: 'staff' })).status, 400);
+  assert.equal((await (await fetch(base + '/api/auth/config')).json()).google, true);
+  const realFetch = global.fetch;
+  const run = async (email, verified = true, tamper = {}) => {
+    const r1 = await fetch(base + '/api/auth/google', { redirect: 'manual' }); assert.equal(r1.status, 302);
+    const loc = new URL(r1.headers.get('location')); assert.equal(loc.searchParams.get('code_challenge_method'), 'S256'); assert.equal(loc.searchParams.get('client_id'), process.env.GOOGLE_CLIENT_ID);
+    const oc = r1.headers.get('set-cookie').split(';')[0]; const saved = JSON.parse(Buffer.from(oc.split('=')[1].split('.')[1], 'base64url').toString());
+    const idt = 'h.' + Buffer.from(JSON.stringify({ iss: 'https://accounts.google.com', aud: process.env.GOOGLE_CLIENT_ID, exp: Math.floor(Date.now() / 1e3) + 600, nonce: saved.nonce, email, email_verified: verified, ...tamper })).toString('base64url') + '.s';
+    global.fetch = (u, o) => (String(u).includes('googleapis.com') ? Promise.resolve({ ok: true, json: async () => ({ id_token: idt }) }) : realFetch(u, o));
+    try { return await fetch(`${base}/api/auth/google/callback?code=abc&state=${tamper.badState ? 'x' : saved.state}`, { redirect: 'manual', headers: { cookie: oc } }); } finally { global.fetch = realFetch; }
+  };
+  let r = await run('staf.g@gmail.com'); assert.equal(r.headers.get('location'), '/#/dashboard'); assert.match(r.headers.get('set-cookie') || '', /rp_token=/);
+  r = await run('orang.asing@gmail.com'); assert.match(r.headers.get('location'), /login_error=.*belum%20terdaftar/);
+  r = await run('staf.g@gmail.com', false); assert.match(r.headers.get('location'), /login_error/);
+  r = await run('staf.g@gmail.com', true, { aud: 'lain' }); assert.match(r.headers.get('location'), /login_error/);
+  r = await run('staf.g@gmail.com', true, { badState: true }); assert.match(r.headers.get('location'), /login_error/);
+  delete process.env.GOOGLE_CLIENT_ID;
+  assert.equal((await fetch(base + '/api/auth/google', { redirect: 'manual' })).headers.get('location').startsWith('/?login_error='), true);
+});

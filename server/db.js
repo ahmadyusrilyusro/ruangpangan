@@ -82,6 +82,10 @@ CREATE INDEX IF NOT EXISTS ix_dist_items_batch ON distribution_items(batch_id);
 CREATE INDEX IF NOT EXISTS ix_audit_date ON audit_logs(created_at);
 `);
 
+/* migrasi: kolom email untuk login Google */
+if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'email')) db.exec('ALTER TABLE users ADD COLUMN email TEXT');
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_users_email ON users(lower(email)) WHERE email IS NOT NULL');
+
 /* ---------- time helpers (Asia/Jakarta) ---------- */
 const fmtParts = (d) => {
   const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', hourCycle: 'h23',

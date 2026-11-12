@@ -162,3 +162,4 @@ dialog::backdrop{background:rgba(24,36,31,.5)}
 .logo-img{background:#fff;border-radius:12px;padding:3px;object-fit:contain;flex:none}
 .login .brand{flex-direction:column;align-items:center;text-align:center;gap:6px}.login .logo-img{background:none;padding:0}
 .login .brand b{display:none}.login .brand{padding-bottom:6px}
+.or{display:flex;align-items:center;gap:10px;margin:18px 0 14px;color:var(--muted);font-size:12px}.or::before,.or::after{content:'';flex:1;height:1px;background:var(--border)}.gbtn{width:100%;justify-content:center}

@@ -43,6 +43,11 @@ const fails = new Map();
 const api = express.Router();
 const ip = (req) => req.ip;
 
+function startSession(req, res, u) {
+  const token = jwt.sign({ id: u.id }, SECRET, { expiresIn: '12h' });
+  res.append('Set-Cookie', `rp_token=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200${req.secure ? '; Secure' : ''}`);
+}
+api.use(require('./google')({ secret: SECRET, startSession }));
 api.post('/auth/login', (req, res) => {
   const username = str(req.body.username, 60).toLowerCase(); const key = ip(req) + '|' + username; const f = fails.get(key);
   if (f && f.n >= 5 && Date.now() - f.t < 15 * 60e3) return res.status(429).json({ error: 'Terlalu banyak percobaan gagal. Coba lagi dalam 15 menit.' });
@@ -53,8 +58,7 @@ api.post('/auth/login', (req, res) => {
     return res.status(401).json({ error: 'Username atau kata sandi salah' });
   }
   fails.delete(key);
-  const token = jwt.sign({ id: u.id }, SECRET, { expiresIn: '12h' });
-  res.append('Set-Cookie', `rp_token=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200${req.secure ? '; Secure' : ''}`);
+  startSession(req, res, u);
   audit(u, 'LOGIN', 'user', u.username, null, ip(req));
   res.json({ user: publicUser(u) });
 });
@@ -362,22 +366,32 @@ api.put('/settings', ADMIN, (req, res) => {
   setSetting('org_name', need(b.org_name, 'Nama organisasi', 80)); setSetting('org_city', str(b.org_city, 80)); setSetting('near_exp_days', nd); setSetting('report_footer', str(b.report_footer, 120));
   audit(req.user, 'UBAH', 'pengaturan', 'aplikasi', null, ip(req)); res.json(getSettings());
 });
-api.get('/users', ADMIN, (req, res) => res.json({ rows: q('SELECT id,username,name,role,active,created_at FROM users ORDER BY name') }));
+api.get('/users', ADMIN, (req, res) => res.json({ rows: q('SELECT id,username,email,name,role,active,created_at FROM users ORDER BY name') }));
+const userEmail = (v, id = 0) => {
+  const e = str(v, 120).toLowerCase(); if (!e) return null;
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw bad('Format email tidak valid');
+  if (q1('SELECT 1 FROM users WHERE lower(email)=? AND id<>?', e, id)) throw new HttpError(409, 'Email sudah dipakai pengguna lain');
+  return e;
+};
 api.post('/users', ADMIN, idem, (req, res) => {
-  const b = req.body; const username = need(b.username, 'Username', 40).toLowerCase();
+  const b = req.body; const username = need(b.username, 'Username', 40).toLowerCase(); const email = userEmail(b.email);
   if (!/^[a-z0-9._-]{3,40}$/.test(username)) throw bad('Username 3-40 karakter: huruf kecil, angka, titik, strip, garis bawah');
-  if (String(b.password || '').length < 8) throw bad('Kata sandi minimal 8 karakter');
+  const pw = String(b.password || '');
+  if (!pw && !email) throw bad('Isi kata sandi, atau isi email agar pengguna dapat masuk dengan Google');
+  if (pw && pw.length < 8) throw bad('Kata sandi minimal 8 karakter');
   if (q1('SELECT 1 FROM users WHERE username=?', username)) throw new HttpError(409, 'Username sudah digunakan');
-  const id = Number(run('INSERT INTO users(username,name,password_hash,role,must_change_password,created_at) VALUES(?,?,?,?,1,?)', username, need(b.name, 'Nama', 100), bcrypt.hashSync(b.password, 10), oneOf(b.role, ['admin', 'staff', 'viewer'], 'Peran'), nowStr()).lastInsertRowid);
-  audit(req.user, 'BUAT', 'pengguna', username, b.role, ip(req)); res.status(201).json({ id });
+  // tanpa kata sandi → akun khusus login Google (hash acak, tidak dapat dipakai login sandi)
+  const hash = bcrypt.hashSync(pw || crypto.randomBytes(24).toString('hex'), 10);
+  const id = Number(run('INSERT INTO users(username,email,name,password_hash,role,must_change_password,created_at) VALUES(?,?,?,?,?,?,?)', username, email, need(b.name, 'Nama', 100), hash, oneOf(b.role, ['admin', 'staff', 'viewer'], 'Peran'), pw ? 1 : 0, nowStr()).lastInsertRowid);
+  audit(req.user, 'BUAT', 'pengguna', username, { role: b.role, email }, ip(req)); res.status(201).json({ id });
 });
 api.put('/users/:id', ADMIN, (req, res) => {
   const u = q1('SELECT * FROM users WHERE id=?', req.params.id); if (!u) throw new HttpError(404, 'Pengguna tidak ditemukan');
-  const b = req.body; const role = oneOf(b.role, ['admin', 'staff', 'viewer'], 'Peran'); const active = b.active ? 1 : 0;
+  const b = req.body; const role = oneOf(b.role, ['admin', 'staff', 'viewer'], 'Peran'); const active = b.active ? 1 : 0; const email = userEmail(b.email, u.id);
   if (u.id === req.user.id && (role !== 'admin' || !active)) throw bad('Anda tidak dapat menurunkan peran atau menonaktifkan akun sendiri');
-  run('UPDATE users SET name=?, role=?, active=? WHERE id=?', need(b.name, 'Nama', 100), role, active, u.id);
+  run('UPDATE users SET name=?, role=?, active=?, email=? WHERE id=?', need(b.name, 'Nama', 100), role, active, email, u.id);
   if (b.password) { if (String(b.password).length < 8) throw bad('Kata sandi minimal 8 karakter'); run('UPDATE users SET password_hash=?, must_change_password=1 WHERE id=?', bcrypt.hashSync(b.password, 10), u.id); }
-  audit(req.user, 'UBAH', 'pengguna', u.username, { role, active, reset_password: !!b.password }, ip(req)); res.json({ id: u.id });
+  audit(req.user, 'UBAH', 'pengguna', u.username, { role, active, email, reset_password: !!b.password }, ip(req)); res.json({ id: u.id });
 });
 api.get('/audit', ADMIN, (req, res) => {
   let w = 'WHERE 1=1'; const a = [];
