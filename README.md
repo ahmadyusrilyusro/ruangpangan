@@ -1,2 +1,58 @@
-# ruangpangan
-Website Organisasi Ruang Pangan dan Yayasan Harmoni Dampak Lestari Indonesia
+# Ruang Pangan – Food Rescue Management System
+
+Sistem pencatatan dan pemantauan operasional internal **Ruang Pangan** (food bank, Lampung): penerimaan surplus dari mitra industri → inspeksi → stok per batch → distribusi ke penerima manfaat → laporan & pengukuran dampak.
+
+> Rescue Food. Reduce Waste. Share Goodness.
+
+## Menjalankan
+
+Prasyarat: **Node.js ≥ 22.13** (memakai `node:sqlite` bawaan, tanpa kompilasi native).
+
+```bash
+npm install
+npm start                 # http://localhost:3000
+npm run seed:demo         # (opsional) isi data contoh lewat logika bisnis yang sama
+npm test                  # tes integrasi aturan bisnis
+```
+
+Login awal: `admin` / `admin123` — **wajib diganti** saat masuk pertama. Untuk menentukan sandi awal sendiri: `ADMIN_PASSWORD=... npm start` pada database kosong.
+
+Variabel lingkungan: `PORT` (3000), `DATA_DIR` (`./data`: database SQLite + folder `uploads/`), `JWT_SECRET` (otomatis dibuat di `data/.jwt_secret` bila kosong), `ADMIN_PASSWORD`.
+Data tersimpan di `DATA_DIR`, sehingga bertahan setelah refresh/logout/restart. **Cadangkan folder ini secara berkala.** Jalankan di belakang HTTPS (reverse proxy) pada produksi; cookie otomatis `Secure` bila koneksi HTTPS.
+
+## Modul
+
+Dashboard · Penerimaan Surplus · Distribusi Surplus · Manajemen Stok · Data Mitra · Penerima Manfaat · Data Makanan · Laporan (Dampak, Penerimaan, Distribusi, Stok; ekspor `.xlsx`/`.pdf`/`.csv`) · Pengaturan (profil, pengguna, aplikasi, jejak audit).
+
+## Aturan bisnis yang ditegakkan di server (transaksi SQLite atomik)
+
+- Penerimaan **Lulus** inspeksi → otomatis membuat batch unik (`BTH-YYMM-0001`) dan gerakan stok `MASUK`. **Menunggu/Tidak Lulus** → batch *Ditahan*, tidak masuk stok tersedia dan tidak bisa didistribusikan sampai disetujui.
+- Jumlah & satuan asli disimpan apa adanya; berat kg hanya terisi bila diinput atau ada konversi yang andal (kg, gram, atau konversi di Data Makanan). Item tanpa konversi tidak dipaksa menjadi kg dan ditandai sebagai catatan kualitas data.
+- Distribusi: banyak makanan & banyak batch per transaksi, tidak boleh melebihi sisa batch (stok tidak pernah negatif — juga dijaga `CHECK` di database), batch kedaluwarsa/ditahan ditolak, setiap baris tertelusur ke batch dan penerimaan asal. Rekomendasi **FEFO** (alokasi otomatis, batch dapat dipilih manual).
+- Koreksi: pembatalan distribusi/penerimaan (pembalikan stok, alasan wajib) dan penyesuaian stok (alasan wajib) — riwayat gerakan stok & audit log tidak pernah dihapus.
+- Status stok: Tersedia, Terdistribusi Sebagian, Hampir Kedaluwarsa (ambang di Pengaturan), Kedaluwarsa, Habis Terdistribusi, Ditahan / Belum Disetujui.
+- Submit ganda dicegah (tombol terkunci + `Idempotency-Key` di server).
+
+## Definisi laporan dampak
+
+- **Total Food Rescued** = berat bersih item yang lulus inspeksi pada periode; **Distributed** = berat distribusi berstatus Selesai; **Tingkat Pemenuhan** = Distributed ÷ Rescued × 100%.
+- **Estimasi individu terjangkau** = jumlah estimasi anggota tiap organisasi penerima, tiap organisasi dihitung **sekali**. **Individu terverifikasi unik** hanya dari kolom *Jumlah Terverifikasi* yang diisi. Jangkauan kumulatif per kejadian distribusi dilaporkan terpisah dan tidak disebut unik.
+- Metrik lingkungan (mis. CO₂) **tidak dihitung** karena belum ada metodologi konversi terdokumentasi.
+
+## Peran
+
+| Peran | Hak akses |
+|---|---|
+| Administrator | Semua modul, master data, pengguna, pengaturan, pembatalan & penyesuaian stok, audit |
+| Staf Operasional | Catat/ubah penerimaan & distribusi, lihat stok, mitra, penerima, riwayat |
+| Manajemen / Viewer | Hanya melihat dashboard, data, dan laporan |
+
+## Teknis
+
+Express 5 · SQLite (`node:sqlite`, 12 tabel relasional + `counters`, `settings`, `idempotency`) · JWT di cookie HttpOnly/SameSite=Strict · bcrypt · CSP ketat (tanpa skrip inline) · unggahan divalidasi dengan *magic bytes* (JPG/PNG/WEBP/GIF; PDF hanya bukti terima) dan hanya dapat diakses setelah login · Chart.js & font **Poppins** di-host sendiri (tanpa CDN) · zona waktu Asia/Jakarta, tanggal DD/MM/YYYY, angka format Indonesia.
+
+```
+server/  db.js (skema, helper)  logic.js (aturan bisnis)  reports.js  export.js  index.js (API)  seed-demo.js
+public/  index.html  css/style.css  js/*.js (SPA)  vendor/ (Chart.js, Poppins)
+test/    api.test.js
+```

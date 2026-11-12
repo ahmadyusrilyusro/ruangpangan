@@ -1,0 +1,86 @@
+import { state, api, esc, icon, logoSvg, toast, modal, busy, destroyCharts, can, field, lookups } from './core.js';
+
+const NAV = [
+  ['dashboard', 'Dashboard', 'grid'], ['penerimaan', 'Penerimaan Surplus', 'download'], ['distribusi', 'Distribusi Surplus', 'upload'], ['stok', 'Manajemen Stok', 'box'],
+  ['mitra', 'Data Mitra', 'briefcase'], ['penerima', 'Penerima Manfaat', 'users'], ['makanan', 'Data Makanan', 'food'], ['laporan', 'Laporan', 'file'], ['pengaturan', 'Pengaturan', 'sliders'],
+];
+const PAGES = { dashboard: () => import('./dashboard.js'), penerimaan: () => import('./incoming.js'), distribusi: () => import('./distribution.js'), stok: () => import('./stock.js'),
+  mitra: () => import('./master.js').then((m) => ({ default: m.partners })), penerima: () => import('./master.js').then((m) => ({ default: m.beneficiaries })), makanan: () => import('./master.js').then((m) => ({ default: m.foods })),
+  laporan: () => import('./reports.js'), pengaturan: () => import('./settings.js') };
+const app = document.getElementById('app');
+const ROLE = { admin: 'Administrator', staff: 'Staf Operasional', viewer: 'Manajemen / Viewer' };
+
+function loginView(msg = '') {
+  destroyCharts();
+  app.innerHTML = `<div class="login"><form class="card" id="lf" autocomplete="on"><div class="brand">${logoSvg(46, true)}<div><b>RUANG PANGAN</b><span>Food Rescue Management System</span></div></div>
+    <h2 style="font-size:18px;margin-bottom:4px">Masuk</h2><p class="muted small" style="margin:0 0 18px">Sistem pencatatan operasional internal Ruang Pangan.</p>
+    ${msg ? `<div class="alert err" role="alert">${esc(msg)}</div>` : ''}<div id="le" class="alert err" hidden></div>
+    ${field('Username', '<input class="in" name="username" autocomplete="username" required autofocus>', { req: true })}<div style="height:12px"></div>
+    ${field('Kata sandi', '<input class="in" type="password" name="password" autocomplete="current-password" required>', { req: true })}
+    <button class="btn" style="width:100%;justify-content:center;margin-top:20px">Masuk</button></form></div>`;
+  const f = document.getElementById('lf');
+  f.onsubmit = (e) => { e.preventDefault(); busy(f.querySelector('button'), async () => {
+    try { await api('/auth/login', { method: 'POST', body: { username: f.username.value, password: f.password.value } }); await start(); }
+    catch (er) { const x = document.getElementById('le'); x.hidden = false; x.textContent = er.message; }
+  }); };
+}
+
+async function start() {
+  try { const me = await api('/auth/me'); Object.assign(state, { user: me.user, settings: me.settings, C: me.constants }); }
+  catch { return loginView(); }
+  layout(); route();
+  if (state.user.must_change_password) forcePassword();
+}
+function forcePassword() {
+  const m = modal('Ganti Kata Sandi', `<div class="alert warn">Demi keamanan, ganti kata sandi bawaan sebelum melanjutkan.</div><div id="pe" class="alert err" hidden></div><div class="fgrid">${field('Kata sandi saat ini', '<input class="in" type="password" id="p0" autocomplete="current-password">', { cls: 'full' })}${field('Kata sandi baru (min. 8 karakter)', '<input class="in" type="password" id="p1" autocomplete="new-password">', { cls: 'full' })}${field('Ulangi kata sandi baru', '<input class="in" type="password" id="p2" autocomplete="new-password">', { cls: 'full' })}</div>`,
+    { size: 'sm', dismiss: false, footer: '<button class="btn" id="psave">Simpan</button>' });
+  m.el.querySelector('#psave').onclick = (e) => busy(e.target, async () => {
+    const er = m.el.querySelector('#pe'); er.hidden = true;
+    const [a, b, c] = ['p0', 'p1', 'p2'].map((i) => m.el.querySelector('#' + i).value);
+    try { if (b !== c) throw new Error('Konfirmasi kata sandi tidak sama'); await api('/auth/password', { method: 'POST', body: { current: a, next: b } }); state.user.must_change_password = false; m.close(); toast('Kata sandi berhasil diganti'); }
+    catch (x) { er.hidden = false; er.textContent = x.message; }
+  });
+}
+
+function layout() {
+  const u = state.user; const ini = u.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  app.innerHTML = `<div class="shell"><aside class="sidebar" id="sb"><div class="brand">${logoSvg(40)}<div><b>RUANG PANGAN</b><span>Food Rescue Management</span></div></div>
+    <nav class="nav" aria-label="Navigasi utama">${NAV.map(([id, l, ic]) => `<a href="#/${id}" data-nav="${id}">${icon(ic)}<span>${l}</span></a>`).join('')}</nav>
+    <div class="side-foot">Rescue Food. Reduce Waste. Share Goodness.</div></aside><div class="scrim" id="scrim"></div>
+    <div class="main"><header class="topbar"><button class="iconbtn burger" id="burger" aria-label="Menu">${icon('menu')}</button><h1 id="title"></h1>
+      <div class="menu-wrap"><button class="iconbtn" id="bell" aria-label="Notifikasi">${icon('bell')}<span class="dot" id="bellc" hidden></span></button><div class="menu" id="bellm" style="min-width:300px"></div></div>
+      <div class="menu-wrap"><button class="userchip" id="uc"><span class="avatar">${esc(ini)}</span><span class="who"><b>${esc(u.name)}</b><span>${ROLE[u.role]}</span></span></button>
+        <div class="menu" id="um"><div class="mh">${esc(u.username)} · ${ROLE[u.role]}</div><a href="#/pengaturan">${icon('sliders')} Profil &amp; Pengaturan</a><button class="mi" id="lo">${icon('logout')} Keluar</button></div></div></header>
+      <main class="content" id="view" tabindex="-1"></main></div></div>`;
+  const sb = document.getElementById('sb'), sc = document.getElementById('scrim');
+  const tog = (o) => { sb.classList.toggle('open', o); sc.classList.toggle('open', o); };
+  document.getElementById('burger').onclick = () => tog(true); sc.onclick = () => tog(false); sb.onclick = (e) => e.target.closest('a') && tog(false);
+  const menus = ['bell:bellm', 'uc:um']; menus.forEach((p) => { const [b, m] = p.split(':'); document.getElementById(b).onclick = (e) => { e.stopPropagation(); menus.forEach((q) => document.getElementById(q.split(':')[1]).classList.toggle('open', q === p && !document.getElementById(m).classList.contains('open'))); }; });
+  document.addEventListener('click', () => menus.forEach((q) => document.getElementById(q.split(':')[1])?.classList.remove('open')));
+  document.getElementById('lo').onclick = async () => { await api('/auth/logout', { method: 'POST' }).catch(() => {}); state.user = null; state.lookups = null; loginView(); };
+}
+
+async function notifs() {
+  try {
+    const n = await api('/notifications'); const c = n.expiring.length + n.held.length; const dot = document.getElementById('bellc'); if (!dot) return;
+    dot.hidden = !c; dot.textContent = c > 99 ? '99+' : c;
+    const f = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`; const today = new Date().toISOString().slice(0, 10);
+    document.getElementById('bellm').innerHTML = `<div class="mh">Notifikasi</div>` + (c ? n.expiring.map((x) => `<a href="#/stok"><span style="color:${x.exp_date < today ? 'var(--error)' : 'var(--warn)'}">${icon('alert')}</span><span><b class="small">${esc(x.food_name)}</b><br><span class="small muted">${x.exp_date < today ? 'Kedaluwarsa' : 'Hampir kedaluwarsa'} ${f(x.exp_date)} · ${esc(x.code)}</span></span></a>`).join('') + n.held.map((x) => `<a href="#/stok"><span style="color:var(--warn)">${icon('alert')}</span><span><b class="small">${esc(x.food_name)}</b><br><span class="small muted">Ditahan / belum disetujui · ${esc(x.code)}</span></span></a>`).join('') : '<div class="small muted" style="padding:14px">Tidak ada notifikasi.</div>');
+  } catch { /* abaikan */ }
+}
+
+let navToken = 0;
+async function route() {
+  if (!state.user) return;
+  const id = (location.hash.replace(/^#\//, '').split(/[/?]/)[0]) || 'dashboard'; const def = NAV.find((n) => n[0] === id) || NAV[0];
+  document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === def[0]));
+  document.getElementById('title').textContent = def[1]; document.title = `${def[1]} – Ruang Pangan`;
+  const view = document.getElementById('view'); const tok = ++navToken; destroyCharts();
+  view.innerHTML = '<div class="skeleton">Memuat…</div>';
+  try { await lookups(true); const mod = await PAGES[def[0]](); if (tok !== navToken) return; view.innerHTML = ''; await mod.default(view); }
+  catch (e) { if (tok === navToken) view.innerHTML = `<div class="card empty"><b>Terjadi kesalahan</b>${esc(e.message)}</div>`; }
+  notifs();
+}
+window.addEventListener('hashchange', route);
+window.addEventListener('unauth', () => { if (state.user) { state.user = null; loginView('Sesi Anda berakhir. Silakan masuk kembali.'); } });
+start();

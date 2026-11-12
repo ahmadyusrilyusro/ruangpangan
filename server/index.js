@@ -1,0 +1,406 @@
+'use strict';
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const express = require('express');
+const multer = require('multer');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const { q, q1, run, tx, nextCode, nowStr, todayStr, addDays, getSettings, setSetting, audit, DATA_DIR, UPLOAD_DIR } = require('./db');
+const L = require('./logic');
+const { C, HttpError, bad, str, req: need, oneOf, num, dateOnly, statusSql, REM, r3 } = L;
+const R = require('./reports');
+const { sendDoc } = require('./export');
+
+const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+app.use(express.json({ limit: '1mb' }));
+
+const secretFile = path.join(DATA_DIR, '.jwt_secret');
+const SECRET = process.env.JWT_SECRET || (fs.existsSync(secretFile) ? fs.readFileSync(secretFile, 'utf8') : (() => { const s = crypto.randomBytes(48).toString('hex'); fs.writeFileSync(secretFile, s, { mode: 0o600 }); return s; })());
+
+app.use((req, res, next) => {
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin',
+    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'" });
+  next();
+});
+
+/* ---------- auth ---------- */
+const cookie = (req, n) => (req.headers.cookie || '').split(';').map((s) => s.trim().split('=')).find((p) => p[0] === n)?.[1];
+const publicUser = (u) => ({ id: u.id, username: u.username, name: u.name, role: u.role, must_change_password: !!u.must_change_password });
+function auth(req, res, next) {
+  try {
+    const t = cookie(req, 'rp_token'); if (!t) throw 0;
+    const { id } = jwt.verify(t, SECRET);
+    const u = q1('SELECT * FROM users WHERE id=? AND active=1', id); if (!u) throw 0;
+    req.user = u; next();
+  } catch { res.status(401).json({ error: 'Sesi berakhir, silakan masuk kembali' }); }
+}
+const roles = (...r) => (req, res, next) => (r.includes(req.user.role) ? next() : res.status(403).json({ error: 'Anda tidak memiliki izin untuk tindakan ini' }));
+const ADMIN = roles('admin'), WRITE = roles('admin', 'staff');
+const fails = new Map();
+const api = express.Router();
+const ip = (req) => req.ip;
+
+api.post('/auth/login', (req, res) => {
+  const username = str(req.body.username, 60).toLowerCase(); const key = ip(req) + '|' + username; const f = fails.get(key);
+  if (f && f.n >= 5 && Date.now() - f.t < 15 * 60e3) return res.status(429).json({ error: 'Terlalu banyak percobaan gagal. Coba lagi dalam 15 menit.' });
+  const u = q1('SELECT * FROM users WHERE username=? AND active=1', username);
+  if (!u || !bcrypt.compareSync(String(req.body.password || ''), u.password_hash)) {
+    fails.set(key, { n: (f && Date.now() - f.t < 15 * 60e3 ? f.n : 0) + 1, t: Date.now() });
+    audit({ username }, 'LOGIN_GAGAL', 'user', username, null, ip(req));
+    return res.status(401).json({ error: 'Username atau kata sandi salah' });
+  }
+  fails.delete(key);
+  const token = jwt.sign({ id: u.id }, SECRET, { expiresIn: '12h' });
+  res.append('Set-Cookie', `rp_token=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200${req.secure ? '; Secure' : ''}`);
+  audit(u, 'LOGIN', 'user', u.username, null, ip(req));
+  res.json({ user: publicUser(u) });
+});
+api.post('/auth/logout', auth, (req, res) => {
+  audit(req.user, 'LOGOUT', 'user', req.user.username, null, ip(req));
+  res.append('Set-Cookie', 'rp_token=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'); res.json({ ok: true });
+});
+api.get('/auth/me', auth, (req, res) => res.json({ user: publicUser(req.user), settings: getSettings(), constants: C }));
+api.post('/auth/password', auth, (req, res) => {
+  const { current, next } = req.body;
+  if (!bcrypt.compareSync(String(current || ''), req.user.password_hash)) throw bad('Kata sandi saat ini salah');
+  if (String(next || '').length < 8) throw bad('Kata sandi baru minimal 8 karakter');
+  if (next === current) throw bad('Kata sandi baru harus berbeda');
+  run('UPDATE users SET password_hash=?, must_change_password=0 WHERE id=?', bcrypt.hashSync(next, 10), req.user.id);
+  audit(req.user, 'GANTI_PASSWORD', 'user', req.user.username, null, ip(req)); res.json({ ok: true });
+});
+
+api.use(auth);
+
+/* idempotency: cegah submit ganda */
+function idem(req, res, next) {
+  const key = str(req.headers['x-idempotency-key'], 80); if (!key) return next();
+  const k = req.user.id + ':' + req.path + ':' + key;
+  const hit = q1('SELECT * FROM idempotency WHERE key=?', k);
+  if (hit) return res.status(hit.status).json(JSON.parse(hit.body));
+  const json = res.json.bind(res);
+  res.json = (b) => { if (res.statusCode < 500) run('INSERT OR IGNORE INTO idempotency(key,status,body,created_at) VALUES(?,?,?,?)', k, res.statusCode, JSON.stringify(b), nowStr()); return json(b); };
+  next();
+}
+run("DELETE FROM idempotency WHERE created_at < ?", addDays(todayStr(), -7));
+
+/* ---------- helpers ---------- */
+function page(req, sel, from, args, order) {
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 10)); const p = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const total = q1(`SELECT COUNT(*) c ${from}`, ...args).c;
+  const rows = q(`${sel} ${from} ORDER BY ${order} LIMIT ${limit} OFFSET ${(p - 1) * limit}`, ...args);
+  return { rows, total, page: p, pages: Math.max(1, Math.ceil(total / limit)), limit };
+}
+const like = (s) => '%' + String(s).replace(/[\\%_]/g, (m) => '\\' + m) + '%';
+const parsePhotos = (r) => ({ ...r, photos: r.photos ? JSON.parse(r.photos) : [], ...(r.receipt !== undefined ? { receipt: r.receipt ? JSON.parse(r.receipt) : [] } : {}) });
+const ns = (v) => (v === '' || v == null ? null : v);
+
+/* ---------- lookups ---------- */
+api.get('/lookups', (req, res) => res.json({
+  partners: q('SELECT id,code,name,status FROM partners ORDER BY name'), beneficiaries: q('SELECT id,code,name,category,status,est_people FROM beneficiaries ORDER BY name'),
+  foods: q('SELECT id,code,name,category,default_unit,kg_per_unit FROM foods ORDER BY name'),
+  staff: q("SELECT name FROM users WHERE active=1 ORDER BY name").map((x) => x.name), constants: C }));
+
+/* ---------- master: partners ---------- */
+function partnerInput(b) {
+  return { name: need(b.name, 'Nama mitra', 150), industry: oneOf(str(b.industry), C.INDUSTRIES, 'Kategori industri'), contact_person: str(b.contact_person, 100), phone: str(b.phone, 30),
+    email: (() => { const e = str(b.email, 120); if (e && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw bad('Format email tidak valid'); return e; })(),
+    address: need(b.address, 'Alamat lengkap', 300), city: need(b.city, 'Kota/Kabupaten', 80), start_date: dateOnly(b.start_date, 'Tanggal mulai kemitraan'),
+    status: oneOf(b.status || 'Aktif', ['Aktif', 'Nonaktif'], 'Status'), notes: str(b.notes, 1000) };
+}
+api.get('/partners', (req, res) => {
+  let w = 'WHERE 1=1'; const a = [];
+  if (req.query.q) { w += " AND (p.name LIKE ? ESCAPE '\\' OR p.code LIKE ? ESCAPE '\\' OR p.contact_person LIKE ? ESCAPE '\\' OR p.city LIKE ? ESCAPE '\\')"; const l = like(req.query.q); a.push(l, l, l, l); }
+  if (req.query.status) { w += ' AND p.status=?'; a.push(req.query.status); }
+  if (req.query.industry) { w += ' AND p.industry=?'; a.push(req.query.industry); }
+  res.json(page(req, `SELECT p.*, (SELECT COUNT(*) FROM incoming i WHERE i.partner_id=p.id AND i.status='Selesai') trx,
+    (SELECT SUM(ii.net_kg) FROM incoming_items ii JOIN incoming i ON i.id=ii.incoming_id WHERE i.partner_id=p.id AND i.status='Selesai' AND ii.inspection='Lulus') total_kg`, `FROM partners p ${w}`, a, 'p.name'));
+});
+api.get('/partners/:id', (req, res) => {
+  const p = q1('SELECT * FROM partners WHERE id=?', req.params.id); if (!p) throw new HttpError(404, 'Mitra tidak ditemukan');
+  const history = q(`SELECT i.id, i.code, i.received_at, i.status, f.name food, ii.qty, ii.unit, ii.net_kg kg, ii.inspection FROM incoming i JOIN incoming_items ii ON ii.incoming_id=i.id JOIN foods f ON f.id=ii.food_id WHERE i.partner_id=? ORDER BY i.received_at DESC LIMIT 200`, p.id);
+  const tot = q1("SELECT COUNT(DISTINCT i.id) trx, SUM(CASE WHEN ii.inspection='Lulus' THEN ii.net_kg END) kg FROM incoming i JOIN incoming_items ii ON ii.incoming_id=i.id WHERE i.partner_id=? AND i.status='Selesai'", p.id);
+  res.json({ ...p, history, totals: { trx: tot.trx, kg: r3(tot.kg || 0) } });
+});
+api.post('/partners', ADMIN, idem, (req, res) => {
+  const d = partnerInput(req.body); const t = nowStr();
+  const r = tx(() => { const code = nextCode('MTR'); const id = Number(run('INSERT INTO partners(code,name,industry,contact_person,phone,email,address,city,start_date,status,notes,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', code, d.name, d.industry, d.contact_person, d.phone, d.email, d.address, d.city, d.start_date, d.status, d.notes, t, t).lastInsertRowid); audit(req.user, 'BUAT', 'mitra', code, d.name, ip(req)); return { id, code }; });
+  res.status(201).json(r);
+});
+api.put('/partners/:id', ADMIN, (req, res) => {
+  const cur = q1('SELECT * FROM partners WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Mitra tidak ditemukan');
+  const d = partnerInput(req.body);
+  run('UPDATE partners SET name=?,industry=?,contact_person=?,phone=?,email=?,address=?,city=?,start_date=?,status=?,notes=?,updated_at=? WHERE id=?', d.name, d.industry, d.contact_person, d.phone, d.email, d.address, d.city, d.start_date, d.status, d.notes, nowStr(), cur.id);
+  audit(req.user, 'UBAH', 'mitra', cur.code, d.name, ip(req)); res.json({ id: cur.id });
+});
+
+/* ---------- master: beneficiaries ---------- */
+function benInput(b) {
+  const vp = b.verified_people === '' || b.verified_people == null ? null : Math.round(num(b.verified_people, 'Jumlah terverifikasi'));
+  return { name: need(b.name, 'Nama penerima manfaat', 150), category: oneOf(str(b.category), C.BEN_CATEGORIES, 'Kategori'), contact_person: str(b.contact_person, 100), phone: str(b.phone, 30),
+    address: need(b.address, 'Alamat', 300), city: need(b.city, 'Kota/Kabupaten', 80), est_people: Math.round(num(b.est_people, 'Estimasi jumlah penerima', { min: 0 })),
+    verified_people: vp, reg_date: dateOnly(b.reg_date, 'Tanggal registrasi') || todayStr(), status: oneOf(b.status || 'Aktif', ['Aktif', 'Nonaktif'], 'Status'), notes: str(b.notes, 1000) };
+}
+api.get('/beneficiaries', (req, res) => {
+  let w = 'WHERE 1=1'; const a = [];
+  if (req.query.q) { w += " AND (b.name LIKE ? ESCAPE '\\' OR b.code LIKE ? ESCAPE '\\' OR b.contact_person LIKE ? ESCAPE '\\' OR b.city LIKE ? ESCAPE '\\')"; const l = like(req.query.q); a.push(l, l, l, l); }
+  if (req.query.status) { w += ' AND b.status=?'; a.push(req.query.status); }
+  if (req.query.category) { w += ' AND b.category=?'; a.push(req.query.category); }
+  res.json(page(req, `SELECT b.*, (SELECT COUNT(*) FROM distributions d WHERE d.beneficiary_id=b.id AND d.status='Selesai') trx,
+    (SELECT SUM(di.weight_kg) FROM distribution_items di JOIN distributions d ON d.id=di.distribution_id WHERE d.beneficiary_id=b.id AND d.status='Selesai') total_kg`, `FROM beneficiaries b ${w}`, a, 'b.name'));
+});
+api.get('/beneficiaries/:id', (req, res) => {
+  const b = q1('SELECT * FROM beneficiaries WHERE id=?', req.params.id); if (!b) throw new HttpError(404, 'Penerima manfaat tidak ditemukan');
+  const history = q(`SELECT d.id, d.code, d.dist_at, d.status, d.location, d.people_count, f.name food, di.qty, di.unit, di.weight_kg kg FROM distributions d JOIN distribution_items di ON di.distribution_id=d.id JOIN batches ba ON ba.id=di.batch_id JOIN foods f ON f.id=ba.food_id WHERE d.beneficiary_id=? ORDER BY d.dist_at DESC LIMIT 200`, b.id);
+  const tot = q1("SELECT COUNT(DISTINCT d.id) trx, SUM(di.weight_kg) kg FROM distributions d JOIN distribution_items di ON di.distribution_id=d.id WHERE d.beneficiary_id=? AND d.status='Selesai'", b.id);
+  res.json({ ...b, history, totals: { trx: tot.trx, kg: r3(tot.kg || 0) } });
+});
+api.post('/beneficiaries', ADMIN, idem, (req, res) => {
+  const d = benInput(req.body); const t = nowStr();
+  const r = tx(() => { const code = nextCode('PNM'); const id = Number(run('INSERT INTO beneficiaries(code,name,category,contact_person,phone,address,city,est_people,verified_people,reg_date,status,notes,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', code, d.name, d.category, d.contact_person, d.phone, d.address, d.city, d.est_people, d.verified_people, d.reg_date, d.status, d.notes, t, t).lastInsertRowid); audit(req.user, 'BUAT', 'penerima', code, d.name, ip(req)); return { id, code }; });
+  res.status(201).json(r);
+});
+api.put('/beneficiaries/:id', ADMIN, (req, res) => {
+  const cur = q1('SELECT * FROM beneficiaries WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Penerima manfaat tidak ditemukan');
+  const d = benInput(req.body);
+  run('UPDATE beneficiaries SET name=?,category=?,contact_person=?,phone=?,address=?,city=?,est_people=?,verified_people=?,reg_date=?,status=?,notes=?,updated_at=? WHERE id=?', d.name, d.category, d.contact_person, d.phone, d.address, d.city, d.est_people, d.verified_people, d.reg_date, d.status, d.notes, nowStr(), cur.id);
+  audit(req.user, 'UBAH', 'penerima', cur.code, d.name, ip(req)); res.json({ id: cur.id });
+});
+
+/* ---------- master: foods ---------- */
+function foodInput(b) {
+  return { name: need(b.name, 'Nama makanan', 150), category: oneOf(str(b.category), C.FOOD_CATEGORIES, 'Kategori makanan'), default_unit: oneOf(str(b.default_unit), C.UNITS, 'Satuan default'),
+    kg_per_unit: num(b.kg_per_unit, 'Konversi berat', { allowNull: true, gt: true }), storage: str(b.storage, 300), shelf_life: str(b.shelf_life, 200), handling: str(b.handling, 500), notes: str(b.notes, 1000) };
+}
+api.get('/foods', (req, res) => {
+  let w = 'WHERE 1=1'; const a = [];
+  if (req.query.q) { w += " AND (f.name LIKE ? ESCAPE '\\' OR f.code LIKE ? ESCAPE '\\')"; const l = like(req.query.q); a.push(l, l); }
+  if (req.query.category) { w += ' AND f.category=?'; a.push(req.query.category); }
+  res.json(page(req, 'SELECT f.*', `FROM foods f ${w}`, a, 'f.name'));
+});
+api.get('/foods/:id', (req, res) => { const f = q1('SELECT * FROM foods WHERE id=?', req.params.id); if (!f) throw new HttpError(404, 'Data makanan tidak ditemukan'); res.json(f); });
+api.post('/foods', ADMIN, idem, (req, res) => {
+  const d = foodInput(req.body); const t = nowStr();
+  const r = tx(() => { const code = nextCode('PGN'); const id = Number(run('INSERT INTO foods(code,name,category,default_unit,kg_per_unit,storage,shelf_life,handling,notes,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)', code, d.name, d.category, d.default_unit, d.kg_per_unit, d.storage, d.shelf_life, d.handling, d.notes, t, t).lastInsertRowid); audit(req.user, 'BUAT', 'makanan', code, d.name, ip(req)); return { id, code }; });
+  res.status(201).json(r);
+});
+api.put('/foods/:id', ADMIN, (req, res) => {
+  const cur = q1('SELECT * FROM foods WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Data makanan tidak ditemukan');
+  const d = foodInput(req.body);
+  run('UPDATE foods SET name=?,category=?,default_unit=?,kg_per_unit=?,storage=?,shelf_life=?,handling=?,notes=?,updated_at=? WHERE id=?', d.name, d.category, d.default_unit, d.kg_per_unit, d.storage, d.shelf_life, d.handling, d.notes, nowStr(), cur.id);
+  audit(req.user, 'UBAH', 'makanan', cur.code, d.name, ip(req)); res.json({ id: cur.id });
+});
+
+/* ---------- uploads ---------- */
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
+const sniff = (b) => (b[0] === 0xff && b[1] === 0xd8 ? 'jpg' : b.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? 'png' : b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WEBP' ? 'webp' : b.slice(0, 3).toString() === 'GIF' ? 'gif' : b.slice(0, 4).toString() === '%PDF' ? 'pdf' : null);
+api.post('/upload', WRITE, (req, res, next) => upload.single('file')(req, res, (e) => (e ? next(e.code === 'LIMIT_FILE_SIZE' ? bad('Ukuran berkas maksimal 5 MB') : bad('Unggah gagal')) : next())), (req, res) => {
+  if (!req.file) throw bad('Berkas tidak ditemukan');
+  const ext = sniff(req.file.buffer); if (!ext) throw bad('Format berkas harus JPG, PNG, WEBP, GIF, atau PDF');
+  if (ext === 'pdf' && req.body.kind !== 'receipt') throw bad('PDF hanya diperbolehkan untuk bukti terima');
+  const name = crypto.randomUUID() + '.' + ext; fs.writeFileSync(path.join(UPLOAD_DIR, name), req.file.buffer);
+  audit(req.user, 'UNGGAH', 'berkas', name, null, ip(req)); res.status(201).json({ file: name });
+});
+app.get('/uploads/:file', auth, (req, res) => {
+  if (!L.FILE_RE.test(req.params.file)) return res.status(404).end();
+  res.sendFile(req.params.file, { root: UPLOAD_DIR, headers: { 'Cache-Control': 'private, max-age=3600', 'Content-Disposition': 'inline' } }, (e) => e && !res.headersSent && res.status(404).end());
+});
+
+/* ---------- incoming ---------- */
+function incWhere(qs) {
+  let w = 'WHERE 1=1'; const a = [];
+  if (qs.q) { const l = like(qs.q); w += " AND (i.code LIKE ? ESCAPE '\\' OR p.name LIKE ? ESCAPE '\\' OR i.staff LIKE ? ESCAPE '\\' OR EXISTS(SELECT 1 FROM incoming_items x JOIN foods fx ON fx.id=x.food_id WHERE x.incoming_id=i.id AND fx.name LIKE ? ESCAPE '\\'))"; a.push(l, l, l, l); }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(qs.from || '')) { w += ' AND substr(i.received_at,1,10)>=?'; a.push(qs.from); }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(qs.to || '')) { w += ' AND substr(i.received_at,1,10)<=?'; a.push(qs.to); }
+  if (/^\d+$/.test(qs.partner || '')) { w += ' AND i.partner_id=?'; a.push(qs.partner); }
+  if (qs.status) { w += ' AND i.status=?'; a.push(qs.status); }
+  if (qs.category) { w += ' AND EXISTS(SELECT 1 FROM incoming_items x JOIN foods fx ON fx.id=x.food_id WHERE x.incoming_id=i.id AND fx.category=?)'; a.push(qs.category); }
+  if (qs.inspection) { w += ' AND EXISTS(SELECT 1 FROM incoming_items x WHERE x.incoming_id=i.id AND x.inspection=?)'; a.push(qs.inspection); }
+  return { w, a };
+}
+api.get('/incoming/export', (req, res) => {
+  const { w, a } = incWhere(req.query);
+  const rows = q(`SELECT i.code, i.received_at, i.status, p.name partner, f.name food, f.category, ii.qty, ii.unit, ii.net_kg kg, ii.prod_date, ii.exp_date, ii.condition, ii.inspection, i.staff, ba.code batch, COALESCE(i.notes,'') notes
+    FROM incoming i JOIN partners p ON p.id=i.partner_id JOIN incoming_items ii ON ii.incoming_id=i.id JOIN foods f ON f.id=ii.food_id JOIN batches ba ON ba.incoming_item_id=ii.id ${w} ORDER BY i.received_at DESC, i.id DESC`, ...a);
+  const T = (k, l, t = 'text') => ({ key: k, label: l, type: t });
+  return sendDoc(res, { title: 'Data Penerimaan Surplus', period: req.query.from && req.query.to ? [req.query.from, req.query.to] : null, summary: [{ label: 'Jumlah baris', value: rows.length, type: 'num' }],
+    sections: [{ title: 'Penerimaan Surplus', columns: [T('code', 'ID Transaksi'), T('received_at', 'Waktu', 'datetime'), T('partner', 'Mitra'), T('food', 'Makanan'), T('category', 'Kategori'), T('qty', 'Jumlah', 'num'), T('unit', 'Satuan'), T('kg', 'Berat (kg)', 'kg'), T('prod_date', 'Produksi', 'date'), T('exp_date', 'Kedaluwarsa', 'date'), T('condition', 'Kondisi'), T('inspection', 'Inspeksi'), T('staff', 'Petugas'), T('batch', 'Batch'), T('status', 'Status')], rows }] }, req.query.format, 'penerimaan-surplus');
+});
+api.get('/incoming', (req, res) => {
+  const { w, a } = incWhere(req.query);
+  res.json(page(req, `SELECT i.id,i.code,i.received_at,i.status,i.staff,p.name partner,
+    (SELECT COUNT(*) FROM incoming_items x WHERE x.incoming_id=i.id) item_count,
+    (SELECT group_concat(fx.name, ', ') FROM incoming_items x JOIN foods fx ON fx.id=x.food_id WHERE x.incoming_id=i.id) foods,
+    (SELECT SUM(CASE WHEN x.inspection='Lulus' THEN x.net_kg END) FROM incoming_items x WHERE x.incoming_id=i.id) kg,
+    (SELECT group_concat(DISTINCT x.inspection) FROM incoming_items x WHERE x.incoming_id=i.id) inspections`, `FROM incoming i JOIN partners p ON p.id=i.partner_id ${w}`, a, 'i.received_at DESC, i.id DESC'));
+});
+api.get('/incoming/:id', (req, res) => {
+  const i = q1('SELECT i.*, p.name partner_name, u.name created_by_name FROM incoming i JOIN partners p ON p.id=i.partner_id LEFT JOIN users u ON u.id=i.created_by WHERE i.id=?', req.params.id);
+  if (!i) throw new HttpError(404, 'Transaksi tidak ditemukan');
+  const items = q(`SELECT ii.*, f.name food_name, f.category, b.id batch_id, b.code batch_code, b.distributed_qty, b.adjusted_qty, ${REM} remaining, ${statusSql('b')} batch_status
+    FROM incoming_items ii JOIN foods f ON f.id=ii.food_id JOIN batches b ON b.incoming_item_id=ii.id WHERE ii.incoming_id=? ORDER BY ii.id`, i.id);
+  res.json({ ...parsePhotos(i), items });
+});
+api.post('/incoming', WRITE, idem, (req, res) => res.status(201).json(L.createIncoming(req.body, req.user)));
+api.put('/incoming/:id', WRITE, (req, res) => res.json(L.updateIncoming(Number(req.params.id), req.body, req.user)));
+api.post('/incoming/:id/void', ADMIN, (req, res) => res.json(L.voidIncoming(Number(req.params.id), req.body.reason, req.user)));
+
+/* ---------- stock ---------- */
+function stockWhere(qs) {
+  let w = 'WHERE b.voided=0'; const a = [];
+  if (qs.q) { const l = like(qs.q); w += " AND (b.code LIKE ? ESCAPE '\\' OR f.name LIKE ? ESCAPE '\\' OR p.name LIKE ? ESCAPE '\\')"; a.push(l, l, l); }
+  if (qs.category) { w += ' AND f.category=?'; a.push(qs.category); }
+  if (/^\d+$/.test(qs.partner || '')) { w += ' AND b.partner_id=?'; a.push(qs.partner); }
+  if (qs.status) { w += ` AND ${statusSql('b')}=?`; a.push(qs.status); }
+  if (qs.hide_done === '1') w += ` AND ${REM}>0.0005`;
+  return { w, a };
+}
+const stockSel = () => `SELECT b.id, b.food_id, b.code, b.received_at, b.exp_date, b.initial_qty, b.distributed_qty, b.adjusted_qty, ${REM} remaining, b.unit, b.kg_per_unit, ${REM}*b.kg_per_unit remaining_kg,
+  f.name food_name, f.category, p.name partner_name, ${statusSql('b')} status`;
+api.get('/stock', (req, res) => {
+  const { w, a } = stockWhere(req.query); const base = `FROM batches b JOIN foods f ON f.id=b.food_id JOIN partners p ON p.id=b.partner_id ${w}`;
+  const out = page(req, stockSel(), base, a, 'b.exp_date IS NULL, b.exp_date, b.received_at');
+  out.fefo_first = q1(`SELECT b.id FROM batches b JOIN foods f ON f.id=b.food_id WHERE ${'b.approved=1'} AND ${REM}>0.0005 AND (b.exp_date IS NULL OR b.exp_date>=?) ORDER BY b.exp_date IS NULL, b.exp_date, b.received_at LIMIT 1`, todayStr())?.id;
+  res.json(out);
+});
+api.get('/stock/export', (req, res) => {
+  const { w, a } = stockWhere(req.query);
+  const rows = q(`${stockSel()} FROM batches b JOIN foods f ON f.id=b.food_id JOIN partners p ON p.id=b.partner_id ${w} ORDER BY b.exp_date IS NULL, b.exp_date, b.received_at`, ...a);
+  const T = (k, l, t = 'text') => ({ key: k, label: l, type: t });
+  return sendDoc(res, { title: 'Manajemen Stok per Batch', period: null, summary: [{ label: 'Jumlah batch', value: rows.length, type: 'num' }, { label: 'Total sisa (kg)', value: r3(rows.reduce((t, r) => t + (r.status === 'Kedaluwarsa' || r.status === 'Ditahan / Belum Disetujui' ? 0 : (r.remaining_kg || 0)), 0)), type: 'kg' }],
+    sections: [{ title: 'Stok', columns: [T('code', 'Batch'), T('food_name', 'Makanan'), T('category', 'Kategori'), T('partner_name', 'Mitra'), T('received_at', 'Diterima', 'date'), T('exp_date', 'Kedaluwarsa', 'date'), T('initial_qty', 'Awal', 'num'), T('distributed_qty', 'Terdistribusi', 'num'), T('remaining', 'Sisa', 'num'), T('unit', 'Satuan'), T('status', 'Status')], rows }] }, req.query.format, 'stok');
+});
+api.get('/stock/available', (req, res) => {
+  const a = [todayStr()]; let w = '';
+  if (/^\d+$/.test(req.query.food_id || '')) { w += ' AND b.food_id=?'; a.push(req.query.food_id); }
+  if (req.query.q) { w += " AND (f.name LIKE ? ESCAPE '\\' OR b.code LIKE ? ESCAPE '\\')"; const l = like(req.query.q); a.push(l, l); }
+  const rows = q(`${stockSel()} FROM batches b JOIN foods f ON f.id=b.food_id JOIN partners p ON p.id=b.partner_id
+    WHERE b.voided=0 AND b.approved=1 AND ${REM}>0.0005 AND (b.exp_date IS NULL OR b.exp_date>=?) ${w} ORDER BY b.exp_date IS NULL, b.exp_date, b.received_at LIMIT 300`, ...a);
+  res.json({ rows: rows.map((r, i) => ({ ...r, fefo_rank: i + 1 })) });
+});
+api.get('/stock/:id', (req, res) => {
+  const b = q1(`${stockSel()}, b.approved, b.incoming_item_id, ii.incoming_id, i.code incoming_code FROM batches b JOIN foods f ON f.id=b.food_id JOIN partners p ON p.id=b.partner_id JOIN incoming_items ii ON ii.id=b.incoming_item_id JOIN incoming i ON i.id=ii.incoming_id WHERE b.id=?`, req.params.id);
+  if (!b) throw new HttpError(404, 'Batch tidak ditemukan');
+  res.json({ ...b, movements: q('SELECT * FROM inventory_movements WHERE batch_id=? ORDER BY id DESC', b.id),
+    distributions: q("SELECT d.id, d.code, d.dist_at, be.name beneficiary, di.qty, di.unit, d.status FROM distribution_items di JOIN distributions d ON d.id=di.distribution_id JOIN beneficiaries be ON be.id=d.beneficiary_id WHERE di.batch_id=? ORDER BY d.dist_at DESC", b.id),
+    adjustments: q('SELECT * FROM inventory_adjustments WHERE batch_id=? ORDER BY id DESC', b.id) });
+});
+api.post('/stock/:id/adjust', ADMIN, idem, (req, res) => res.status(201).json(L.adjustBatch(Number(req.params.id), req.body, req.user)));
+api.get('/movements', (req, res) => {
+  let w = 'WHERE 1=1'; const a = [];
+  if (/^\d+$/.test(req.query.batch_id || '')) { w += ' AND m.batch_id=?'; a.push(req.query.batch_id); }
+  if (req.query.type) { w += ' AND m.type=?'; a.push(req.query.type); }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.from || '')) { w += ' AND substr(m.created_at,1,10)>=?'; a.push(req.query.from); }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.to || '')) { w += ' AND substr(m.created_at,1,10)<=?'; a.push(req.query.to); }
+  if (req.query.q) { const l = like(req.query.q); w += " AND (b.code LIKE ? ESCAPE '\\' OR f.name LIKE ? ESCAPE '\\')"; a.push(l, l); }
+  res.json(page(req, 'SELECT m.*, b.code batch_code, b.unit, f.name food_name', `FROM inventory_movements m JOIN batches b ON b.id=m.batch_id JOIN foods f ON f.id=b.food_id ${w}`, a, 'm.id DESC'));
+});
+
+/* ---------- distribution ---------- */
+function distWhere(qs) {
+  let w = 'WHERE 1=1'; const a = [];
+  if (qs.q) { const l = like(qs.q); w += " AND (d.code LIKE ? ESCAPE '\\' OR be.name LIKE ? ESCAPE '\\' OR d.location LIKE ? ESCAPE '\\' OR d.staff LIKE ? ESCAPE '\\')"; a.push(l, l, l, l); }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(qs.from || '')) { w += ' AND substr(d.dist_at,1,10)>=?'; a.push(qs.from); }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(qs.to || '')) { w += ' AND substr(d.dist_at,1,10)<=?'; a.push(qs.to); }
+  if (/^\d+$/.test(qs.beneficiary || '')) { w += ' AND d.beneficiary_id=?'; a.push(qs.beneficiary); }
+  if (qs.status) { w += ' AND d.status=?'; a.push(qs.status); }
+  if (qs.method) { w += ' AND d.method=?'; a.push(qs.method); }
+  return { w, a };
+}
+api.get('/distributions/export', (req, res) => {
+  const { w, a } = distWhere(req.query);
+  const rows = q(`SELECT d.code, d.dist_at, d.status, be.name beneficiary, d.location, f.name food, ba.code batch, di.qty, di.unit, di.weight_kg kg, d.people_count people, d.method, d.staff, COALESCE(d.notes,'') notes
+    FROM distributions d JOIN beneficiaries be ON be.id=d.beneficiary_id JOIN distribution_items di ON di.distribution_id=d.id JOIN batches ba ON ba.id=di.batch_id JOIN foods f ON f.id=ba.food_id ${w} ORDER BY d.dist_at DESC, d.id DESC`, ...a);
+  const T = (k, l, t = 'text') => ({ key: k, label: l, type: t });
+  return sendDoc(res, { title: 'Data Distribusi Surplus', period: req.query.from && req.query.to ? [req.query.from, req.query.to] : null, summary: [{ label: 'Jumlah baris', value: rows.length, type: 'num' }],
+    sections: [{ title: 'Distribusi Surplus', columns: [T('code', 'ID Transaksi'), T('dist_at', 'Waktu', 'datetime'), T('beneficiary', 'Penerima'), T('location', 'Lokasi'), T('food', 'Makanan'), T('batch', 'Batch'), T('qty', 'Jumlah', 'num'), T('unit', 'Satuan'), T('kg', 'Berat (kg)', 'kg'), T('people', 'Individu', 'num'), T('method', 'Metode'), T('staff', 'Petugas'), T('status', 'Status')], rows }] }, req.query.format, 'distribusi-surplus');
+});
+api.get('/distributions', (req, res) => {
+  const { w, a } = distWhere(req.query);
+  res.json(page(req, `SELECT d.id,d.code,d.dist_at,d.status,d.location,d.method,d.people_count,d.staff,be.name beneficiary,
+    (SELECT COUNT(*) FROM distribution_items x WHERE x.distribution_id=d.id) item_count,
+    (SELECT group_concat(DISTINCT fx.name) FROM distribution_items x JOIN batches bx ON bx.id=x.batch_id JOIN foods fx ON fx.id=bx.food_id WHERE x.distribution_id=d.id) foods,
+    (SELECT SUM(x.weight_kg) FROM distribution_items x WHERE x.distribution_id=d.id) kg`, `FROM distributions d JOIN beneficiaries be ON be.id=d.beneficiary_id ${w}`, a, 'd.dist_at DESC, d.id DESC'));
+});
+api.get('/distributions/:id', (req, res) => {
+  const d = q1('SELECT d.*, be.name beneficiary_name, be.category beneficiary_category, u.name created_by_name FROM distributions d JOIN beneficiaries be ON be.id=d.beneficiary_id LEFT JOIN users u ON u.id=d.created_by WHERE d.id=?', req.params.id);
+  if (!d) throw new HttpError(404, 'Transaksi tidak ditemukan');
+  const items = q(`SELECT di.*, b.code batch_code, b.exp_date, f.name food_name, f.category, p.name partner_name, i.code incoming_code, ii.incoming_id
+    FROM distribution_items di JOIN batches b ON b.id=di.batch_id JOIN foods f ON f.id=b.food_id JOIN partners p ON p.id=b.partner_id JOIN incoming_items ii ON ii.id=b.incoming_item_id JOIN incoming i ON i.id=ii.incoming_id WHERE di.distribution_id=? ORDER BY di.id`, d.id);
+  res.json({ ...parsePhotos(d), items });
+});
+api.post('/distributions', WRITE, idem, (req, res) => res.status(201).json(L.createDistribution(req.body, req.user)));
+api.put('/distributions/:id', WRITE, (req, res) => res.json(L.updateDistribution(Number(req.params.id), req.body, req.user)));
+api.post('/distributions/:id/cancel', ADMIN, (req, res) => res.json(L.cancelDistribution(Number(req.params.id), req.body.reason, req.user)));
+
+/* ---------- dashboard, laporan, notifikasi ---------- */
+api.get('/dashboard', (req, res) => res.json(R.dashboard(R.parseFilters(req.query))));
+api.get('/reports/:type', (req, res) => {
+  const fn = R.REPORTS[req.params.type]; if (!fn) throw new HttpError(404, 'Jenis laporan tidak ditemukan');
+  const f = R.parseFilters({ range: 'custom', ...req.query }); res.json({ ...fn(f), period: [f.from, f.to] });
+});
+api.get('/reports/:type/export', (req, res) => {
+  const fn = R.REPORTS[req.params.type]; if (!fn) throw new HttpError(404, 'Jenis laporan tidak ditemukan');
+  const f = R.parseFilters({ range: 'custom', ...req.query }); audit(req.user, 'EKSPOR', 'laporan', req.params.type, req.query.format, ip(req));
+  return sendDoc(res, { ...fn(f), period: [f.from, f.to] }, req.query.format, 'laporan-' + req.params.type);
+});
+api.get('/notifications', (req, res) => {
+  const today = todayStr(); const near = addDays(today, parseInt(getSettings().near_exp_days, 10) || 3);
+  const rows = q(`SELECT b.id, b.code, b.exp_date, ${REM} remaining, b.unit, f.name food_name, ${statusSql('b')} status FROM batches b JOIN foods f ON f.id=b.food_id
+    WHERE b.voided=0 AND b.approved=1 AND ${REM}>0.0005 AND b.exp_date IS NOT NULL AND b.exp_date<=? ORDER BY b.exp_date LIMIT 30`, near);
+  const held = q(`SELECT b.id, b.code, f.name food_name FROM batches b JOIN foods f ON f.id=b.food_id WHERE b.voided=0 AND b.approved=0 LIMIT 20`);
+  res.json({ expiring: rows, held });
+});
+
+/* ---------- pengaturan & pengguna (admin) ---------- */
+api.get('/settings', (req, res) => res.json(getSettings()));
+api.put('/settings', ADMIN, (req, res) => {
+  const b = req.body; const nd = Math.round(num(b.near_exp_days, 'Batas hampir kedaluwarsa', { min: 1 }));
+  if (nd > 60) throw bad('Batas hampir kedaluwarsa maksimal 60 hari');
+  setSetting('org_name', need(b.org_name, 'Nama organisasi', 80)); setSetting('org_city', str(b.org_city, 80)); setSetting('near_exp_days', nd); setSetting('report_footer', str(b.report_footer, 120));
+  audit(req.user, 'UBAH', 'pengaturan', 'aplikasi', null, ip(req)); res.json(getSettings());
+});
+api.get('/users', ADMIN, (req, res) => res.json({ rows: q('SELECT id,username,name,role,active,created_at FROM users ORDER BY name') }));
+api.post('/users', ADMIN, idem, (req, res) => {
+  const b = req.body; const username = need(b.username, 'Username', 40).toLowerCase();
+  if (!/^[a-z0-9._-]{3,40}$/.test(username)) throw bad('Username 3-40 karakter: huruf kecil, angka, titik, strip, garis bawah');
+  if (String(b.password || '').length < 8) throw bad('Kata sandi minimal 8 karakter');
+  if (q1('SELECT 1 FROM users WHERE username=?', username)) throw new HttpError(409, 'Username sudah digunakan');
+  const id = Number(run('INSERT INTO users(username,name,password_hash,role,must_change_password,created_at) VALUES(?,?,?,?,1,?)', username, need(b.name, 'Nama', 100), bcrypt.hashSync(b.password, 10), oneOf(b.role, ['admin', 'staff', 'viewer'], 'Peran'), nowStr()).lastInsertRowid);
+  audit(req.user, 'BUAT', 'pengguna', username, b.role, ip(req)); res.status(201).json({ id });
+});
+api.put('/users/:id', ADMIN, (req, res) => {
+  const u = q1('SELECT * FROM users WHERE id=?', req.params.id); if (!u) throw new HttpError(404, 'Pengguna tidak ditemukan');
+  const b = req.body; const role = oneOf(b.role, ['admin', 'staff', 'viewer'], 'Peran'); const active = b.active ? 1 : 0;
+  if (u.id === req.user.id && (role !== 'admin' || !active)) throw bad('Anda tidak dapat menurunkan peran atau menonaktifkan akun sendiri');
+  run('UPDATE users SET name=?, role=?, active=? WHERE id=?', need(b.name, 'Nama', 100), role, active, u.id);
+  if (b.password) { if (String(b.password).length < 8) throw bad('Kata sandi minimal 8 karakter'); run('UPDATE users SET password_hash=?, must_change_password=1 WHERE id=?', bcrypt.hashSync(b.password, 10), u.id); }
+  audit(req.user, 'UBAH', 'pengguna', u.username, { role, active, reset_password: !!b.password }, ip(req)); res.json({ id: u.id });
+});
+api.get('/audit', ADMIN, (req, res) => {
+  let w = 'WHERE 1=1'; const a = [];
+  if (req.query.q) { const l = like(req.query.q); w += " AND (username LIKE ? ESCAPE '\\' OR entity_id LIKE ? ESCAPE '\\' OR detail LIKE ? ESCAPE '\\')"; a.push(l, l, l); }
+  if (req.query.entity) { w += ' AND entity=?'; a.push(req.query.entity); }
+  if (req.query.action) { w += ' AND action=?'; a.push(req.query.action); }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.from || '')) { w += ' AND substr(created_at,1,10)>=?'; a.push(req.query.from); }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.to || '')) { w += ' AND substr(created_at,1,10)<=?'; a.push(req.query.to); }
+  res.json({ ...page(req, 'SELECT *', `FROM audit_logs ${w}`, a, 'id DESC'), entities: q('SELECT DISTINCT entity FROM audit_logs WHERE entity IS NOT NULL ORDER BY 1').map((r) => r.entity), actions: q('SELECT DISTINCT action FROM audit_logs ORDER BY 1').map((r) => r.action) });
+});
+
+app.use('/api', api);
+app.use('/api', (req, res) => res.status(404).json({ error: 'Endpoint tidak ditemukan' }));
+app.use(express.static(path.join(__dirname, '..', 'public'), { extensions: ['html'], maxAge: 0 }));
+app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
+  if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Format data tidak valid' });
+  if (/constraint/i.test(err.message || '')) { console.error(err); return res.status(409).json({ error: 'Operasi ditolak karena melanggar aturan integritas data (mis. stok tidak boleh negatif atau data duplikat)' }); }
+  console.error(err); res.status(500).json({ error: 'Terjadi kesalahan pada server' });
+});
+
+if (require.main === module) {
+  const port = process.env.PORT || 3000;
+  app.listen(port, () => console.log(`Ruang Pangan berjalan di http://localhost:${port}`));
+}
+module.exports = app;
