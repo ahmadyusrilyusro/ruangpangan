@@ -84,6 +84,7 @@ CREATE INDEX IF NOT EXISTS ix_audit_date ON audit_logs(created_at);
 
 /* migrasi: kolom email untuk login Google */
 if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'email')) db.exec('ALTER TABLE users ADD COLUMN email TEXT');
+if (!db.prepare('PRAGMA table_info(distributions)').all().some((c) => c.name === 'portions')) db.exec('ALTER TABLE distributions ADD COLUMN portions INTEGER');
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_users_email ON users(lower(email)) WHERE email IS NOT NULL');
 
 /* ---------- time helpers (Asia/Jakarta) ---------- */
@@ -120,7 +121,11 @@ const DEFAULT_SETTINGS = { org_name: 'Ruang Pangan', org_city: 'Lampung, Indones
   // Rekap capaian historis resmi (diinput manual; terpisah dari data transaksi aplikasi)
   hist_period: 'September 2020 – Oktober 2026', hist_title: 'Dampak Ruang Pangan dalam 6 Tahun',
   hist_projects: '2000+', hist_volunteers: '1.390', hist_partners: '240', hist_portions: '40.800', hist_people: '27.700',
-  hist_kg: '3.963', hist_co2e: '9.839', hist_rupiah: '542,9' };
+  hist_kg: '3.963', hist_co2e: '9.839', hist_rupiah: '542,9',
+  // Rekap historis berlaku s.d. tanggal ini; transaksi aplikasi SESUDAH tanggal ini ditambahkan ke capaian kumulatif
+  hist_cutoff: '2026-10-31',
+  // Faktor konversi (dapat diubah admin). Nilai awal = rasio dari rekap historis: 9.839 kg CO2e / 3.963 kg dan Rp542,9 juta / 3.963 kg
+  factor_co2e: '2.483', factor_rupiah: '136990' };
 function getSettings() {
   const s = { ...DEFAULT_SETTINGS };
   for (const r of q('SELECT key,value FROM settings')) s[r.key] = r.value;

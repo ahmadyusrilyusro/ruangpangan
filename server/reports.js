@@ -62,6 +62,22 @@ function nearBase(f) {
   return q1(`SELECT COUNT(*) batches, SUM(${REM}*b.kg_per_unit) kg ${S.from}`, ...S.a);
 }
 
+/* ---------- capaian kumulatif: rekap resmi s.d. cutoff + transaksi aplikasi sesudahnya ---------- */
+const parseId = (v) => { const t = String(v ?? '').trim(); return { n: parseFloat(t.replace('+', '').replace(/\./g, '').replace(',', '.')) || 0, plus: t.endsWith('+') }; };
+function cumulative() {
+  const h = getSettings(); const cut = /^\d{4}-\d{2}-\d{2}$/.test(h.hist_cutoff) ? h.hist_cutoff : '2026-10-31';
+  const kg = q1("SELECT SUM(ii.net_kg) v FROM incoming_items ii JOIN incoming i ON i.id=ii.incoming_id WHERE i.status='Selesai' AND ii.inspection='Lulus' AND substr(i.received_at,1,10)>?", cut).v || 0;
+  const d = q1("SELECT SUM(portions) portions, SUM(people_count) people, COUNT(*) trx FROM distributions WHERE status='Selesai' AND substr(dist_at,1,10)>?", cut);
+  const newPartners = q1('SELECT COUNT(*) c FROM partners WHERE substr(created_at,1,10)>?', cut).c;
+  const fC = parseFloat(h.factor_co2e) || 0, fR = parseFloat(h.factor_rupiah) || 0; const B = (k) => parseId(h['hist_' + k]);
+  const r0 = (x) => Math.round(x), r1 = (x) => Math.round(x * 10) / 10;
+  return { cutoff: cut, period: h.hist_period, title: h.hist_title, live: { kg: r1(kg), portions: d.portions || 0, people: d.people || 0, partners: newPartners, dist_trx: d.trx },
+    projects: { value: B('projects').n, plus: B('projects').plus, manual: true }, volunteers: { value: B('volunteers').n, manual: true },
+    partners: { value: B('partners').n + newPartners }, portions: { value: B('portions').n + (d.portions || 0) }, people: { value: B('people').n + (d.people || 0) },
+    kg: { value: r0(B('kg').n + kg) }, co2e: { value: r0(B('co2e').n + kg * fC) }, rupiah: { value: r1(B('rupiah').n + (kg * fR) / 1e6) },
+    factors: { co2e: fC, rupiah: fR } };
+}
+
 /* ---------- dashboard ---------- */
 function buckets(f) {
   const days = (Date.parse(f.to) - Date.parse(f.from)) / 864e5 + 1; const month = days > 62; const out = [];
@@ -89,7 +105,7 @@ function dashboard(f) {
     trend: { labels: B.keys, incoming: B.keys.map((k) => r3(n0(incT[k]))), distributed: B.keys.map((k) => r3(n0(disT[k]))) },
     categories: cat.map((r) => ({ label: r.label, kg: r3(n0(r.kg)) })), by_beneficiary_category: benCat.map((r) => ({ label: r.label, kg: r3(n0(r.kg)) })),
     by_partner: partners.map((r) => ({ label: r.label, kg: r3(n0(r.kg)) })),
-    notes: { incoming_no_kg: n0(S.inc.no_kg), dist_no_kg: n0(S.dis.no_kg) },
+    notes: { incoming_no_kg: n0(S.inc.no_kg), dist_no_kg: n0(S.dis.no_kg) }, cumulative: cumulative(),
   };
 }
 

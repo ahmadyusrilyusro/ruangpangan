@@ -1,7 +1,16 @@
-import { histBlock, state, api, esc, icon, fmtNum, fmtKg, fmtDate, fmtMonth, fmtDay, qs, opts, lookups, chart, destroyCharts, PALETTE, jakartaNow, empty } from './core.js';
+import { state, api, esc, icon, fmtNum, fmtKg, fmtDate, fmtMonth, fmtDay, qs, opts, lookups, chart, destroyCharts, PALETTE, jakartaNow, empty } from './core.js';
 
 const RANGES = [['today', 'Hari Ini'], ['week', 'Minggu Ini'], ['month', 'Bulan Ini'], ['year', 'Tahun Ini'], ['custom', 'Rentang Kustom']];
 const saved = (() => { try { return JSON.parse(sessionStorage.getItem('rp_dash') || '{}'); } catch { return {}; } })();
+
+const cum = (c) => {
+  const card = (ic, v, unit, label, note = '') => `<div class="hcard"><div class="hic">${icon(ic)}</div><div class="hv">${v}</div><div class="hu">${unit}</div><div class="hl">${label}</div>${note ? `<div class="hn">${note}</div>` : ''}</div>`;
+  const add = (n, u) => (n ? `+${fmtNum(n)} ${u} dari aplikasi` : '');
+  return `<div class="card hist"><div class="hhead"><div><h3 style="margin:0">${esc(c.title)}</h3><div class="small muted">${esc(c.period)} · rekap resmi s.d. ${fmtDate(c.cutoff)} ditambah data transaksi aplikasi sesudahnya</div></div></div>
+    <div class="hgrid"><div><div class="hgt">Output</div><div class="hrow r3">${card('file', fmtNum(c.projects.value) + (c.projects.plus ? '+' : ''), 'project', 'Project dijalankan', 'rekap manual')}${card('heart', fmtNum(c.volunteers.value), 'relawan', 'Relawan bergabung', 'rekap manual')}${card('briefcase', fmtNum(c.partners.value), 'mitra', 'Mitra kolaborasi', add(c.live.partners, 'mitra'))}</div></div>
+    <div><div class="hgt">Outcome</div><div class="hrow r5">${card('food', fmtNum(c.portions.value), 'porsi', 'Porsi makanan dibagikan &amp; diselamatkan', add(c.live.portions, 'porsi'))}${card('users', fmtNum(c.people.value), 'orang', 'Penerima manfaat', add(c.live.people, 'orang'))}${card('box', fmtNum(c.kg.value), 'kg', 'Berat makanan diselamatkan', add(c.live.kg, 'kg'))}${card('trend', fmtNum(c.co2e.value), 'kg CO₂e', 'Emisi CO₂ dicegah', 'estimasi')}${card('percent', 'Rp' + fmtNum(c.rupiah.value), 'Juta', 'Estimasi rupiah diselamatkan', 'estimasi')}</div></div></div>
+    <div class="small muted mt">Project dan relawan belum dicatat per transaksi; angkanya diperbarui manual oleh admin di Pengaturan. CO₂e dan rupiah adalah estimasi: rekap resmi + berat kg baru × faktor konversi (${fmtNum(c.factors.co2e)} kg CO₂e/kg; Rp${fmtNum(c.factors.rupiah)}/kg) yang dapat diatur admin. Penerima manfaat dari aplikasi = total individu pada transaksi distribusi (jangkauan kumulatif, bukan individu unik).</div></div>`;
+};
 
 export default async function (el) {
   const L = await lookups(); const f = { range: 'month', from: '', to: '', partner: '', category: '', beneficiary: '', ...saved };
@@ -36,7 +45,7 @@ export default async function (el) {
     const k = d.kpi;
     const S = (cls, ic, label, val, sub = '') => `<div class="card stat ${cls}"><div class="si">${icon(ic)}</div><div><div class="lb">${label}</div><div class="v">${val}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div></div>`;
     const kg = (n) => `${fmtNum(n)} <small>kg</small>`;
-    out.innerHTML = `<div class="grid g4">
+    out.innerHTML = cum(d.cumulative) + `<h3 style="margin:22px 0 12px;font-size:15px">Operasional pada periode terpilih</h3><div class="grid g4">
       ${S('', 'download', 'Total Makanan Diselamatkan', kg(k.rescued_kg), 'Lulus inspeksi, pada periode')}
       ${S('sec', 'upload', 'Total Makanan Didistribusikan', kg(k.distributed_kg), `Tingkat pemenuhan ${fmtNum(k.fulfillment)}%`)}
       ${S('gold', 'box', 'Persediaan Tersedia', kg(k.inventory_kg), `${fmtNum(k.inventory_batches)} batch siap distribusi`)}
@@ -49,14 +58,14 @@ export default async function (el) {
       <div class="card"><h3>Perbandingan Masuk vs Keluar (kg)</h3><div class="chart-box"><canvas id="c3"></canvas></div></div>
       <div class="card"><h3>Komposisi Kategori Makanan (kg)</h3><div class="chart-box" id="b4"><canvas id="c4"></canvas></div></div>
       <div class="card"><h3>Distribusi per Kategori Penerima (kg)</h3><div class="chart-box" id="b5"><canvas id="c5"></canvas></div></div>
-      <div class="card"><h3>Kontribusi Mitra (kg, 10 teratas)</h3><div class="chart-box" id="b6"><canvas id="c6"></canvas></div></div></div><div class="mt">${histBlock()}</div>`;
+      <div class="card"><h3>Kontribusi Mitra (kg, 10 teratas)</h3><div class="chart-box" id="b6"><canvas id="c6"></canvas></div></div></div>`;
     const lab = d.trend.labels.map((l) => (l.length === 7 ? fmtMonth(l) : fmtDay(l)));
     const grid = { y: { beginAtZero: true, ticks: { callback: (v) => fmtNum(v) }, grid: { color: '#EEF1EC' } }, x: { grid: { display: false } } };
     const tip = { callbacks: { label: (c) => ` ${c.dataset.label ? c.dataset.label + ': ' : ''}${fmtNum(c.parsed.y ?? c.parsed.x ?? c.parsed)} kg` } };
     chart($('#c1'), { type: 'bar', data: { labels: lab, datasets: [{ label: 'Masuk', data: d.trend.incoming, backgroundColor: '#2B6B5C', borderRadius: 4 }] }, options: { plugins: { legend: { display: false }, tooltip: tip }, scales: grid } });
     chart($('#c2'), { type: 'line', data: { labels: lab, datasets: [{ label: 'Distribusi', data: d.trend.distributed, borderColor: '#7FA37A', backgroundColor: 'rgba(127,163,122,.18)', fill: true, tension: .3, pointRadius: 3 }] }, options: { plugins: { legend: { display: false }, tooltip: tip }, scales: grid } });
     chart($('#c3'), { type: 'bar', data: { labels: lab, datasets: [{ label: 'Masuk', data: d.trend.incoming, backgroundColor: '#2B6B5C', borderRadius: 4 }, { label: 'Keluar', data: d.trend.distributed, backgroundColor: '#7FA37A', borderRadius: 4 }] }, options: { plugins: { legend: { position: 'bottom' }, tooltip: tip }, scales: grid } });
-    const pie = (id, rows) => { if (!rows.some((r) => r.kg > 0)) { $('#b' + id.slice(1)).innerHTML = empty('Belum ada data', 'Tidak ada data berat pada periode ini.'); return; }
+    const pie = (id, rows) => { if (!rows.some((r) => r.kg > 0)) { $('#b' + id.slice(2)).innerHTML = empty('Belum ada data', 'Tidak ada data berat pada periode ini.'); return; }
       chart($(id), { type: 'doughnut', data: { labels: rows.map((r) => r.label), datasets: [{ data: rows.map((r) => r.kg), backgroundColor: PALETTE, borderWidth: 2, borderColor: '#fff' }] }, options: { cutout: '58%', plugins: { legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } }, tooltip: { callbacks: { label: (c) => ` ${c.label}: ${fmtNum(c.parsed)} kg` } } } } }); };
     pie('#c4', d.categories);
     if (!d.by_beneficiary_category.some((r) => r.kg > 0)) $('#b5').innerHTML = empty('Belum ada distribusi', 'Catat distribusi untuk melihat sebaran penerima.');

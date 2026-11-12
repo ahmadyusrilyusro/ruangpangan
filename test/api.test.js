@@ -123,3 +123,19 @@ test('capaian historis resmi: nilai awal sesuai slide, dapat diubah admin, valid
   assert.equal((await put({ hist_kg: '4.000' })).status, 200);
   assert.equal((await call('GET', '/api/settings')).body.hist_kg, '4.000');
 });
+
+test('dashboard kumulatif: rekap resmi + transaksi sesudah tanggal batas', async () => {
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const put = (b) => call('PUT', '/api/settings', { org_name: 'Ruang Pangan', near_exp_days: 3, ...b });
+  assert.equal((await put({ hist_kg: '3.963', hist_cutoff: '2026-12-31' })).status, 200); // semua transaksi tes sebelum batas → hanya rekap
+  let c = (await call('GET', '/api/dashboard?range=year')).body.cumulative;
+  assert.equal(c.projects.value, 2000); assert.equal(c.projects.plus, true); assert.equal(c.kg.value, 3963); assert.equal(c.co2e.value, 9839); assert.equal(c.rupiah.value, 542.9); assert.equal(c.people.value, 27700); assert.equal(c.live.kg, 0);
+  assert.equal((await put({ hist_cutoff: '2026-11-01' })).status, 200); // transaksi tes 10-11/11/2026 dihitung
+  c = (await call('GET', '/api/dashboard?range=year')).body.cumulative;
+  assert.ok(c.live.kg > 0); assert.equal(c.kg.value, Math.round(3963 + c.live.kg)); assert.equal(c.partners.value, 241);
+  assert.equal(c.co2e.value, Math.round(9839 + c.live.kg * 2.483));
+  const b = await call('POST', '/api/distributions', { beneficiary_id: ctx.ben, dist_at: '2026-11-11T11:00', location: 'X', method: 'Diambil Penerima', people_count: 10, portions: 25, staff: 'A', items: [{ batch_id: ctx.b2.id, qty: 1 }] });
+  assert.equal(b.status, 201);
+  c = (await call('GET', '/api/dashboard?range=year')).body.cumulative; assert.equal(c.live.portions, 25); assert.equal(c.portions.value, 40825);
+  assert.equal((await put({ factor_co2e: 'abc' })).status, 400);
+});

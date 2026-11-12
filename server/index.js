@@ -369,6 +369,8 @@ api.put('/settings', ADMIN, (req, res) => {
     if (!/^[0-9][0-9.,]*\+?$/.test(v)) throw bad('Capaian historis hanya boleh berisi angka (contoh: 1.390, 542,9, atau 2000+)');
     setSetting('hist_' + k, v);
   }
+  if (b.hist_cutoff !== undefined) setSetting('hist_cutoff', dateOnly(b.hist_cutoff, 'Tanggal batas rekap', true));
+  for (const k of ['factor_co2e', 'factor_rupiah']) if (b[k] !== undefined) setSetting(k, num(String(b[k]).replace(',', '.'), 'Faktor konversi', { min: 0 }));
   if (b.hist_period !== undefined) setSetting('hist_period', str(b.hist_period, 80)); if (b.hist_title !== undefined) setSetting('hist_title', str(b.hist_title, 80));
   audit(req.user, 'UBAH', 'pengaturan', 'aplikasi', null, ip(req)); res.json(getSettings());
 });

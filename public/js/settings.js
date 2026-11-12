@@ -47,14 +47,16 @@ async function app(el) {
   const s = await api('/settings');
   el.innerHTML = `<div class="card" style="max-width:720px"><h3>Konfigurasi Aplikasi</h3><div class="alert err" id="se" hidden></div><div class="fgrid">${field('Nama organisasi', `<input class="in" id="s1" maxlength="80" value="${esc(s.org_name)}">`, { req: 1 })}${field('Lokasi organisasi', `<input class="in" id="s2" maxlength="80" value="${esc(s.org_city)}">`)}
     ${field('Batas "Hampir Kedaluwarsa" (hari)', `<input class="in" type="number" min="1" max="60" id="s3" value="${esc(s.near_exp_days)}">`, { req: 1, hint: 'Batch dengan kedaluwarsa dalam N hari ditandai peringatan.' })}${field('Slogan pada laporan', `<input class="in" id="s4" maxlength="120" value="${esc(s.report_footer)}">`)}</div>
-    <h3 class="mt">Capaian Historis Resmi</h3><p class="small muted" style="margin:0 0 12px">Rekap manual organisasi, tampil di Dashboard dan Laporan Dampak. Terpisah dari data transaksi aplikasi. Isi angka persis seperti ingin ditampilkan (mis. 1.390, 542,9, 2000+).</p>
+    <h3 class="mt">Capaian Historis Resmi</h3><p class="small muted" style="margin:0 0 12px">Rekap resmi organisasi sampai tanggal batas; Dashboard menampilkan rekap ini ditambah transaksi aplikasi sesudahnya. Isi angka persis seperti ingin ditampilkan (mis. 1.390, 542,9, 2000+).</p>
     <div class="fgrid">${field('Judul', `<input class="in" id="h_title" maxlength="80" value="${esc(s.hist_title)}">`)}${field('Periode', `<input class="in" id="h_period" maxlength="80" value="${esc(s.hist_period)}">`)}
+    ${field('Rekap berlaku sampai tanggal', `<input class="in" type="date" id="h_cutoff" value="${esc(s.hist_cutoff)}">`, { hint: 'Transaksi aplikasi SETELAH tanggal ini ditambahkan ke capaian kumulatif.' })}
+    ${field('Faktor emisi (kg CO₂e per kg makanan)', `<input class="in" id="f_co2e" value="${esc(s.factor_co2e)}">`, { hint: 'Estimasi; nilai awal dari rasio rekap historis. Ganti dengan metodologi resmi bila ada.' })}${field('Faktor nilai rupiah (Rp per kg makanan)', `<input class="in" id="f_rupiah" value="${esc(s.factor_rupiah)}">`, { hint: 'Estimasi; nilai awal dari rasio rekap historis.' })}
     ${HF.map(([k, l]) => field(l, `<input class="in" id="h_${k}" maxlength="14" value="${esc(s['hist_' + k])}">`)).join('')}</div>
     <div class="alert info small mt">Zona waktu: Asia/Jakarta (WIB) · Format tanggal DD/MM/YYYY · Satuan agregasi: kilogram. Aplikasi tidak menghitung CO₂e atau rupiah dari transaksi (belum ada metodologi konversi terdokumentasi); angka tersebut hanya tampil dari rekap historis di atas.</div>
     <button class="btn" id="ss">Simpan Pengaturan</button></div>`;
   el.querySelector('#ss').onclick = (e) => busy(e.target, async () => {
     const er = el.querySelector('#se'); er.hidden = true; const g = (i) => el.querySelector('#' + i).value.trim();
-    try { state.settings = await api('/settings', { method: 'PUT', body: { org_name: g('s1'), org_city: g('s2'), near_exp_days: g('s3'), report_footer: g('s4'), hist_title: g('h_title'), hist_period: g('h_period'), ...Object.fromEntries(HF.map(([k]) => ['hist_' + k, g('h_' + k)])) } }); toast('Pengaturan tersimpan'); } catch (x) { er.hidden = false; er.textContent = x.message; }
+    try { state.settings = await api('/settings', { method: 'PUT', body: { org_name: g('s1'), org_city: g('s2'), near_exp_days: g('s3'), report_footer: g('s4'), hist_title: g('h_title'), hist_cutoff: g('h_cutoff'), factor_co2e: g('f_co2e'), factor_rupiah: g('f_rupiah'), hist_period: g('h_period'), ...Object.fromEntries(HF.map(([k]) => ['hist_' + k, g('h_' + k)])) } }); toast('Pengaturan tersimpan'); } catch (x) { er.hidden = false; er.textContent = x.message; }
   });
 }
 
