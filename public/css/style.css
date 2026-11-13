@@ -255,3 +255,15 @@ dialog::backdrop{background:rgba(24,36,31,.5)}
 .rline{margin:0 auto}
 .rbox::-webkit-scrollbar{height:12px}.rbox::-webkit-scrollbar-track{background:#EEF1EC;border-radius:6px}.rbox::-webkit-scrollbar-thumb{background:var(--secondary);border-radius:6px}.rbox::-webkit-scrollbar-thumb:hover{background:var(--primary)}
 .rbox{scrollbar-color:var(--secondary) #EEF1EC;scrollbar-width:auto}
+
+/* Ruang Pangan v3: departemen = blok selebar jumlah timnya; tim berjajar mendatar; semua kotak tim seragam */
+.rbox{padding:0;container-type:inline-size}.rinner{padding:26px;width:max-content;min-width:100%}
+.rhead{position:sticky;left:26px;width:calc(100cqw - 52px);margin-bottom:18px}.rhead .rtitle{position:static;width:auto;text-align:center;margin-bottom:14px}
+.pres{width:100%;margin:0;justify-content:center;padding:0}.pres .pcard{min-width:340px}
+.rgrid{display:flex;gap:22px;align-items:stretch;width:max-content;grid-template-columns:none}
+.dept{--tw:330px;display:flex;flex-direction:column;gap:12px;padding:12px;border:1.5px solid #cddbd5;border-radius:14px;background:#f6f9f7;width:calc(var(--n) * var(--tw) + (var(--n) - 1) * 12px + 24px)}
+.dept-h{display:flex;align-items:center;gap:10px;background:#1f5a49;color:#fff;border-radius:10px;padding:11px 14px;font-weight:600;font-size:14px;white-space:nowrap}
+.dept-h .vp-ic{width:32px;height:32px}
+.dept-vp{display:flex;justify-content:center}.dept-vp .pcard{width:var(--tw)}
+.dept-teams{display:grid;grid-template-columns:repeat(var(--n),var(--tw));gap:12px;flex:1;align-items:stretch}
+.dept-teams .team{height:100%;display:flex;flex-direction:column}.dept-teams .tlist{flex:1}
