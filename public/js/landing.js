@@ -1,4 +1,4 @@
-import { esc, icon, logoSvg } from './core.js';
+import { esc, icon, logoSvg, initCounters } from './core.js';
 import { hero, about } from './dashboard.js';
 
 const PROGRAMS = [
@@ -48,6 +48,7 @@ export async function landing(app, { onLogin }) {
 
     <footer class="lp-foot"><div class="lp-w lp-foot-in"><div class="lp-fb">${logoSvg(44)}<div><div>Ruang Pangan Lampung</div><b>Yayasan Harmoni Dampak Lestari Indonesia</b></div></div><div class="lp-ft">Bertumbuh dan Berdampak</div></div></footer></div>`;
 
+  initCounters(app);
   const go = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   app.querySelector('.lp').addEventListener('click', (e) => {
     const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); go(g.dataset.go); return; }

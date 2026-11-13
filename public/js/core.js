@@ -198,3 +198,15 @@ export function histBlock() {
     <div class="hgrid"><div><div class="hgt">Output</div><div class="hrow r3">${card('file', h.hist_projects, 'project', 'Project dijalankan')}${card('heart', h.hist_volunteers, 'relawan', 'Relawan bergabung')}${card('briefcase', h.hist_partners, 'mitra', 'Mitra kolaborasi')}</div></div>
     <div><div class="hgt">Outcome</div><div class="hrow r5">${card('food', h.hist_portions, 'porsi', 'Porsi makanan dibagikan & diselamatkan')}${card('users', h.hist_people, 'orang', 'Penerima manfaat')}${card('box', h.hist_kg, 'kg', 'Berat makanan diselamatkan')}${card('trend', h.hist_co2e, 'kg CO₂e', 'Emisi CO₂ dicegah')}${card('percent', 'Rp' + h.hist_rupiah, 'Juta', 'Estimasi rupiah diselamatkan')}</div></div></div></div>`;
 }
+
+/* animasi menghitung (count-up) untuk angka bertanda .count[data-count="542.935.000"]; berjalan setiap halaman dimuat */
+export function initCounters(root = document, { duration = 2200 } = {}) {
+  const nf = new Intl.NumberFormat('id-ID'); const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  root.querySelectorAll('.count[data-count]').forEach((el) => {
+    const target = el.dataset.count; const n = parseInt(target.replace(/\D/g, ''), 10); el.textContent = target; if (!n || reduce) return;
+    el.style.display = 'inline-block'; el.style.minWidth = el.getBoundingClientRect().width + 'px'; // jaga lebar agar tidak bergeser
+    const t0 = performance.now();
+    const step = (t) => { const p = Math.min(1, (t - t0) / duration); const e = 1 - Math.pow(1 - p, 4); el.textContent = p < 1 ? nf.format(Math.round(n * e)) : target; if (p < 1) requestAnimationFrame(step); };
+    el.textContent = nf.format(0); requestAnimationFrame(step);
+  });
+}

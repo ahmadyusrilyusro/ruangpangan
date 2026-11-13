@@ -1,4 +1,4 @@
-import { state, esc, icon, lookups, chart, destroyCharts, PALETTE, fmtNum, jakartaNow, fmtDate } from './core.js';
+import { initCounters, state, esc, icon, lookups, chart, destroyCharts, PALETTE, fmtNum, jakartaNow, fmtDate } from './core.js';
 
 const RANGES = [['today', 'Hari Ini'], ['week', 'Minggu Ini'], ['month', 'Bulan Ini'], ['year', 'Tahun Ini'], ['custom', 'Rentang Kustom']];
 const PROGRAMS = ['Food Rescue', 'Food Drive', 'Food Creative Campaign', 'Food Back to Nature', 'Gleaning'];
@@ -16,7 +16,7 @@ const DUMMY = {
 export function hero(h = state.settings || {}) { const stat = (ic, v, unit, label) => `<div class="hs"><span class="hs-ic">${icon(ic)}</span><div class="hs-v">${esc(v)}</div><div class="hs-u">${esc(unit)}</div><div class="hs-l">${esc(label)}</div></div>`;
   return `<section class="hero" aria-label="${esc(h.hist_title)}"><div class="hero-in">
     <div class="hero-top"><h2>${esc(h.hist_title || 'Dampak Ruang Pangan dalam 6 Tahun')}</h2><p>${esc(h.hist_period || '')}</p></div>
-    <div class="hero-main"><div class="hero-v">Rp${esc(h.hist_rupiah_idr || '')}</div><div class="hero-l">estimasi rupiah diselamatkan</div></div>
+    <div class="hero-main"><div class="hero-v">Rp<span class="count" data-count="${esc(h.hist_rupiah_idr || '')}">${esc(h.hist_rupiah_idr || '')}</span></div><div class="hero-l">estimasi rupiah diselamatkan</div></div>
     <div class="hero-stats">${stat('file', h.hist_projects, 'project', 'Project dijalankan')}${stat('heart', h.hist_volunteers, 'relawan', 'Relawan bergabung')}${stat('briefcase', h.hist_partners, 'mitra', 'Mitra kolaborasi')}${stat('food', h.hist_portions, 'porsi', 'Porsi dibagikan & diselamatkan')}${stat('users', h.hist_people, 'orang', 'Penerima manfaat')}${stat('box', h.hist_kg, 'kg', 'Berat makanan diselamatkan')}${stat('trend', h.hist_co2e, 'kg CO₂e', 'Emisi CO₂ dicegah')}</div>
   </div></section>`;
 }
@@ -47,6 +47,7 @@ export default async function (el) {
       <div class="card"><h3>Komposisi Kategori Makanan (kg)</h3><div class="chart-box"><canvas id="c4"></canvas></div></div>
       <div class="card"><h3>Distribusi per Kategori Penerima (kg)</h3><div class="chart-box"><canvas id="c5"></canvas></div></div>
       <div class="card"><h3>Kontribusi Mitra (kg)</h3><div class="chart-box"><canvas id="c6"></canvas></div></div></div>`;
+  initCounters(el);
   const $ = (s) => el.querySelector(s);
   const persist = () => { try { sessionStorage.setItem('rp_home', JSON.stringify(f)); } catch { /* */ } };
   const sync = () => { $('#rg').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.r === f.range)); $('#cust').style.display = f.range === 'custom' ? 'flex' : 'none'; $('#df').value = f.from; $('#dt').value = f.to; $('#fg').value = f.program; $('#fp').value = f.partner; $('#fb').value = f.beneficiary; };
