@@ -43,7 +43,7 @@ export async function landing(app, { onLogin }) {
         <div class="lp-mtext"><p>Ruang Pangan bekerja sama dengan bisnis pangan seperti bakery, restoran, hotel, dan ritel untuk menyalurkan makanan berlebih secara rutin kepada penerima manfaat, contohnya Holland Bakery.</p>${chips ? `<div class="lp-chips">${chips}</div>` : ''}</div></div>
       <div class="lp-join">${JOIN.map(([ic, no, t, dsc, li]) => `<article class="lp-card"><div class="lp-cardtop"><span class="lp-ico">${icon(ic)}</span><span class="lp-no">${no}</span></div><h3>${esc(t)}</h3><p>${esc(dsc)}</p><div class="lp-bar"></div><ul>${li.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></article>`).join('')}</div></div></section>
 
-    <section id="mitra-utama" class="lp-sec"><div class="lp-w"><div class="lp-mqhead"><div>${label('Mitra Kolaborasi')}<h2>Mitra Utama Ruang Pangan</h2></div><button class="btn ghost sm" id="mq-pause" type="button" aria-pressed="false">Jeda</button></div></div>
+    <section id="mitra-utama" class="lp-sec"><div class="lp-w"><div class="lp-mqhead"><div><h2>Mitra Utama Ruang Pangan</h2></div><button class="btn ghost sm" id="mq-pause" type="button" aria-pressed="false">Jeda</button></div></div>
       <div class="mq" id="mq" aria-label="Logo mitra utama Ruang Pangan"><div class="mq-track"><ul class="mq-list" id="mq-list">${MITRA.map(mitraItem).join('')}</ul></div></div></section>
 
     <section id="publikasi" class="lp-sec alt"><div class="lp-w">${label('Publikasi dan Penelitian')}<h2>Berbagi pengetahuan untuk dampak yang lebih luas</h2>
