@@ -8,7 +8,7 @@ const SECTIONS = [
 ];
 const NAV = SECTIONS.flatMap((s) => s.items);
 // alamat lama / sub-halaman → [halaman, tab]
-const ALIAS = { penerimaan: ['terima', 'penerimaan'], distribusi: ['terima', 'distribusi'], laporan: ['terima', 'laporan'], makanan: ['stok', 'makanan'], jadwal: ['event', 'jadwal'], kepengurusan: ['struktur', 'riwayat'], pengaturan: ['profile'] };
+const ALIAS = { penerimaan: ['terima', 'penerimaan'], distribusi: ['terima', 'distribusi'], laporan: ['terima', 'laporan'], makanan: ['stok', 'makanan'], jadwal: ['event', 'jadwal'], pengaturan: ['profile'] };
 const dir = (key, sub) => () => import('./directory.js').then((m) => ({ default: m.default(key, sub) }));
 const comp = (k) => () => import('./composite.js').then((m) => ({ default: m[k] }));
 const PAGES = { dashboard: () => import('./dashboard.js'), terima: comp('terima'), stok: () => import('./stock.js'),

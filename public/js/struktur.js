@@ -47,9 +47,9 @@ export async function ruangPangan(el) {
       return `<div class="rcol"><div class="vp"><div class="vp-h"><span class="vp-ic">${icon(VP_ICON[div] || 'users')}</span><span>Vice President<br>${esc(div)}</span></div></div>${vp ? pc(vp, 'lead') : ''}
         ${[...teams.entries()].map(([team, mem], i) => { const lead = mem.filter((r) => r.position === 'Team Leader'); const rest = mem.filter((r) => r.position !== 'Team Leader');
           return `<div class="team"><div class="team-h"><span class="tn">${i + 1}</span><b>${esc(team || 'Tanpa tim')}</b></div><div class="tlist">${lead.map((l) => pc(l, 'lead')).join('')}${rest.map((r) => pc(r)).join('')}</div></div>`; }).join('')}</div>`; };
-    return `<div class="card rbox"><div class="rtitle"><h3>Struktur Organisasi Ruang Pangan</h3><div class="rper">${esc(per)}</div></div>
+    return `<div class="card rbox"><div class="rinner"><div class="rtitle"><h3>Struktur Organisasi Ruang Pangan</h3><div class="rper">${esc(per)}</div></div>
       <div class="pres">${pres ? pc(pres, 'lead big') : '<span class="muted">–</span>'}</div><div class="rline"></div>
-      <div class="rgrid">${order.map(col).join('')}</div></div>`;
+      <div class="rgrid">${order.map(col).join('')}</div></div></div>`;
   };
   const fillPeriods = (rows) => { const sel = el.querySelector('#kp'); const cur = sel.value; const ps = [...new Set(rows.map((r) => r.period).filter(Boolean))].sort().reverse(); sel.innerHTML = ps.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join(''); if (ps.includes(cur)) sel.value = cur; };
   const ctl = await shell(el, 'Ruang Pangan', () => `<div><label class="f">Kepengurusan</label><select class="in" id="kp"></select></div>`, draw, fillPeriods);
