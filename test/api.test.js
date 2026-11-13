@@ -154,7 +154,9 @@ test('modul direktori: CRUD, validasi, RBAC, siklus struktur, project masuk dash
   const seeded = (await call('GET', '/api/dir/struktur?all=1&org=Ruang%20Pangan&period=Aksanara%202026%2F2027')).body; assert.equal(seeded.total, 60);
   assert.equal(seeded.rows.filter((r) => r.position === 'Vice President').length, 5); assert.equal(seeded.rows.filter((r) => r.position === 'Team Leader').length, 11);
   assert.equal(seeded.rows.filter((r) => r.position === 'Team Member').length, 43); assert.equal(seeded.rows.filter((r) => r.position === 'Anggota').length, 0);
-  assert.equal((await call('GET', '/api/dir/struktur?all=1&org=Yayasan')).body.total, 12);
+  const yy = (await call('GET', '/api/dir/struktur?all=1&org=Yayasan')).body; assert.equal(yy.total, 19);
+  const cnt = (p) => yy.rows.filter((r) => r.position === p).length; assert.deepEqual(['Ketua Pembina', 'Anggota Pembina', 'Ketua Pengawas', 'Anggota Pengawas', 'Wakil Ketua Pengurus', 'Anggota Pengurus'].map(cnt), [1, 2, 1, 2, 1, 7]);
+  assert.equal(yy.rows.find((r) => r.name === 'Ahyarudin').position, 'Ketua Pembina');
   const one = seeded.rows[0]; assert.equal((await call('PUT', '/api/dir/struktur/' + one.id, { ...one, photo_url: 'javascript:alert(1)' })).status, 400);
   assert.equal((await call('PUT', '/api/dir/struktur/' + one.id, { ...one, photo_url: 'https://drive.google.com/file/d/ABC_123/view' })).status, 200);
   assert.equal((await call('GET', '/api/dir/struktur/' + one.id)).body.photo_url, 'https://drive.google.com/file/d/ABC_123/view');

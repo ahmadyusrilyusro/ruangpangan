@@ -25,12 +25,21 @@ async function shell(el, org, buildHead, draw, afterLoad) {
 /* ---------------- Yayasan ---------------- */
 export async function yayasan(el) {
   const draw = (rows) => {
-    const g = by(rows, 'position'); const grp = (title, names, cls = '') => `<div class="ygroup ${cls}"><div class="yhead">${esc(title)}</div><div class="ylist">${(g.get(title) || []).map((r) => pc(r)).join('') || '<div class="muted small" style="padding:8px">–</div>'}</div></div>`;
-    return `<div class="card ybox"><h3 style="text-align:center;font-size:18px;margin-bottom:4px">Yayasan Harmoni Dampak Lestari Indonesia</h3><p class="muted small" style="text-align:center;margin:0 0 18px">Struktur sebagai pedoman organisasi</p>
-      <div class="yframe"><div class="yrow r2">${grp('Ketua Pembina', null)}${grp('Ketua Pengawas', null)}</div><div class="yline"></div>
-        <div class="yrow r3">${grp('Sekretaris', null)}${grp('Ketua Pengurus', null, 'ypri')}${grp('Bendahara', null)}</div></div>
+    const pos = (...ps) => ps.flatMap((p) => rows.filter((r) => r.position === p));
+    const sub = (label, list) => `<div class="ysub"><div class="ysub-h">${esc(label)}</div><div class="ysub-b">${list.map((r) => pc(r)).join('') || '<div class="muted small" style="padding:6px">–</div>'}</div></div>`;
+    const lead = (list) => list.map((r) => pc(r, 'lead')).join('');
+    const col = (title, head, rest, extra = '') => `<div class="ycol"><div class="ycol-h">${esc(title)}</div>${lead(head)}${rest.map((r) => pc(r)).join('')}${extra}</div>`;
+    return `<div class="card ybox"><div class="yinner"><div class="ytitle"><h3 style="font-size:18px;margin-bottom:4px">Yayasan Harmoni Dampak Lestari Indonesia</h3><p class="muted small" style="margin:0 0 18px">Struktur sebagai pedoman organisasi</p></div>
+      <div class="yrow3">
+        <div class="ycard"><div class="ycard-h">Pembina</div><div class="ycard-b">${lead(pos('Ketua Pembina'))}${sub('Anggota Pembina', pos('Anggota Pembina'))}</div></div>
+        <div class="ycard"><div class="ycard-h">Pengawas</div><div class="ycard-b">${lead(pos('Ketua Pengawas'))}${sub('Anggota Pengawas', pos('Anggota Pengawas'))}</div></div>
+        <div class="ycard peng"><div class="ycard-h">Pengurus</div><div class="ypc">
+          ${col('Sekretaris', pos('Sekretaris'), pos('Wakil Sekretaris'))}
+          ${col('Ketua Pengurus', pos('Ketua Pengurus'), pos('Wakil Ketua Pengurus'), sub('Anggota Pengurus', pos('Anggota Pengurus')))}
+          ${col('Bendahara', pos('Bendahara'), pos('Wakil Bendahara'))}</div></div>
+      </div>
       <div class="yunits"><div class="yunit">Board of Committee</div><div class="yunit">Board of Committee</div><div class="yunit"><img src="/logo.png" alt="" width="34" height="34"> Ruang Pangan</div><div class="yunit"><span class="q">?</span> Unit Komunitas Lain</div></div>
-      <div class="ylegend"><span><i class="mtype t1"></i> Anggota Tetap (diperbarui 5 tahun)</span><span><i class="mtype t2"></i> Anggota Luar Biasa (diperbarui 1 tahun sekali)</span></div></div>`;
+      <div class="ylegend"><span><i class="mtype t1"></i> Anggota Tetap (diperbarui 5 tahun)</span><span><i class="mtype t2"></i> Anggota Luar Biasa (diperbarui 1 tahun sekali)</span></div></div></div>`;
   };
   const ctl = await shell(el, 'Yayasan', () => '', draw); await ctl.load();
 }

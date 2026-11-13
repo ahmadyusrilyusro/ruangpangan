@@ -61,16 +61,20 @@ for (const m of Object.values(MODS)) { // migrasi: tambah kolom baru pada tabel 
   for (const f of m.fields) if (!have.has(f.k)) db.exec(`ALTER TABLE ${m.table} ADD COLUMN ${f.k} ${sqlType(f.t)}`);
 }
 
+const YAYASAN = [ // [nama, jabatan, kelompok]
+  ['Ahyarudin', 'Ketua Pembina', 'Pembina'], ['Reza Latansya', 'Anggota Pembina', 'Pembina'], ['Elci Oktaria', 'Anggota Pembina', 'Pembina'],
+  ['Azzahra Sefta S', 'Ketua Pengawas', 'Pengawas'], ['Denis Anelka', 'Anggota Pengawas', 'Pengawas'], ['Muhammad Rian', 'Anggota Pengawas', 'Pengawas'],
+  ['Salsabila Maharani', 'Sekretaris', 'Pengurus'], ['Stevani Fifi', 'Wakil Sekretaris', 'Pengurus'], ['Ahmad Yusril', 'Ketua Pengurus', 'Pengurus'], ['Jovanca Imtinan', 'Wakil Ketua Pengurus', 'Pengurus'],
+  ['Arini Dzuriati', 'Bendahara', 'Pengurus'], ['Arum Zahara', 'Wakil Bendahara', 'Pengurus'],
+  ...['Zedriansyah', 'Muhammad Dhefath Raihan', 'Muhammad Azmi Ghulam Zaky', 'Muhammad Muammar Raychan', 'Nara Yaumi Azka', 'Muhammad Retdhito Nozaputra', 'Tryolla Putri Noor Harvani'].map((n) => [n, 'Anggota Pengurus', 'Pengurus']),
+];
 /* ---- data awal struktur organisasi (dari bagan resmi); hanya jika tabel masih kosong ---- */
 function seedOrg() {
   if (q1('SELECT COUNT(*) c FROM org_members').c) return;
   const ts = nowStr(); let n = 0;
   const add = (org, name, position, o = {}) => { n++; const code = nextCode('STR');
     run('INSERT INTO org_members(code,name,org,position,division,team,period,sort_no,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)', code, name, org, position, o.division || null, o.team || null, o.period || null, n, 'Aktif', ts, ts); };
-  // Yayasan Harmoni Dampak Lestari Indonesia
-  for (const [grp, names] of [['Ketua Pembina', ['Ahyarudin', 'Reza Latansya', 'Elci Oktaria']], ['Ketua Pengawas', ['Azzahra Sefta S', 'Denis Anelka', 'Muhammad Rian']],
-    ['Ketua Pengurus', ['Ahmad Yusril', 'Jovanca Imtinan']], ['Sekretaris', ['Salsabila Maharani', 'Stevani Fifi']], ['Bendahara', ['Arini Dzuriati', 'Arum Zahara']]])
-    for (const nm of names) add('Yayasan', nm, grp, { division: grp });
+  for (const [nama, jabatan, grup] of YAYASAN) add('Yayasan', nama, jabatan, { division: grup });
   // Ruang Pangan — Aksanara 2026/2027
   const P = 'Aksanara 2026/2027'; add('Ruang Pangan', 'Alya Adi Andrajati', 'President', { period: P });
   const VP = [
@@ -84,6 +88,14 @@ function seedOrg() {
     for (const [team, lead, members] of teams) { add('Ruang Pangan', lead, 'Team Leader', { division: div, team, period: P }); for (const m of members) add('Ruang Pangan', m, 'Team Member', { division: div, team, period: P }); } }
 }
 tx(seedOrg);
+tx(() => { // migrasi satu kali: jabatan Yayasan versi lama → kelompok Pembina/Pengawas/Pengurus + anggota pengurus
+  if (!q1("SELECT 1 FROM org_members WHERE org='Yayasan' LIMIT 1") || q1("SELECT 1 FROM org_members WHERE org='Yayasan' AND position='Anggota Pembina'")) return;
+  const ts = nowStr(); let n = q1('SELECT COALESCE(MAX(sort_no),0) m FROM org_members').m;
+  for (const [nama, jabatan, grup] of YAYASAN) {
+    const r = run("UPDATE org_members SET position=?, division=?, updated_at=? WHERE org='Yayasan' AND name=?", jabatan, grup, ts, nama);
+    if (!r.changes) run('INSERT INTO org_members(code,name,org,position,division,sort_no,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)', nextCode('STR'), nama, 'Yayasan', jabatan, grup, ++n, 'Aktif', ts, ts);
+  }
+});
 run("UPDATE org_members SET position='Team Member' WHERE org='Ruang Pangan' AND position='Anggota'");
 
 function clean(m, body, id = 0) {
