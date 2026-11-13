@@ -45,9 +45,13 @@ export async function yayasan(el) {
 }
 
 /* ---------------- Ruang Pangan ---------------- */
+/* Daftar kepengurusan Ruang Pangan (urut dari yang pertama hingga yang berjalan). Data anggota dikaitkan lewat kolom "Kepengurusan / periode" yang diawali nama ini, mis. "Aksanara 2026/2027". */
+export const KEPENGURUSAN = ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara', 'Aksanara'];
 export async function ruangPangan(el) {
   const draw = (rows) => {
-    const per = el.querySelector('#kp')?.value; const list = rows.filter((r) => (r.period || '') === per);
+    const per = el.querySelector('#kp')?.value; const list = rows.filter((r) => (r.period || '').toLowerCase().startsWith((per || '').toLowerCase()));
+    if (!list.length) return `<div class="card">${empty(`Belum ada data kepengurusan ${per}`, can('admin') ? `Klik "Tambah Anggota" lalu isi kolom Kepengurusan / periode dengan "${per}" (mis. ${per} 2025/2026).` : 'Data akan tampil di sini.')}</div>`;
+    const perLabel = list.find((r) => r.position === 'President')?.period || list[0].period || per;
     const pres = list.find((r) => r.position === 'President'); const vps = list.filter((r) => r.position === 'Vice President');
     const divs = [...by(list.filter((r) => r.position !== 'President'), 'division').keys()].filter(Boolean);
     const order = [...vps.map((v) => v.division), ...divs.filter((d) => !vps.some((v) => v.division === d))];
@@ -56,11 +60,14 @@ export async function ruangPangan(el) {
       return `<div class="dept" style="--n:${n}"><div class="dept-h"><span class="vp-ic">${icon(VP_ICON[div] || 'users')}</span><span>${esc(div)}</span></div><div class="dept-vp">${vp ? pc(vp, 'lead') : ''}</div>
         <div class="dept-teams">${teams.map(([team, mem], i) => { const lead = mem.filter((r) => r.position === 'Team Leader'); const rest = mem.filter((r) => r.position !== 'Team Leader');
           return `<div class="team"><div class="team-h"><span class="tn">${i + 1}</span><b>${esc(team || 'Tanpa tim')}</b></div><div class="tlist">${lead.map((l) => pc(l, 'lead')).join('')}${rest.map((r) => pc(r)).join('')}</div></div>`; }).join('')}</div></div>`; };
-    return `<div class="card rbox"><div class="rinner"><div class="rhead"><div class="rtitle"><h3>Struktur Organisasi Ruang Pangan</h3><div class="rper">${esc(per)}</div></div>
+    return `<div class="card rbox"><div class="rinner"><div class="rhead"><div class="rtitle"><h3>Struktur Organisasi Ruang Pangan</h3><div class="rper">${esc(perLabel)}</div></div>
       <div class="pres">${pres ? pc(pres, 'lead big') : '<span class="muted">–</span>'}</div></div>
       <div class="rgrid">${order.map(dept).join('')}</div></div></div>`;
   };
-  const fillPeriods = (rows) => { const sel = el.querySelector('#kp'); const cur = sel.value; const ps = [...new Set(rows.map((r) => r.period).filter(Boolean))].sort().reverse(); sel.innerHTML = ps.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join(''); if (ps.includes(cur)) sel.value = cur; };
-  const ctl = await shell(el, 'Ruang Pangan', () => `<div><label class="f">Kepengurusan</label><select class="in" id="kp"></select></div>`, draw, fillPeriods);
+  const fillPeriods = (rows) => { // periode di data yang tidak diawali nama kepengurusan mana pun tetap bisa dipilih
+    const sel = el.querySelector('#kp'); const cur = sel.value; const extra = [...new Set(rows.map((r) => r.period).filter(Boolean))].filter((p) => !KEPENGURUSAN.some((k) => p.toLowerCase().startsWith(k.toLowerCase())));
+    sel.innerHTML = [...KEPENGURUSAN, ...extra].map((k) => `<option value="${esc(k)}">${esc(k)}</option>`).join(''); sel.value = cur && [...sel.options].some((o) => o.value === cur) ? cur : KEPENGURUSAN[KEPENGURUSAN.length - 1];
+  };
+  const ctl = await shell(el, 'Ruang Pangan', () => `<div><label class="f">Kepengurusan</label><select class="in" id="kp">${KEPENGURUSAN.map((k, i) => `<option value="${k}"${i === KEPENGURUSAN.length - 1 ? ' selected' : ''}>${k}</option>`).join('')}</select></div>`, draw, fillPeriods);
   el.querySelector('#kp').onchange = () => ctl.render(); await ctl.load();
 }
