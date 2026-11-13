@@ -57,15 +57,13 @@
 /* Mitra utama: logo bergeser otomatis kiri → kanan */
 .lp-mqhead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
 .mq{overflow:hidden;position:relative;padding:6px 0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
-.mq-track{display:flex;width:max-content;animation:mq-geser 60s linear infinite}
-.mq:hover .mq-track,.mq.paused .mq-track{animation-play-state:paused}
-@keyframes mq-geser{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.mq-track{display:flex;width:max-content;will-change:transform}
 .mq-list{display:flex;gap:16px;padding-right:16px;margin:0;list-style:none}
 .mq-item{flex:none;height:96px;min-width:150px;background:#fff;border:1px solid var(--border);border-radius:16px;padding:12px 20px;display:flex;align-items:center;justify-content:center;gap:14px}
 .mq-item img{max-height:64px;width:auto;max-width:170px;object-fit:contain;display:block}
 .mq-item.dinas{padding:12px 22px}.mq-item.dinas img{max-height:70px}
 .dinas-t{font-size:13px;line-height:1.35;color:var(--text);font-weight:600;white-space:nowrap}.dinas-t span{display:block}
-@media (prefers-reduced-motion:reduce){.mq{-webkit-mask-image:none;mask-image:none}.mq-track{animation:none;width:auto}.mq-list{flex-wrap:wrap;justify-content:center;padding-right:0}.mq-list[aria-hidden="true"]{display:none}#mq-pause{display:none}}
+@media (prefers-reduced-motion:reduce){.mq{-webkit-mask-image:none;mask-image:none}.mq-track{width:auto}.mq-list{flex-wrap:wrap;justify-content:center;padding-right:0}.mq-list[aria-hidden="true"]{display:none}#mq-pause{display:none}}
 
 /* ===== Skala tipografi rasio emas (φ = 1,618) =====
    Langkah utama: 16 → 25,9 → 41,9 → 67,8 → 109,7 px (tiap langkah × φ).
@@ -84,3 +82,12 @@
 .lp-card h3{font-size:var(--fs-1)}.lp-card p{font-size:var(--fs-0)}.lp-card ul{font-size:var(--fs-0)}
 .lp-dtext h2{font-size:var(--fs-1)}.lp-dtext p{font-size:var(--fs-0)}
 .lp-lead{max-width:none}
+
+/* tombol kiri/kanan semi-transparan pada deretan logo mitra */
+.mq-wrap{position:relative}
+.mq-btn{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:46px;height:46px;border-radius:50%;border:1px solid rgba(43,107,92,.28);background:rgba(255,255,255,.62);color:var(--primary);display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:.78;transition:opacity .15s,background .15s,transform .15s}
+.mq-btn .icon{width:22px;height:22px;stroke-width:2.4}
+.mq-btn:hover,.mq-btn:focus-visible{opacity:1;background:rgba(255,255,255,.92)}.mq-btn:active{transform:translateY(-50%) scale(.94)}.mq-btn:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.mq-btn.prev{left:max(10px,calc((100% - 1180px) / 2 - 8px))}.mq-btn.next{right:max(10px,calc((100% - 1180px) / 2 - 8px))}
+.mq-btn[hidden]{display:none}
+@media(max-width:560px){.mq-btn{width:40px;height:40px}.mq-btn.prev{left:6px}.mq-btn.next{right:6px}}

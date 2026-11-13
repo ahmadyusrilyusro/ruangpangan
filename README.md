@@ -39,7 +39,7 @@ Pada database baru, sistem otomatis membuat akun untuk seluruh anggota **Struktu
 
 - `/` — **landing page** untuk non-anggota (branding): bar atas logo + pintasan (Selayang Pandang, Program, Menjadi Mitra, Publikasi dan Penelitian, Berdampak untuk Sesama) + tombol *Login*; isi: Dampak Ruang Pangan, Selayang Pandang, Program, Menjadi Mitra (termasuk Mitra Kolaborasi), Publikasi dan Penelitian, Berdampak untuk Sesama (Kitabisa + QRIS). Data dari endpoint publik `/api/public/landing` (hanya rekap capaian; mitra tampil hanya bila ditandai "Tampilkan di landing page" pada Direktori Mitra).
 - `/login` — kotak login. Anggota yang sudah login langsung masuk ke aplikasi (`/#/dashboard`).
-- Logo mitra utama di `public/img/mitra/` (daftar urutan di `public/js/landing.js`, konstanta `MITRA`; deretan bergeser otomatis ke kiri, berhenti saat disorot kursor). Gambar QRIS di `public/img/qris-ruang-pangan.png` dipotong dari slide; ganti dengan berkas QRIS asli bila ada.
+- Logo mitra utama di `public/img/mitra/` (daftar urutan di `public/js/landing.js`, konstanta `MITRA`; deretan bergeser otomatis ke kiri, berhenti saat disorot kursor; tombol kiri mundur melihat logo yang sudah lewat, tombol kanan mempercepat). Gambar QRIS di `public/img/qris-ruang-pangan.png` dipotong dari slide; ganti dengan berkas QRIS asli bila ada.
 
 Tipografi landing page memakai skala **rasio emas (φ = 1,618)**: 16 → 25,9 → 41,9 → 67,8 → 109,7 px (variabel `--fs-0 … --fs-4` di `public/css/landing.css`); komponen padat memakai setengah langkah (× 1,272). Di layar ≤ 800 px basis menjadi 14 px dan seluruh skala ikut mengecil.
 
