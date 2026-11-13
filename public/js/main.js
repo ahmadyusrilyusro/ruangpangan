@@ -1,3 +1,4 @@
+import { landing } from './landing.js';
 import { state, api, esc, icon, logoSvg, toast, modal, busy, destroyCharts, can, field, lookups } from './core.js';
 
 const SECTIONS = [
@@ -20,8 +21,9 @@ const app = document.getElementById('app');
 const ROLE = { admin: 'Administrator', staff: 'Staf Operasional', viewer: 'Manajemen / Viewer' };
 
 async function loginView(msg = '') {
-  destroyCharts();
-  const sp = new URLSearchParams(location.search); if (sp.get('login_error')) { msg = sp.get('login_error'); history.replaceState(null, '', location.pathname + location.hash); }
+  destroyCharts(); document.title = 'Login – Ruang Pangan';
+  if (location.pathname !== '/login') history.pushState(null, '', '/login' + location.hash);
+  const sp = new URLSearchParams(location.search); if (sp.get('login_error')) { msg = sp.get('login_error'); history.replaceState(null, '', '/login' + location.hash); }
   const cfg = await fetch('/api/auth/config').then((r) => r.json()).catch(() => ({}));
   app.innerHTML = `<div class="login"><form class="card" id="lf" autocomplete="on"><div class="brand">${logoSvg(140)}<div><b>RUANG PANGAN</b><span>Bertumbuh dan Berdampak</span></div></div>
     <h2 style="font-size:18px;margin-bottom:4px">Masuk</h2><p class="muted small" style="margin:0 0 18px">Sistem pencatatan operasional internal Ruang Pangan.</p>
@@ -29,7 +31,8 @@ async function loginView(msg = '') {
     ${field('Username', '<input class="in" name="username" autocomplete="username" required autofocus>', { req: true })}<div style="height:12px"></div>
     ${field('Kata sandi', '<input class="in" type="password" name="password" autocomplete="current-password" required>', { req: true })}
     <button class="btn" style="width:100%;justify-content:center;margin-top:20px">Masuk</button>
-    ${cfg.google ? `<div class="or"><span>atau</span></div><a class="btn ghost gbtn" href="/api/auth/google"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.5-4.7 7.2l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.6z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg> Masuk dengan Google</a><p class="small muted" style="text-align:center;margin:10px 0 0">Hanya email yang didaftarkan administrator.</p>` : ''}</form></div>`;
+    ${cfg.google ? `<div class="or"><span>atau</span></div><a class="btn ghost gbtn" href="/api/auth/google"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.5-4.7 7.2l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.6z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg> Masuk dengan Google</a><p class="small muted" style="text-align:center;margin:10px 0 0">Hanya email yang didaftarkan administrator.</p>` : ''}<p style="text-align:center;margin:18px 0 0"><a href="/" id="home" class="small">← Kembali ke beranda</a></p></form></div>`;
+  document.getElementById('home').onclick = (e) => { e.preventDefault(); landingView(); };
   const f = document.getElementById('lf');
   f.onsubmit = (e) => { e.preventDefault(); busy(f.querySelector('button'), async () => {
     try { await api('/auth/login', { method: 'POST', body: { username: f.username.value, password: f.password.value } }); await start(); }
@@ -37,9 +40,16 @@ async function loginView(msg = '') {
   }); };
 }
 
+function landingView() { destroyCharts(); if (location.pathname !== '/' || location.hash) history.pushState(null, '', '/'); return landing(app, { onLogin: () => loginView() }); }
+function entry() { // belum login: '/' = landing publik, '/login' = kotak login; alamat aplikasi (#/...) → login
+  if (location.pathname === '/login' || location.search.includes('login_error') || /^#\/[a-z]/.test(location.hash)) return loginView();
+  return landingView();
+}
+
 async function start() {
   try { const me = await api('/auth/me'); Object.assign(state, { user: me.user, settings: me.settings, C: me.constants }); }
-  catch { return loginView(); }
+  catch { return entry(); }
+  if (location.pathname !== '/') history.replaceState(null, '', '/' + (location.hash || '#/dashboard'));
   layout(); route();
   if (state.user.must_change_password) forcePassword();
 }
@@ -69,7 +79,7 @@ function layout() {
   document.getElementById('burger').onclick = () => tog(true); sc.onclick = () => tog(false); sb.onclick = (e) => e.target.closest('a') && tog(false);
   const menus = ['bell:bellm', 'uc:um']; menus.forEach((p) => { const [b, m] = p.split(':'); document.getElementById(b).onclick = (e) => { e.stopPropagation(); menus.forEach((q) => document.getElementById(q.split(':')[1]).classList.toggle('open', q === p && !document.getElementById(m).classList.contains('open'))); }; });
   document.addEventListener('click', () => menus.forEach((q) => document.getElementById(q.split(':')[1])?.classList.remove('open')));
-  document.getElementById('lo').onclick = async () => { await api('/auth/logout', { method: 'POST' }).catch(() => {}); state.user = null; state.lookups = null; loginView(); };
+  document.getElementById('lo').onclick = async () => { await api('/auth/logout', { method: 'POST' }).catch(() => {}); state.user = null; state.lookups = null; landingView(); };
 }
 
 async function notifs() {
@@ -93,6 +103,7 @@ async function route() {
   catch (e) { if (tok === navToken) view.innerHTML = `<div class="card empty"><b>Terjadi kesalahan</b>${esc(e.message)}</div>`; }
   notifs();
 }
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => (state.user ? route() : entry()));
+window.addEventListener('popstate', () => { if (!state.user) entry(); });
 window.addEventListener('unauth', () => { if (state.user) { state.user = null; loginView('Sesi Anda berakhir. Silakan masuk kembali.'); } });
 start();

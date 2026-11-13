@@ -1,0 +1,56 @@
+import { esc, icon, logoSvg } from './core.js';
+import { hero, about } from './dashboard.js';
+
+const PROGRAMS = [
+  ['food', 'Food Rescue', 'Aksi penyelamatan makanan berlebih dari bisnis pangan', 150],
+  ['box', 'Food Drive', 'Gerakan penggalangan donasi pangan dari mitra industri makanan', 12],
+  ['megaphone', 'Food Creative Campaign', 'Program edukasi peningkatan kepedulian pengelolaan makanan', 4],
+  ['leaf', 'Food Back to Nature', 'Inisiatif pengolahan sisa makanan agar kembali ke alam dan bernilai jual', 4],
+  ['trend', 'Gleaning', 'Upaya penyelamatan makanan langsung dari hulu', 3],
+];
+const JOIN = [
+  ['briefcase', '01', 'Mitra Donasi Pangan', 'Menjadi mitra berkelanjutan yang rutin menyalurkan makanan berlebih', ['Bisnis pangan: bakery, restoran, hotel, ritel', 'Contoh mitra: Holland Bakery']],
+  ['coins', '02', 'Dukungan Program', 'Mendukung kegiatan Ruang Pangan, finansial maupun non-finansial', ['Finansial: sponsor, CSR, pendanaan kegiatan', 'Non-finansial: tempat, logistik, relawan, keahlian']],
+  ['megaphone', '03', 'Mitra Publikasi', 'Membantu menyebarkan informasi dan kampanye Ruang Pangan', ['Media partner dan kolaborasi konten', 'Undangan sebagai pembicara atau pengisi acara']],
+];
+const label = (t) => `<div class="lp-k">${esc(t)}</div>`;
+
+export async function landing(app, { onLogin }) {
+  const d = await fetch('/api/public/landing').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const h = d?.hist || {}; const partners = d?.partners || [];
+  document.title = 'Ruang Pangan – Bertumbuh dan Berdampak';
+  const chips = partners.length ? partners.map((p) => `<div class="lp-chip" title="${esc(p.name)}">${p.logo_url ? `<img src="${esc(p.logo_url)}" alt="${esc(p.name)}" loading="lazy" referrerpolicy="no-referrer">` : ''}<span>${esc(p.name)}</span></div>`).join('') : '';
+  app.innerHTML = `<div class="lp">
+    <header class="lp-nav"><div class="lp-nav-in"><a class="lp-brand" href="/" data-top>${logoSvg(40)}<b>Ruang Pangan</b></a>
+      <nav class="lp-links" aria-label="Menu utama"><a href="#mitra" data-go="mitra">Mitra</a></nav>
+      <a class="btn lp-login" href="/login" data-login>Login</a></div></header>
+
+    <section id="dampak" class="lp-sec lp-first"><div class="lp-w"><div class="lp-lead"><h1>Menuju Lampung tanpa sampah makanan dan tanpa kelaparan</h1><p>Ruang Pangan menyelamatkan makanan berlebih dan membagikannya kepada mereka yang membutuhkan.</p></div>${hero(h)}</div></section>
+
+    <section id="selayang" class="lp-sec"><div class="lp-w">${about()}</div></section>
+
+    <section id="program" class="lp-sec alt"><div class="lp-w">${label('Program Ruang Pangan')}<h2>Rencana Ruang Pangan dalam Satu Tahun Kedepan</h2>
+      <div class="lp-progs">${PROGRAMS.map(([ic, t, dsc, n]) => `<article class="lp-prog"><div class="lp-ico">${icon(ic)}</div><h3>${esc(t)}</h3><p>${esc(dsc)}</p><div class="lp-num">${n}</div><div class="lp-numl">Kegiatan<br>dalam setahun</div><div class="lp-bar"></div></article>`).join('')}</div></div></section>
+
+    <section id="mitra" class="lp-sec"><div class="lp-w">${label('Mitra Kolaborasi')}<h2>Bersama mitra, makanan berlebih menjadi manfaat</h2>
+      <div class="lp-mitra"><div class="lp-mnum"><div class="lp-bignum">${esc(h.hist_partners || '')}</div><div class="lp-bigl">mitra kolaborasi</div></div>
+        <div class="lp-mtext"><p>Ruang Pangan bekerja sama dengan bisnis pangan seperti bakery, restoran, hotel, dan ritel untuk menyalurkan makanan berlebih secara rutin kepada penerima manfaat, contohnya Holland Bakery.</p>
+          ${chips ? `<div class="lp-chips">${chips}</div>` : ''}<button class="btn" data-go="jadi-mitra">Jadi Mitra Ruang Pangan</button></div></div></div></section>
+
+    <section id="jadi-mitra" class="lp-sec alt"><div class="lp-w">${label('Menjadi Mitra')}<h2>Mari Menjadi Bagian Dampak Bersama</h2><p class="lp-sub">Dalam meneruskan dampak berkelanjutan, Ruang Pangan membutuhkan dukungan demi manfaat yang lebih luas:</p>
+      <div class="lp-join">${JOIN.map(([ic, no, t, dsc, li]) => `<article class="lp-card"><div class="lp-cardtop"><span class="lp-ico">${icon(ic)}</span><span class="lp-no">${no}</span></div><h3>${esc(t)}</h3><p>${esc(dsc)}</p><div class="lp-bar"></div><ul>${li.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></article>`).join('')}</div></div></section>
+
+    <section id="donasi" class="lp-sec"><div class="lp-w">${label('Berdampak untuk Sesama')}
+      <div class="lp-don"><div class="lp-dtext"><div class="lp-dk">04 Donasi Langsung</div><h2>Setiap rupiah membantu menyelamatkan lebih banyak makanan</h2><p>Donasi disalurkan untuk operasional penyelamatan dan distribusi pangan.</p></div>
+        <div class="lp-dcard"><div class="lp-kb">Kitabisa</div><p>Galang dana daring melalui halaman kampanye kami di Kitabisa.</p><a class="btn" href="https://kitabisa.com/campaign/berdampakuntuksesama" target="_blank" rel="noopener noreferrer">Donasi lewat Kitabisa ${icon('external')}</a><div class="lp-url">kitabisa.com/campaign/berdampakuntuksesama</div></div>
+        <div class="lp-dcard qr"><img src="/img/qris-ruang-pangan.png" alt="QRIS Ruang Pangan" width="190" height="190"><div><div class="lp-qt">QRIS</div><b>Ruang Pangan</b><p>Scan untuk donasi</p></div></div></div></div></section>
+
+    <footer class="lp-foot"><div class="lp-w lp-foot-in"><div class="lp-fb">${logoSvg(44)}<div><div>Ruang Pangan Lampung</div><b>Yayasan Harmoni Dampak Lestari Indonesia</b></div></div><div class="lp-ft">Bertumbuh dan Berdampak</div></div></footer></div>`;
+
+  const go = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  app.querySelector('.lp').addEventListener('click', (e) => {
+    const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); go(g.dataset.go); return; }
+    if (e.target.closest('[data-top]')) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    const l = e.target.closest('[data-login]'); if (l) { e.preventDefault(); onLogin(); }
+  });
+}

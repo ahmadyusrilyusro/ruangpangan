@@ -109,7 +109,7 @@ test('login Google: hanya email terdaftar, state/nonce/PKCE divalidasi', async (
   r = await run('staf.g@gmail.com', true, { aud: 'lain' }); assert.match(r.headers.get('location'), /login_error/);
   r = await run('staf.g@gmail.com', true, { badState: true }); assert.match(r.headers.get('location'), /login_error/);
   delete process.env.GOOGLE_CLIENT_ID;
-  assert.equal((await fetch(base + '/api/auth/google', { redirect: 'manual' })).headers.get('location').startsWith('/?login_error='), true);
+  assert.equal((await fetch(base + '/api/auth/google', { redirect: 'manual' })).headers.get('location').startsWith('/login?login_error='), true);
 });
 
 test('capaian historis resmi: nilai awal sesuai slide, dapat diubah admin, validasi angka', async () => {
@@ -203,4 +203,18 @@ test('direktori prosedur: admin kelola, staf hanya baca', async () => {
   assert.equal((await call('POST', '/api/dir/prosedur', { title: 'X', category: 'Salah' })).status, 400);
   await call('POST', '/api/auth/login', { username: 'staff1', password: 'password1' });
   assert.equal((await call('GET', '/api/dir/prosedur')).body.total, 1); assert.equal((await call('POST', '/api/dir/prosedur', { title: 'Y', category: 'Lainnya' })).status, 403);
+});
+
+test('landing publik: tanpa login, hanya mitra yang ditandai tampil, /login menyajikan aplikasi', async () => {
+  const anon = await fetch(base + '/api/public/landing'); assert.equal(anon.status, 200); const d = await anon.json();
+  assert.equal(d.hist.hist_partners, '240'); assert.equal(d.hist.hist_rupiah_idr, '542.935.000'); assert.deepEqual(d.partners, []);
+  assert.equal(JSON.stringify(d).includes('rahasia'), false);
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const pr = (await call('GET', '/api/partners?limit=100')).body.rows[0];
+  assert.equal((await call('PUT', '/api/partners/' + pr.id, { ...pr, public_display: true, logo_url: 'http://tidak-https.example/logo.png' })).status, 400);
+  assert.equal((await call('PUT', '/api/partners/' + pr.id, { ...pr, public_display: true, logo_url: 'https://example.com/logo.png' })).status, 200);
+  const d2 = await (await fetch(base + '/api/public/landing')).json(); assert.deepEqual(d2.partners, [{ name: pr.name, logo_url: 'https://example.com/logo.png', industry: pr.industry }]);
+  assert.equal(JSON.stringify(d2).includes(pr.phone || 'zzzz-none'), false, 'tidak membocorkan kontak');
+  const login = await fetch(base + '/login'); assert.equal(login.status, 200); assert.match(await login.text(), /<div id="app">/);
+  assert.equal((await fetch(base + '/api/partners')).status, 401, 'data internal tetap butuh login');
 });

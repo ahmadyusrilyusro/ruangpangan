@@ -13,8 +13,7 @@ const DUMMY = {
   partners: [['Mitra A', 940], ['Mitra B', 780], ['Mitra C', 620], ['Mitra D', 510], ['Mitra E', 430], ['Mitra F', 360], ['Mitra G', 290], ['Mitra H', 210]],
 };
 
-function hero() {
-  const h = state.settings || {}; const stat = (ic, v, unit, label) => `<div class="hs"><span class="hs-ic">${icon(ic)}</span><div class="hs-v">${esc(v)}</div><div class="hs-u">${esc(unit)}</div><div class="hs-l">${esc(label)}</div></div>`;
+export function hero(h = state.settings || {}) { const stat = (ic, v, unit, label) => `<div class="hs"><span class="hs-ic">${icon(ic)}</span><div class="hs-v">${esc(v)}</div><div class="hs-u">${esc(unit)}</div><div class="hs-l">${esc(label)}</div></div>`;
   return `<section class="hero" aria-label="${esc(h.hist_title)}"><div class="hero-in">
     <div class="hero-top"><h2>${esc(h.hist_title || 'Dampak Ruang Pangan dalam 6 Tahun')}</h2><p>${esc(h.hist_period || '')}</p></div>
     <div class="hero-main"><div class="hero-v">Rp${esc(h.hist_rupiah_idr || '')}</div><div class="hero-l">estimasi rupiah diselamatkan</div></div>
@@ -22,7 +21,7 @@ function hero() {
   </div></section>`;
 }
 
-const about = () => `<section class="about card" aria-label="Selayang Pandang Ruang Pangan"><div class="about-h">Selayang Pandang Ruang Pangan</div><div class="about-grid">
+export const about = () => `<section class="about card" aria-label="Selayang Pandang Ruang Pangan"><div class="about-h">Selayang Pandang Ruang Pangan</div><div class="about-grid">
   <div class="about-l"><h3>Komunitas sosial pangan di Lampung</h3><p>Sejak September 2020, Ruang Pangan hadir sebagai jawaban pemberdayaan komunitas lokal yang berkelanjutan melalui strategi inovatif dalam penanganan sampah makanan dan pendistribusian makanan berlebih.</p><div class="about-rule"></div><p class="about-tag"><b>Menuju Lampung</b> tanpa sampah makanan dan tanpa kelaparan</p></div>
   <div class="about-r"><div class="about-k">Latar belakang</div>
     <p>Indonesia menghasilkan <b>23–48 juta ton sampah makanan setiap tahun</b>, atau sekitar <b>115–184 kg per kapita per tahun</b>. Di sisi lain, pangan belum terdistribusi dengan merata.</p>

@@ -31,6 +31,12 @@ Aktif otomatis bila `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` diisi; tombol 
 
 Keamanan: Authorization Code + PKCE (S256), `state` dan `nonce`, klaim `iss`/`aud`/`exp`/`email_verified` divalidasi, percobaan masuk (berhasil/ditolak) tercatat di audit log.
 
+## Landing page publik & login
+
+- `/` — **landing page** untuk non-anggota (branding): bar atas *Ruang Pangan · Mitra · Login*, lalu Dampak Ruang Pangan, Selayang Pandang, Program Ruang Pangan, Mitra Kolaborasi, Menjadi Mitra, dan Berdampak untuk Sesama (Kitabisa + QRIS). Data dari endpoint publik `/api/public/landing` (hanya rekap capaian; mitra tampil hanya bila ditandai "Tampilkan di landing page" pada Direktori Mitra).
+- `/login` — kotak login. Anggota yang sudah login langsung masuk ke aplikasi (`/#/dashboard`).
+- Gambar QRIS di `public/img/qris-ruang-pangan.png` dipotong dari slide; ganti dengan berkas QRIS asli bila ada.
+
 ## Modul (sidebar)
 
 - **Home Page** (menu tunggal, tanpa judul section; judul halaman "Homepage"): banner capaian 6 tahun (statis), filter (periode, program, mitra, penerima manfaat), dan grafik utama (sementara data ilustrasi).

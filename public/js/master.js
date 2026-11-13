@@ -6,7 +6,7 @@ const dl = `<datalist id="cities">${CITIES.map((c) => `<option value="${c}">`).j
 export function formModal({ title, html, values = {}, onSave, size = '' }) {
   const m = modal(title, `<form id="mf" novalidate>${dl}<div class="alert err" id="mfe" hidden></div>${html}</form>`, { size, footer: '<button class="btn ghost" data-close type="button">Batal</button><button class="btn" id="mfs">Simpan</button>' });
   const form = m.el.querySelector('#mf'); const key = uuid();
-  for (const [k, v] of Object.entries(values)) { const i = form.elements[k]; if (i && v != null) i.value = v; }
+  for (const [k, v] of Object.entries(values)) { const i = form.elements[k]; if (i && v != null) { if (i.type === 'checkbox') i.checked = !!v; else i.value = v; } }
   const submit = () => busy(m.el.querySelector('#mfs'), async () => {
     const err = m.el.querySelector('#mfe'); err.hidden = true;
     const miss = [...form.querySelectorAll('[required]')].find((i) => !i.value.trim());
@@ -28,7 +28,9 @@ export async function partners(el) {
   const C = state.C; const form = (v = {}) => `<div class="fgrid">
     ${field('Nama mitra', inp('name', { req: 1, max: 150 }), { req: 1, cls: 'full' })}${field('Kategori industri', sel('industry', C.INDUSTRIES, { req: 1, ph: 'Pilih…' }), { req: 1 })}${field('Status kemitraan', sel('status', ['Aktif', 'Nonaktif']))}
     ${field('Narahubung', inp('contact_person'))}${field('Nomor telepon', inp('phone', { type: 'tel', max: 30 }))}${field('Email', inp('email', { type: 'email' }))}${field('Tanggal mulai kemitraan', inp('start_date', { type: 'date' }))}
-    ${field('Alamat lengkap', inp('address', { req: 1, max: 300 }), { req: 1, cls: 'full' })}${field('Kota/Kabupaten', inp('city', { req: 1, list: 'cities' }), { req: 1 })}${field('Catatan tambahan', area('notes'), { cls: 'full' })}</div>`;
+    ${field('Alamat lengkap', inp('address', { req: 1, max: 300 }), { req: 1, cls: 'full' })}${field('Kota/Kabupaten', inp('city', { req: 1, list: 'cities' }), { req: 1 })}${field('Logo mitra (tautan gambar https, opsional)', inp('logo_url', { type: 'url', max: 500, ph: 'https://…' }), { cls: 'full' })}
+    <div class="full"><label class="chk"><input type="checkbox" name="public_display"> Tampilkan di landing page (halaman publik) sebagai mitra kolaborasi</label><div class="hint">Pastikan mitra sudah menyetujui namanya ditampilkan.</div></div>
+    ${field('Catatan tambahan', area('notes'), { cls: 'full' })}</div>`;
   const edit = (r, reload) => formModal({ title: r ? 'Ubah Mitra' : 'Tambah Mitra', html: form(), values: r ? r : { status: 'Aktif' }, onSave: async (v, key) => { r ? await api('/partners/' + r.id, { method: 'PUT', body: v }) : await api('/partners', { method: 'POST', body: v, key }); toast('Data mitra tersimpan'); lookups(true); reload(); } });
   const view = async (r, reload) => {
     const d = await api('/partners/' + r.id);

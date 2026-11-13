@@ -15,7 +15,7 @@ module.exports = function googleRouter({ secret, startSession }) {
   const r = express.Router();
   const redirectUri = (req) => process.env.GOOGLE_REDIRECT_URI || `${req.protocol}://${req.get('host')}/api/auth/google/callback`;
   const cookie = (req, n) => (req.headers.cookie || '').split(';').map((s) => s.trim().split('=')).find((p) => p[0] === n)?.[1];
-  const fail = (res, msg) => { res.append('Set-Cookie', 'rp_oauth=; HttpOnly; SameSite=Lax; Path=/api/auth; Max-Age=0'); res.redirect('/?login_error=' + encodeURIComponent(msg)); };
+  const fail = (res, msg) => { res.append('Set-Cookie', 'rp_oauth=; HttpOnly; SameSite=Lax; Path=/api/auth; Max-Age=0'); res.redirect('/login?login_error=' + encodeURIComponent(msg)); };
 
   r.get('/auth/config', (req, res) => res.json({ google: enabled() }));
 

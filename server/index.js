@@ -76,6 +76,12 @@ api.post('/auth/password', auth, (req, res) => {
   audit(req.user, 'GANTI_PASSWORD', 'user', req.user.username, null, ip(req)); res.json({ ok: true });
 });
 
+/* halaman publik (tanpa login): hanya data agregat/branding; mitra tampil hanya bila ditandai "tampilkan di landing page" */
+api.get('/public/landing', (req, res) => {
+  const s = getSettings(); const hist = {}; for (const k of Object.keys(s)) if (k.startsWith('hist_')) hist[k] = s[k];
+  res.set('Cache-Control', 'public, max-age=60');
+  res.json({ org: { name: s.org_name, city: s.org_city }, hist, partners: q("SELECT name, logo_url, industry FROM partners WHERE public_display=1 AND status='Aktif' ORDER BY name LIMIT 80") });
+});
 api.use(auth);
 
 /* idempotency: cegah submit ganda */
@@ -113,7 +119,8 @@ function partnerInput(b) {
   return { name: need(b.name, 'Nama mitra', 150), industry: oneOf(str(b.industry), C.INDUSTRIES, 'Kategori industri'), contact_person: str(b.contact_person, 100), phone: str(b.phone, 30),
     email: (() => { const e = str(b.email, 120); if (e && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw bad('Format email tidak valid'); return e; })(),
     address: need(b.address, 'Alamat lengkap', 300), city: need(b.city, 'Kota/Kabupaten', 80), start_date: dateOnly(b.start_date, 'Tanggal mulai kemitraan'),
-    status: oneOf(b.status || 'Aktif', ['Aktif', 'Nonaktif'], 'Status'), notes: str(b.notes, 1000) };
+    status: oneOf(b.status || 'Aktif', ['Aktif', 'Nonaktif'], 'Status'), notes: str(b.notes, 1000),
+    logo_url: (() => { const u = str(b.logo_url, 500); if (u && !/^https:\/\/\S+$/i.test(u)) throw bad('Logo harus berupa tautan gambar https://'); return u || null; })(), public_display: b.public_display ? 1 : 0 };
 }
 api.get('/partners', (req, res) => {
   let w = 'WHERE 1=1'; const a = [];
@@ -131,13 +138,13 @@ api.get('/partners/:id', (req, res) => {
 });
 api.post('/partners', ADMIN, idem, (req, res) => {
   const d = partnerInput(req.body); const t = nowStr();
-  const r = tx(() => { const code = nextCode('MTR'); const id = Number(run('INSERT INTO partners(code,name,industry,contact_person,phone,email,address,city,start_date,status,notes,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', code, d.name, d.industry, d.contact_person, d.phone, d.email, d.address, d.city, d.start_date, d.status, d.notes, t, t).lastInsertRowid); audit(req.user, 'BUAT', 'mitra', code, d.name, ip(req)); return { id, code }; });
+  const r = tx(() => { const code = nextCode('MTR'); const id = Number(run('INSERT INTO partners(code,name,industry,contact_person,phone,email,address,city,start_date,status,notes,logo_url,public_display,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', code, d.name, d.industry, d.contact_person, d.phone, d.email, d.address, d.city, d.start_date, d.status, d.notes, d.logo_url, d.public_display, t, t).lastInsertRowid); audit(req.user, 'BUAT', 'mitra', code, d.name, ip(req)); return { id, code }; });
   res.status(201).json(r);
 });
 api.put('/partners/:id', ADMIN, (req, res) => {
   const cur = q1('SELECT * FROM partners WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Mitra tidak ditemukan');
   const d = partnerInput(req.body);
-  run('UPDATE partners SET name=?,industry=?,contact_person=?,phone=?,email=?,address=?,city=?,start_date=?,status=?,notes=?,updated_at=? WHERE id=?', d.name, d.industry, d.contact_person, d.phone, d.email, d.address, d.city, d.start_date, d.status, d.notes, nowStr(), cur.id);
+  run('UPDATE partners SET name=?,industry=?,contact_person=?,phone=?,email=?,address=?,city=?,start_date=?,status=?,notes=?,logo_url=?,public_display=?,updated_at=? WHERE id=?', d.name, d.industry, d.contact_person, d.phone, d.email, d.address, d.city, d.start_date, d.status, d.notes, d.logo_url, d.public_display, nowStr(), cur.id);
   audit(req.user, 'UBAH', 'mitra', cur.code, d.name, ip(req)); res.json({ id: cur.id });
 });
 
@@ -412,6 +419,7 @@ api.get('/audit', ADMIN, (req, res) => {
   res.json({ ...page(req, 'SELECT *', `FROM audit_logs ${w}`, a, 'id DESC'), entities: q('SELECT DISTINCT entity FROM audit_logs WHERE entity IS NOT NULL ORDER BY 1').map((r) => r.entity), actions: q('SELECT DISTINCT action FROM audit_logs ORDER BY 1').map((r) => r.action) });
 });
 
+app.get('/login', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'index.html')));
 app.use('/api', api);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Endpoint tidak ditemukan' }));
 app.use(express.static(path.join(__dirname, '..', 'public'), { extensions: ['html'], maxAge: 0 }));
