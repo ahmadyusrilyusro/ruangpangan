@@ -33,7 +33,7 @@ Keamanan: Authorization Code + PKCE (S256), `state` dan `nonce`, klaim `iss`/`au
 
 ## Landing page publik & login
 
-- `/` — **landing page** untuk non-anggota (branding): bar atas *Ruang Pangan* + pintasan (Selayang Pandang, Program Ruang Pangan, Menjadi Mitra, Publikasi dan Penelitian, Berdampak untuk Sesama) + tombol *Login*; isi: Dampak Ruang Pangan, Selayang Pandang, Program, Menjadi Mitra (termasuk Mitra Kolaborasi), Publikasi dan Penelitian, Berdampak untuk Sesama (Kitabisa + QRIS). Data dari endpoint publik `/api/public/landing` (hanya rekap capaian; mitra tampil hanya bila ditandai "Tampilkan di landing page" pada Direktori Mitra).
+- `/` — **landing page** untuk non-anggota (branding): bar atas logo + pintasan (Selayang Pandang, Program, Menjadi Mitra, Publikasi dan Penelitian, Berdampak untuk Sesama) + tombol *Login*; isi: Dampak Ruang Pangan, Selayang Pandang, Program, Menjadi Mitra (termasuk Mitra Kolaborasi), Publikasi dan Penelitian, Berdampak untuk Sesama (Kitabisa + QRIS). Data dari endpoint publik `/api/public/landing` (hanya rekap capaian; mitra tampil hanya bila ditandai "Tampilkan di landing page" pada Direktori Mitra).
 - `/login` — kotak login. Anggota yang sudah login langsung masuk ke aplikasi (`/#/dashboard`).
 - Gambar QRIS di `public/img/qris-ruang-pangan.png` dipotong dari slide; ganti dengan berkas QRIS asli bila ada.
 

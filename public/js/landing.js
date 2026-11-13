@@ -21,8 +21,8 @@ export async function landing(app, { onLogin }) {
   document.title = 'Ruang Pangan – Bertumbuh dan Berdampak';
   const chips = partners.length ? partners.map((p) => `<div class="lp-chip" title="${esc(p.name)}">${p.logo_url ? `<img src="${esc(p.logo_url)}" alt="${esc(p.name)}" loading="lazy" referrerpolicy="no-referrer">` : ''}<span>${esc(p.name)}</span></div>`).join('') : '';
   app.innerHTML = `<div class="lp">
-    <header class="lp-nav"><div class="lp-nav-in"><a class="lp-brand" href="/" data-top>${logoSvg(40)}<b>Ruang Pangan</b></a>
-      <nav class="lp-links" aria-label="Menu utama"><a href="#selayang" data-go="selayang">Selayang Pandang</a><a href="#program" data-go="program">Program Ruang Pangan</a><a href="#jadi-mitra" data-go="jadi-mitra">Menjadi Mitra</a><a href="#publikasi" data-go="publikasi">Publikasi dan Penelitian</a><a href="#donasi" data-go="donasi">Berdampak untuk Sesama</a></nav>
+    <header class="lp-nav"><div class="lp-nav-in"><a class="lp-brand" href="/" data-top aria-label="Ruang Pangan">${logoSvg(44)}</a>
+      <nav class="lp-links" aria-label="Menu utama"><a href="#selayang" data-go="selayang">Selayang Pandang</a><a href="#program" data-go="program">Program</a><a href="#jadi-mitra" data-go="jadi-mitra">Menjadi Mitra</a><a href="#publikasi" data-go="publikasi">Publikasi dan Penelitian</a><a href="#donasi" data-go="donasi">Berdampak untuk Sesama</a></nav>
       <a class="btn lp-login" href="/login" data-login>Login</a></div></header>
 
     <section id="dampak" class="lp-sec lp-first"><div class="lp-w"><div class="lp-lead"><h1><span>Ruang Pangan</span><span class="lp-h1b">Yayasan Harmoni Dampak Lestari Indonesia</span></h1><p>Menuju Lampung tanpa sampah makanan dan tanpa kelaparan.</p></div>${hero(h)}</div></section>
