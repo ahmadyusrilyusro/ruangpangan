@@ -21,6 +21,7 @@ function fmt(v, type, plain = false) {
     default: return String(v);
   }
 }
+const isNum = (c) => c.type === 'kg' || c.type === 'num' || c.type === 'pct';
 const sumVal = (s) => (s.type === 'kg' ? nf.format(s.value) + ' kg' : fmt(s.value, s.type));
 const safe = (v) => { const s = String(v ?? ''); return /^[=+\-@\t\r]/.test(s) && isNaN(Number(s)) ? "'" + s : s; };
 const periodText = (doc) => (doc.period ? `Periode: ${fDate(doc.period[0])} – ${fDate(doc.period[1])}` : '');
@@ -62,6 +63,7 @@ async function toXLSX(doc) {
     for (const r of sec.rows) {
       const row = w.addRow(sec.columns.map((c) => (c.type === 'kg' || c.type === 'num' || c.type === 'pct') ? (r[c.key] ?? null) : safe(fmt(r[c.key], c.type))));
       row.font = { name: 'Poppins', size: 10 };
+      sec.columns.forEach((c, k) => { if (c.type === 'link' && r[c.key]) { const cl = row.getCell(k + 1); cl.value = { text: 'Buka folder Drive', hyperlink: String(r[c.key]) }; cl.font = { name: 'Poppins', size: 10, color: { argb: 'FF2B6B5C' }, underline: true }; } });
       sec.columns.forEach((c, k) => { if (c.type === 'kg') row.getCell(k + 1).numFmt = '#,##0.00'; else if (c.type === 'num') row.getCell(k + 1).numFmt = '#,##0.##'; else if (c.type === 'pct') row.getCell(k + 1).numFmt = '0.00"%"'; });
     }
     if (sec.rows.length) w.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: sec.columns.length } };
@@ -110,7 +112,7 @@ function toPDF(doc) {
   for (const sec of doc.sections) {
     if (pdf.y + 70 > bottom()) { pdf.addPage(); header(); }
     pdf.moveDown(0.6); pdf.fillColor(GREEN).font('S').fontSize(11).text(sec.title, M, pdf.y); pdf.moveDown(0.3);
-    const cols = sec.columns; const raw = cols.map((c) => Math.min(40, Math.max(c.label.length, ...sec.rows.slice(0, 80).map((r) => String(fmt(r[c.key], c.type) ?? '').length), 6)));
+    const cols = sec.columns; const raw = cols.map((c) => c.type === 'link' ? 12 : Math.min(40, Math.max(c.label.length, ...sec.rows.slice(0, 80).map((r) => String(fmt(r[c.key], c.type) ?? '').length), 6)));
     const tot = raw.reduce((a, b) => a + b, 0); const widths = raw.map((w) => (w / tot) * CW);
     const drawHead = () => {
       const y = pdf.y; pdf.rect(M, y, CW, 20).fill(GREEN); let x = M;
@@ -121,11 +123,11 @@ function toPDF(doc) {
     if (!sec.rows.length) { pdf.fillColor(MUTED).font('R').fontSize(8.5).text('Tidak ada data pada periode / filter ini.', M + 4, pdf.y + 6); pdf.moveDown(1); continue; }
     sec.rows.forEach((r, ri) => {
       pdf.font('R').fontSize(8);
-      const cells = cols.map((c, k) => fmt(r[c.key], c.type));
+      const cells = cols.map((c, k) => (c.type === 'link' ? (r[c.key] ? 'Buka Drive' : '') : fmt(r[c.key], c.type)));
       const h = Math.max(18, ...cells.map((t, k) => pdf.heightOfString(t, { width: widths[k] - 8 }) + 8));
       if (pdf.y + h > bottom()) { pdf.addPage(); header(); drawHead(); }
       const y = pdf.y; if (ri % 2) pdf.rect(M, y, CW, h).fill(BG);
-      let x = M; cols.forEach((c, k) => { pdf.fillColor(TEXT).font('R').fontSize(8).text(cells[k], x + 4, y + 5, { width: widths[k] - 8, height: h - 6, align: ['kg', 'num', 'pct'].includes(c.type) ? 'right' : 'left' }); x += widths[k]; });
+      let x = M; cols.forEach((c, k) => { const lk = c.type === 'link' && r[c.key]; pdf.fillColor(lk ? GREEN : TEXT).font('R').fontSize(8).text(cells[k], x + 4, y + 5, { width: widths[k] - 8, height: h - 6, align: ['kg', 'num', 'pct'].includes(c.type) ? 'right' : 'left', ...(lk ? { link: String(r[c.key]), underline: true } : {}) }); x += widths[k]; });
       pdf.moveTo(M, y + h).lineTo(M + CW, y + h).lineWidth(0.4).stroke(BORDER); pdf.y = y + h;
     });
   }

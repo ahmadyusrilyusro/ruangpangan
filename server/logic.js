@@ -41,6 +41,12 @@ const dateTime = (v, label) => {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(s) || isNaN(Date.parse(s))) throw bad(`${label} tidak valid`);
   return s.length === 16 ? s + ':00' : s;
 };
+const DRIVE_RE = /^https:\/\/(drive|docs)\.google\.com\/\S+$/i;
+function driveUrl(v) {
+  const u = str(v, 500); if (!u) return null;
+  if (!DRIVE_RE.test(u)) throw bad('Link dokumentasi harus berupa tautan Google Drive (https://drive.google.com/...)');
+  return u;
+}
 const FILE_RE = /^[a-f0-9-]{36}\.(jpg|png|webp|gif|pdf)$/;
 function files(v, label = 'Foto', max = 5) {
   const arr = Array.isArray(v) ? v : [];
@@ -89,7 +95,7 @@ function parseIncomingHeader(d) {
   const partner = q1('SELECT * FROM partners WHERE id=?', d.partner_id);
   if (!partner) throw bad('Mitra tidak ditemukan');
   return { partner, received_at: dateTime(d.received_at, 'Waktu penerimaan'), staff: req(d.staff, 'Petugas penerima', 100),
-    photos: files(d.photos), notes: str(d.notes, 1000) };
+    photos: files(d.photos), drive_url: driveUrl(d.drive_url), notes: str(d.notes, 1000) };
 }
 function createIncoming(d, user) {
   const h = parseIncomingHeader(d);
@@ -100,8 +106,8 @@ function createIncoming(d, user) {
   return tx(() => {
     const t = nowStr();
     const code = nextCode('IN', h.received_at.slice(2, 4) + h.received_at.slice(5, 7));
-    const id = Number(run('INSERT INTO incoming(code,received_at,partner_id,staff,photos,notes,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)',
-      code, h.received_at, h.partner.id, h.staff, h.photos, h.notes, user.id, t, t).lastInsertRowid);
+    const id = Number(run('INSERT INTO incoming(code,received_at,partner_id,staff,photos,drive_url,notes,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
+      code, h.received_at, h.partner.id, h.staff, h.photos, h.drive_url, h.notes, user.id, t, t).lastInsertRowid);
     for (const it of items) {
       const kpu = kgPerUnit(it.qty, it.unit, it.net_kg, it.food);
       const net = it.net_kg != null ? it.net_kg : (kpu != null ? r3(kpu * it.qty) : null);
@@ -125,8 +131,8 @@ function updateIncoming(id, d, user) {
   const h = parseIncomingHeader(d);
   const incoming = Array.isArray(d.items) ? d.items.map(parseIncomingItem) : [];
   return tx(() => {
-    run('UPDATE incoming SET received_at=?,partner_id=?,staff=?,photos=?,notes=?,updated_at=? WHERE id=?',
-      h.received_at, h.partner.id, h.staff, h.photos, h.notes, nowStr(), id);
+    run('UPDATE incoming SET received_at=?,partner_id=?,staff=?,photos=?,drive_url=?,notes=?,updated_at=? WHERE id=?',
+      h.received_at, h.partner.id, h.staff, h.photos, h.drive_url, h.notes, nowStr(), id);
     for (const it of incoming) {
       const cur = q1('SELECT * FROM incoming_items WHERE id=? AND incoming_id=?', it.id, id);
       if (!cur) throw bad('Item transaksi tidak valid');
@@ -179,7 +185,7 @@ function parseDistHeader(d) {
   if (!ben) throw bad('Penerima manfaat tidak ditemukan');
   return { ben, dist_at: dateTime(d.dist_at, 'Waktu distribusi'), location: req(d.location, 'Lokasi distribusi', 200),
     method: oneOf(str(d.method), C.METHODS, 'Metode distribusi'), people: Math.round(num(d.people_count, 'Jumlah individu penerima', { min: 0 })),
-    portions: d.portions === '' || d.portions == null ? null : Math.round(num(d.portions, 'Jumlah porsi', { min: 0 })), staff: req(d.staff, 'Petugas penanggung jawab', 100), photos: files(d.photos), receipt: files(d.receipt, 'Bukti terima', 3), notes: str(d.notes, 1000) };
+    portions: d.portions === '' || d.portions == null ? null : Math.round(num(d.portions, 'Jumlah porsi', { min: 0 })), staff: req(d.staff, 'Petugas penanggung jawab', 100), photos: files(d.photos), receipt: files(d.receipt, 'Bukti terima', 3), drive_url: driveUrl(d.drive_url), notes: str(d.notes, 1000) };
 }
 function createDistribution(d, user) {
   const h = parseDistHeader(d);
@@ -191,8 +197,8 @@ function createDistribution(d, user) {
   return tx(() => {
     const t = nowStr(); const today = todayStr();
     const code = nextCode('OUT', h.dist_at.slice(2, 4) + h.dist_at.slice(5, 7));
-    const id = Number(run(`INSERT INTO distributions(code,dist_at,beneficiary_id,location,method,people_count,portions,staff,photos,receipt,notes,created_by,created_at,updated_at)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, code, h.dist_at, h.ben.id, h.location, h.method, h.people, h.portions, h.staff, h.photos, h.receipt, h.notes, user.id, t, t).lastInsertRowid);
+    const id = Number(run(`INSERT INTO distributions(code,dist_at,beneficiary_id,location,method,people_count,portions,staff,photos,receipt,drive_url,notes,created_by,created_at,updated_at)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, code, h.dist_at, h.ben.id, h.location, h.method, h.people, h.portions, h.staff, h.photos, h.receipt, h.drive_url, h.notes, user.id, t, t).lastInsertRowid);
     for (const l of lines) {
       const b = q1('SELECT b.*, f.name food_name FROM batches b JOIN foods f ON f.id=b.food_id WHERE b.id=?', l.batch_id);
       if (!b) throw bad('Batch tidak ditemukan');
@@ -215,8 +221,8 @@ function updateDistribution(id, d, user) {
   if (cur.status === 'Dibatalkan') throw bad('Transaksi yang dibatalkan tidak dapat diubah');
   const h = parseDistHeader(d);
   return tx(() => {
-    run('UPDATE distributions SET dist_at=?,beneficiary_id=?,location=?,method=?,people_count=?,portions=?,staff=?,photos=?,receipt=?,notes=?,updated_at=? WHERE id=?',
-      h.dist_at, h.ben.id, h.location, h.method, h.people, h.portions, h.staff, h.photos, h.receipt, h.notes, nowStr(), id);
+    run('UPDATE distributions SET dist_at=?,beneficiary_id=?,location=?,method=?,people_count=?,portions=?,staff=?,photos=?,receipt=?,drive_url=?,notes=?,updated_at=? WHERE id=?',
+      h.dist_at, h.ben.id, h.location, h.method, h.people, h.portions, h.staff, h.photos, h.receipt, h.drive_url, h.notes, nowStr(), id);
     audit(user, 'UBAH', 'distribusi', cur.code, { penerima: h.ben.name });
     return { id, code: cur.code };
   });

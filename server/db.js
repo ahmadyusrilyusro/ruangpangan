@@ -84,6 +84,7 @@ CREATE INDEX IF NOT EXISTS ix_audit_date ON audit_logs(created_at);
 
 /* migrasi: kolom email untuk login Google */
 if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'email')) db.exec('ALTER TABLE users ADD COLUMN email TEXT');
+for (const t of ['incoming', 'distributions']) if (!db.prepare(`PRAGMA table_info(${t})`).all().some((c) => c.name === 'drive_url')) db.exec(`ALTER TABLE ${t} ADD COLUMN drive_url TEXT`);
 if (!db.prepare('PRAGMA table_info(distributions)').all().some((c) => c.name === 'portions')) db.exec('ALTER TABLE distributions ADD COLUMN portions INTEGER');
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_users_email ON users(lower(email)) WHERE email IS NOT NULL');
 

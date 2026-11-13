@@ -180,3 +180,4 @@ dialog::backdrop{background:rgba(24,36,31,.5)}
 .tnode b{font-size:13.5px}.tnode span{font-size:12.5px;color:var(--primary);font-weight:500}.tnode em{font-size:11.5px;color:var(--muted);font-style:normal}.tnode.off{opacity:.55;border-left-color:#aaa}
 [hidden]{display:none!important}
 .nav a{padding:7px 14px;margin:1px 0}.nav-sec{padding:12px 14px 4px}.nav-sub{padding:8px 14px 2px}.brand{padding:18px 20px 12px}
+.t .lk{min-width:170px;width:170px;background:#fff;border-left:1px solid var(--border)}.t thead .lk{background:var(--bg)}.t .lk-last{position:sticky;right:0}.t .lk-prev{position:sticky;right:170px}.t tbody tr:hover .lk{background:#FBFCFA}

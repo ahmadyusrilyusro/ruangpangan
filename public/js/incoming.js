@@ -1,5 +1,6 @@
 import { state, api, esc, icon, fmtNum, fmtKg, fmtDate, fmtDT, opts, field, badge, empty, listPage, modal, toast, busy, can, formValues, lookups, uuid, jakartaNow, photoPicker, gallery, confirmBox } from './core.js';
 
+export const driveLink = (u) => (u ? `<a class="btn sm ghost nowrap" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${icon('image')} Drive</a>` : '<span class="muted small">Belum ada</span>');
 const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v == null || v === '' ? '–' : v}</dd>`).join('')}</dl>`;
 
 export default async function (el) {
@@ -13,7 +14,7 @@ export default async function (el) {
     columns: [{ label: 'ID Transaksi', render: (r) => `<a class="lnk nowrap" data-act="view">${esc(r.code)}</a>` }, { label: 'Waktu', render: (r) => `<span class="nowrap">${fmtDT(r.received_at)}</span>` }, { label: 'Mitra', render: (r) => esc(r.partner) },
       { label: 'Makanan', render: (r) => `<div class="clip" title="${esc(r.foods)}">${esc(r.foods)}</div><div class="small muted">${r.item_count} item</div>` },
       { label: 'Berat Lulus', cls: 'n', render: (r) => (r.kg != null ? fmtKg(r.kg) : '–') }, { label: 'Inspeksi', render: (r) => (r.inspections || '').split(',').map(badge).join(' ') },
-      { label: 'Status', render: (r) => badge(r.status) }, { label: '', render: (r) => `<div class="acts"><button class="ib" data-act="view" aria-label="Lihat" title="Lihat">${icon('eye')}</button>${can('admin', 'staff') && r.status === 'Selesai' ? `<button class="ib" data-act="edit" aria-label="Ubah" title="Ubah">${icon('edit')}</button>` : ''}</div>` }],
+      { label: 'Status', render: (r) => badge(r.status) }, { label: 'Dokumentasi', render: (r) => driveLink(r.drive_url) }, { label: '', render: (r) => `<div class="acts"><button class="ib" data-act="view" aria-label="Lihat" title="Lihat">${icon('eye')}</button>${can('admin', 'staff') && r.status === 'Selesai' ? `<button class="ib" data-act="edit" aria-label="Ubah" title="Ubah">${icon('edit')}</button>` : ''}</div>` }],
     empty: (f) => (f ? empty('Tidak ditemukan', 'Coba ubah kata kunci atau filter.') : empty('Belum ada penerimaan', 'Catat surplus makanan pertama yang diterima dari mitra.', can('admin', 'staff') ? '<button class="btn" data-addb>Catat Penerimaan</button>' : '')),
     onAction: (a, r, reload) => (a === 'edit' ? openForm(r.id, reload) : openView(r.id, reload)) });
   const add = () => openForm(null, lp.reload); el.querySelector('#add')?.addEventListener('click', add); box.addEventListener('click', (e) => e.target.closest('[data-addb]') && add());
@@ -21,7 +22,7 @@ export default async function (el) {
 
 async function openView(id, reload) {
   const d = await api('/incoming/' + id);
-  const m = modal(`Penerimaan ${d.code}`, `${d.status === 'Dibatalkan' ? `<div class="alert err">Dibatalkan: ${esc(d.void_reason)}</div>` : ''}${kv([['Waktu penerimaan', fmtDT(d.received_at)], ['Mitra', esc(d.partner_name)], ['Petugas penerima', esc(d.staff)], ['Dicatat oleh', esc(d.created_by_name)], ['Status', badge(d.status)], ['Catatan', esc(d.notes)], ['Foto dokumentasi', gallery(d.photos)]])}
+  const m = modal(`Penerimaan ${d.code}`, `${d.status === 'Dibatalkan' ? `<div class="alert err">Dibatalkan: ${esc(d.void_reason)}</div>` : ''}${kv([['Waktu penerimaan', fmtDT(d.received_at)], ['Mitra', esc(d.partner_name)], ['Petugas penerima', esc(d.staff)], ['Dicatat oleh', esc(d.created_by_name)], ['Status', badge(d.status)], ['Catatan', esc(d.notes)], ['Dokumentasi (Google Drive)', driveLink(d.drive_url)], ['Foto lama (server)', d.photos.length ? gallery(d.photos) : null]])}
     <h3 class="mt">Item Makanan</h3><div class="card flush"><div class="table-wrap"><table class="t"><thead><tr><th>Makanan</th><th class="n">Jumlah</th><th class="n">Berat</th><th>Kedaluwarsa</th><th>Kondisi</th><th>Inspeksi</th><th>Batch</th><th class="n">Sisa</th></tr></thead><tbody>${d.items.map((i) => `<tr><td>${esc(i.food_name)}<div class="small muted">${esc(i.category)}${i.notes ? ' · ' + esc(i.notes) : ''}</div></td><td class="n">${fmtNum(i.qty)} ${esc(i.unit)}</td><td class="n">${i.net_kg != null ? fmtKg(i.net_kg) : '–'}</td><td>${fmtDate(i.exp_date)}</td><td>${esc(i.condition)}</td><td>${badge(i.inspection)}</td><td>${esc(i.batch_code)}<div>${badge(i.batch_status)}</div></td><td class="n">${fmtNum(i.remaining)} ${esc(i.unit)}</td></tr>`).join('')}</tbody></table></div></div>`,
     { size: 'wide', footer: `<button class="btn ghost" data-close>Tutup</button>${d.status === 'Selesai' && can('admin') ? `<button class="btn danger" id="vd">${icon('undo')} Batalkan</button>` : ''}${d.status === 'Selesai' && can('admin', 'staff') ? '<button class="btn" id="ed">Ubah</button>' : ''}` });
   m.el.querySelector('#ed')?.addEventListener('click', () => { m.close(); openForm(id, reload); });
@@ -51,11 +52,11 @@ async function openForm(id, reload) {
       ${field('Mitra penyedia', `<select class="in" name="partner_id" required>${opts(L.partners.filter((p) => p.status === 'Aktif' || p.id === cur?.partner_id).map((p) => [p.id, p.name]), cur?.partner_id, 'Pilih mitra…')}</select>`, { req: 1 })}
       ${field('Petugas penerima', `<input class="in" name="staff" list="stf" required maxlength="100" value="${esc(cur?.staff || state.user.name)}"><datalist id="stf">${staffOpts}</datalist>`, { req: 1 })}
       ${field('Catatan', `<input class="in" name="notes" maxlength="1000" value="${esc(cur?.notes || '')}">`)}
-      <div class="full"><label class="f">Foto dokumentasi</label><div id="pp"></div></div></div>
+      ${field('Link folder Google Drive (dokumentasi foto)', `<input class="in" type="url" name="drive_url" maxlength="500" placeholder="https://drive.google.com/drive/folders/…" value="${esc(cur?.drive_url || '')}">`, { cls: 'full', hint: 'Tempel link folder Drive dokumentasi penerimaan ini. Pastikan folder dapat diakses tim yang berwenang.' })}</div>
     <h3 class="mt mb">Item Makanan</h3><div id="items"></div>${!edit ? `<button type="button" class="btn ghost" id="addi">${icon('plus')} Tambah Item</button>` : ''}
     <div class="alert info small mt" style="margin-bottom:0">Item dengan status inspeksi <b>Menunggu</b> atau <b>Tidak Lulus</b> tidak masuk stok tersedia dan ditahan sampai disetujui.</div></form>`,
     { size: 'wide', footer: '<button class="btn ghost" data-close type="button">Batal</button><button class="btn" id="save">Simpan Penerimaan</button>' });
-  const pp = photoPicker(m.el.querySelector('#pp'), { initial: cur?.photos || [], max: 5 });
+  const pp = { get: () => cur?.photos || [], uploading: () => false };
   const items = m.el.querySelector('#items'); const form = m.el.querySelector('#f');
   const renumber = () => items.querySelectorAll('[data-n]').forEach((s, i) => (s.textContent = i + 1));
   const hint = (line) => { const f = foodById[line.querySelector('[name=food_id]').value]; const h = line.querySelector('[data-hint]'); if (!f) { h.textContent = ''; return; }
@@ -73,7 +74,7 @@ async function openForm(id, reload) {
     const bad = [...form.querySelectorAll('[required]')].find((i) => !i.disabled && !i.value.trim());
     if (bad) { bad.focus(); err.hidden = false; err.textContent = 'Lengkapi semua kolom wajib (bertanda *)'; return; }
     if (pp.uploading()) { err.hidden = false; err.textContent = 'Tunggu hingga unggahan foto selesai'; return; }
-    const head = {}; ['received_at', 'partner_id', 'staff', 'notes'].forEach((k) => (head[k] = form.elements[k].value));
+    const head = {}; ['received_at', 'partner_id', 'staff', 'drive_url', 'notes'].forEach((k) => (head[k] = form.elements[k].value));
     const body = { ...head, photos: pp.get(), items: [...items.children].map((line) => { const v = formValues(line); const o = { ...v }; if (line.dataset.id) o.id = line.dataset.id; if (line.querySelector('[name=food_id]').disabled) { const c = cur.items.find((x) => String(x.id) === line.dataset.id); Object.assign(o, { food_id: c.food_id, qty: c.qty, unit: c.unit, net_kg: c.net_kg }); } return o; }) };
     try { const r = edit ? await api('/incoming/' + id, { method: 'PUT', body }) : await api('/incoming', { method: 'POST', body, key }); toast(`Penerimaan ${r.code} tersimpan`); m.close(); reload(); }
     catch (e) { err.hidden = false; err.textContent = e.message; err.scrollIntoView({ block: 'nearest' }); }

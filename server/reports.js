@@ -207,6 +207,27 @@ function impactReport(f) {
     { title: 'Kontribusi Mitra terhadap Dampak', columns: [col('name', 'Mitra'), col('kg', 'Berat Diselamatkan (kg)', 'kg')],
       rows: kgR(q(`SELECT p.name name, ${ACC_KG} kg ${incBase(f).from} GROUP BY p.id ORDER BY kg DESC`, ...incBase(f).a), 'kg') }] };
 }
-const REPORTS = { incoming: incomingReport, distribution: distributionReport, inventory: inventoryReport, impact: impactReport };
+function rekapReport(f) {
+  const a = [f.from, f.to]; let w = "i.status='Selesai' AND substr(i.received_at,1,10) BETWEEN ? AND ?";
+  if (f.partner) { w += ' AND i.partner_id=?'; a.push(f.partner); }
+  if (f.category) { w += ' AND fo.category=?'; a.push(f.category); }
+  if (f.beneficiary) { w += ' AND d.beneficiary_id=?'; a.push(f.beneficiary); }
+  const rows = q(`SELECT i.code in_code, i.received_at, p.name partner, fo.name food, ii.qty in_qty, ii.unit, ii.net_kg in_kg, ii.exp_date, ii.inspection, b.code batch,
+      d.code out_code, d.dist_at, be.name beneficiary, d.location, di.qty out_qty, di.weight_kg out_kg, d.people_count people, i.drive_url in_link, d.drive_url out_link
+    FROM incoming_items ii JOIN incoming i ON i.id=ii.incoming_id JOIN partners p ON p.id=i.partner_id JOIN foods fo ON fo.id=ii.food_id JOIN batches b ON b.incoming_item_id=ii.id
+    LEFT JOIN distribution_items di ON di.batch_id=b.id AND EXISTS(SELECT 1 FROM distributions x WHERE x.id=di.distribution_id AND x.status='Selesai')
+    LEFT JOIN distributions d ON d.id=di.distribution_id LEFT JOIN beneficiaries be ON be.id=d.beneficiary_id
+    WHERE ${w} ORDER BY i.received_at DESC, i.id DESC, b.id, d.dist_at`, ...a);
+  const noIn = new Set(rows.filter((r) => !r.in_link).map((r) => r.in_code)).size; const outs = rows.filter((r) => r.out_code);
+  const noOut = new Set(outs.filter((r) => !r.out_link).map((r) => r.out_code)).size;
+  return { title: 'Rekap Surplus & Distribusi', summary: [
+    { label: 'Baris rekap (surplus → distribusi)', value: rows.length, type: 'num' }, { label: 'Penerimaan tanpa link dokumentasi', value: noIn, type: 'num' }, { label: 'Distribusi tanpa link dokumentasi', value: noOut, type: 'num' }],
+  notes: ['Satu baris = satu item surplus yang diterima beserta satu distribusinya. Surplus yang dibagikan ke beberapa penerima tampil di beberapa baris; surplus yang belum didistribusikan tampil dengan kolom distribusi kosong. Periode berdasarkan tanggal penerimaan.', 'Dua kolom paling kanan berisi tautan folder Google Drive dokumentasi (foto) penerimaan dan distribusi.'],
+  sections: [{ title: 'Rekap Surplus & Distribusi',
+    columns: [col('in_code', 'ID Penerimaan'), col('received_at', 'Diterima', 'datetime'), col('partner', 'Mitra'), col('food', 'Makanan'), col('in_qty', 'Jumlah', 'num'), col('unit', 'Satuan'), col('in_kg', 'Berat (kg)', 'kg'), col('exp_date', 'Kedaluwarsa', 'date'), col('inspection', 'Inspeksi'), col('batch', 'Batch'),
+      col('out_code', 'ID Distribusi'), col('dist_at', 'Didistribusikan', 'datetime'), col('beneficiary', 'Penerima'), col('location', 'Lokasi'), col('out_qty', 'Jumlah Distribusi', 'num'), col('out_kg', 'Berat Distribusi (kg)', 'kg'), col('people', 'Individu', 'num'),
+      col('in_link', 'Dokumentasi Penerimaan (Drive)', 'link'), col('out_link', 'Dokumentasi Distribusi (Drive)', 'link')], rows }] };
+}
+const REPORTS = { rekap: rekapReport, incoming: incomingReport, distribution: distributionReport, inventory: inventoryReport, impact: impactReport };
 
 module.exports = { parseFilters, resolveRange, dashboard, REPORTS, incBase, distBase, nearBase };

@@ -227,15 +227,15 @@ function incWhere(qs) {
 }
 api.get('/incoming/export', (req, res) => {
   const { w, a } = incWhere(req.query);
-  const rows = q(`SELECT i.code, i.received_at, i.status, p.name partner, f.name food, f.category, ii.qty, ii.unit, ii.net_kg kg, ii.prod_date, ii.exp_date, ii.condition, ii.inspection, i.staff, ba.code batch, COALESCE(i.notes,'') notes
+  const rows = q(`SELECT i.code, i.received_at, i.status, p.name partner, f.name food, f.category, ii.qty, ii.unit, ii.net_kg kg, ii.prod_date, ii.exp_date, ii.condition, ii.inspection, i.staff, ba.code batch, COALESCE(i.notes,'') notes, i.drive_url
     FROM incoming i JOIN partners p ON p.id=i.partner_id JOIN incoming_items ii ON ii.incoming_id=i.id JOIN foods f ON f.id=ii.food_id JOIN batches ba ON ba.incoming_item_id=ii.id ${w} ORDER BY i.received_at DESC, i.id DESC`, ...a);
   const T = (k, l, t = 'text') => ({ key: k, label: l, type: t });
   return sendDoc(res, { title: 'Data Penerimaan Surplus', period: req.query.from && req.query.to ? [req.query.from, req.query.to] : null, summary: [{ label: 'Jumlah baris', value: rows.length, type: 'num' }],
-    sections: [{ title: 'Penerimaan Surplus', columns: [T('code', 'ID Transaksi'), T('received_at', 'Waktu', 'datetime'), T('partner', 'Mitra'), T('food', 'Makanan'), T('category', 'Kategori'), T('qty', 'Jumlah', 'num'), T('unit', 'Satuan'), T('kg', 'Berat (kg)', 'kg'), T('prod_date', 'Produksi', 'date'), T('exp_date', 'Kedaluwarsa', 'date'), T('condition', 'Kondisi'), T('inspection', 'Inspeksi'), T('staff', 'Petugas'), T('batch', 'Batch'), T('status', 'Status')], rows }] }, req.query.format, 'penerimaan-surplus');
+    sections: [{ title: 'Penerimaan Surplus', columns: [T('code', 'ID Transaksi'), T('received_at', 'Waktu', 'datetime'), T('partner', 'Mitra'), T('food', 'Makanan'), T('category', 'Kategori'), T('qty', 'Jumlah', 'num'), T('unit', 'Satuan'), T('kg', 'Berat (kg)', 'kg'), T('prod_date', 'Produksi', 'date'), T('exp_date', 'Kedaluwarsa', 'date'), T('condition', 'Kondisi'), T('inspection', 'Inspeksi'), T('staff', 'Petugas'), T('batch', 'Batch'), T('status', 'Status'), T('drive_url', 'Link Dokumentasi Drive', 'link')], rows }] }, req.query.format, 'penerimaan-surplus');
 });
 api.get('/incoming', (req, res) => {
   const { w, a } = incWhere(req.query);
-  res.json(page(req, `SELECT i.id,i.code,i.received_at,i.status,i.staff,p.name partner,
+  res.json(page(req, `SELECT i.id,i.code,i.received_at,i.status,i.staff,i.drive_url,p.name partner,
     (SELECT COUNT(*) FROM incoming_items x WHERE x.incoming_id=i.id) item_count,
     (SELECT group_concat(fx.name, ', ') FROM incoming_items x JOIN foods fx ON fx.id=x.food_id WHERE x.incoming_id=i.id) foods,
     (SELECT SUM(CASE WHEN x.inspection='Lulus' THEN x.net_kg END) FROM incoming_items x WHERE x.incoming_id=i.id) kg,
@@ -316,15 +316,15 @@ function distWhere(qs) {
 }
 api.get('/distributions/export', (req, res) => {
   const { w, a } = distWhere(req.query);
-  const rows = q(`SELECT d.code, d.dist_at, d.status, be.name beneficiary, d.location, f.name food, ba.code batch, di.qty, di.unit, di.weight_kg kg, d.people_count people, d.method, d.staff, COALESCE(d.notes,'') notes
+  const rows = q(`SELECT d.code, d.dist_at, d.status, be.name beneficiary, d.location, f.name food, ba.code batch, di.qty, di.unit, di.weight_kg kg, d.people_count people, d.method, d.staff, COALESCE(d.notes,'') notes, d.drive_url
     FROM distributions d JOIN beneficiaries be ON be.id=d.beneficiary_id JOIN distribution_items di ON di.distribution_id=d.id JOIN batches ba ON ba.id=di.batch_id JOIN foods f ON f.id=ba.food_id ${w} ORDER BY d.dist_at DESC, d.id DESC`, ...a);
   const T = (k, l, t = 'text') => ({ key: k, label: l, type: t });
   return sendDoc(res, { title: 'Data Distribusi Surplus', period: req.query.from && req.query.to ? [req.query.from, req.query.to] : null, summary: [{ label: 'Jumlah baris', value: rows.length, type: 'num' }],
-    sections: [{ title: 'Distribusi Surplus', columns: [T('code', 'ID Transaksi'), T('dist_at', 'Waktu', 'datetime'), T('beneficiary', 'Penerima'), T('location', 'Lokasi'), T('food', 'Makanan'), T('batch', 'Batch'), T('qty', 'Jumlah', 'num'), T('unit', 'Satuan'), T('kg', 'Berat (kg)', 'kg'), T('people', 'Individu', 'num'), T('method', 'Metode'), T('staff', 'Petugas'), T('status', 'Status')], rows }] }, req.query.format, 'distribusi-surplus');
+    sections: [{ title: 'Distribusi Surplus', columns: [T('code', 'ID Transaksi'), T('dist_at', 'Waktu', 'datetime'), T('beneficiary', 'Penerima'), T('location', 'Lokasi'), T('food', 'Makanan'), T('batch', 'Batch'), T('qty', 'Jumlah', 'num'), T('unit', 'Satuan'), T('kg', 'Berat (kg)', 'kg'), T('people', 'Individu', 'num'), T('method', 'Metode'), T('staff', 'Petugas'), T('status', 'Status'), T('drive_url', 'Link Dokumentasi Drive', 'link')], rows }] }, req.query.format, 'distribusi-surplus');
 });
 api.get('/distributions', (req, res) => {
   const { w, a } = distWhere(req.query);
-  res.json(page(req, `SELECT d.id,d.code,d.dist_at,d.status,d.location,d.method,d.people_count,d.staff,be.name beneficiary,
+  res.json(page(req, `SELECT d.id,d.code,d.dist_at,d.status,d.location,d.method,d.people_count,d.staff,d.drive_url,be.name beneficiary,
     (SELECT COUNT(*) FROM distribution_items x WHERE x.distribution_id=d.id) item_count,
     (SELECT group_concat(DISTINCT fx.name) FROM distribution_items x JOIN batches bx ON bx.id=x.batch_id JOIN foods fx ON fx.id=bx.food_id WHERE x.distribution_id=d.id) foods,
     (SELECT SUM(x.weight_kg) FROM distribution_items x WHERE x.distribution_id=d.id) kg`, `FROM distributions d JOIN beneficiaries be ON be.id=d.beneficiary_id ${w}`, a, 'd.dist_at DESC, d.id DESC'));

@@ -162,3 +162,25 @@ test('modul direktori: CRUD, validasi, RBAC, siklus struktur, project masuk dash
   assert.equal((await call('POST', '/api/dir/project', { name: 'V', start_date: '2026-12-03' })).status, 403);
   assert.equal((await call('GET', '/api/dir/project')).body.total, 2);
 });
+
+test('rekap surplus→distribusi dengan link Google Drive di kolom paling kanan', async () => {
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const mk = (food) => ({ food_id: food.id, qty: 10, unit: food.default_unit, condition: 'Baik', inspection: 'Lulus', exp_date: '2099-01-01' });
+  const bad = await call('POST', '/api/incoming', { partner_id: ctx.partner, received_at: '2026-11-12T08:00', staff: 'A', drive_url: 'https://evil.example.com/x', items: [mk(ctx.roti)] });
+  assert.equal(bad.status, 400); assert.match(bad.body.error, /Google Drive/);
+  assert.equal((await call('POST', '/api/incoming', { partner_id: ctx.partner, received_at: '2026-11-12T08:00', staff: 'A', drive_url: 'javascript:alert(1)', items: [mk(ctx.roti)] })).status, 400);
+  const LINK = 'https://drive.google.com/drive/folders/ABC123';
+  const inc = await call('POST', '/api/incoming', { partner_id: ctx.partner, received_at: '2026-11-12T08:00', staff: 'A', drive_url: LINK, items: [mk(ctx.roti)] }); assert.equal(inc.status, 201);
+  const batch = (await call('GET', '/api/stock?q=Roti')).body.rows.find((r) => r.remaining === 10 && r.initial_qty === 10);
+  const OUT = 'https://drive.google.com/drive/folders/XYZ789';
+  const out = await call('POST', '/api/distributions', { beneficiary_id: ctx.ben, dist_at: '2026-11-12T12:00', location: 'Panti', method: 'Diantar ke Lokasi', people_count: 20, staff: 'B', drive_url: OUT, items: [{ batch_id: batch.id, qty: 6 }] }); assert.equal(out.status, 201);
+  const rep = (await call('GET', '/api/reports/rekap?from=2026-11-12&to=2026-11-12')).body; const rows = rep.sections[0].rows;
+  assert.equal(rows.length, 1); assert.equal(rows[0].in_link, LINK); assert.equal(rows[0].out_link, OUT); assert.equal(rows[0].out_qty, 6);
+  const cols = rep.sections[0].columns.map((c) => c.key); assert.deepEqual(cols.slice(-2), ['in_link', 'out_link']);
+  assert.equal(rep.summary[1].value, 0);
+  assert.equal((await call('POST', `/api/distributions/${out.body.id}/cancel`, { reason: 'uji' })).status, 200);
+  const after = (await call('GET', '/api/reports/rekap?from=2026-11-12&to=2026-11-12')).body.sections[0].rows; assert.equal(after.length, 1); assert.equal(after[0].out_code, null, 'distribusi batal tidak tampil');
+  for (const f of ['csv', 'xlsx', 'pdf']) assert.equal((await call('GET', `/api/reports/rekap/export?format=${f}&from=2026-11-12&to=2026-11-12`)).status, 200);
+  const csv = (await call('GET', '/api/reports/rekap/export?format=csv&from=2026-11-12&to=2026-11-12')).body; assert.ok(csv.includes(LINK));
+  assert.equal((await call('GET', '/api/incoming/' + inc.body.id)).body.drive_url, LINK);
+});
