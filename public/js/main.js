@@ -1,5 +1,5 @@
 import { landing } from './landing.js';
-import { state, api, esc, icon, logoSvg, toast, modal, busy, destroyCharts, can, field, lookups } from './core.js';
+import { eyeify, state, api, esc, icon, logoSvg, toast, modal, busy, destroyCharts, can, field, lookups } from './core.js';
 
 const SECTIONS = [
   { title: '', items: [['dashboard', 'Home Page', 'grid', null, 'Homepage']] },
@@ -33,8 +33,9 @@ async function loginView(msg = '') {
     <button class="btn" style="width:100%;justify-content:center;margin-top:20px">Masuk</button>
     ${cfg.google ? `<div class="or"><span>atau</span></div><a class="btn ghost gbtn" href="/api/auth/google"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.5-4.7 7.2l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.6z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg> Masuk dengan Google</a><p class="small muted" style="text-align:center;margin:10px 0 0">Hanya email yang didaftarkan administrator.</p>` : ''}<p style="text-align:center;margin:18px 0 0"><a href="/" id="home" class="small">← Kembali ke beranda</a></p></form></div>`;
   document.getElementById('home').onclick = (e) => { e.preventDefault(); landingView(); };
+  eyeify(app);
   const f = document.getElementById('lf');
-  f.onsubmit = (e) => { e.preventDefault(); busy(f.querySelector('button'), async () => {
+  f.onsubmit = (e) => { e.preventDefault(); busy(f.querySelector('button:not(.pw-eye)'), async () => {
     try { await api('/auth/login', { method: 'POST', body: { username: f.username.value, password: f.password.value } }); await start(); }
     catch (er) { const x = document.getElementById('le'); x.hidden = false; x.textContent = er.message; }
   }); };
@@ -56,6 +57,7 @@ async function start() {
 function forcePassword() {
   const m = modal('Ganti Kata Sandi', `<div class="alert warn">Demi keamanan, ganti kata sandi bawaan sebelum melanjutkan.</div><div id="pe" class="alert err" hidden></div><div class="fgrid">${field('Kata sandi saat ini', '<input class="in" type="password" id="p0" autocomplete="current-password">', { cls: 'full' })}${field('Kata sandi baru (min. 8 karakter)', '<input class="in" type="password" id="p1" autocomplete="new-password">', { cls: 'full' })}${field('Ulangi kata sandi baru', '<input class="in" type="password" id="p2" autocomplete="new-password">', { cls: 'full' })}</div>`,
     { size: 'sm', dismiss: false, footer: '<button class="btn" id="psave">Simpan</button>' });
+  eyeify(m.el);
   m.el.querySelector('#psave').onclick = (e) => busy(e.target, async () => {
     const er = m.el.querySelector('#pe'); er.hidden = true;
     const [a, b, c] = ['p0', 'p1', 'p2'].map((i) => m.el.querySelector('#' + i).value);

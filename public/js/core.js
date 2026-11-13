@@ -54,6 +54,7 @@ const ICONS = {
   megaphone: '<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 6a8 8 0 0 1 0 12"/>',
   coins: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
   external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
+  eyeoff: '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>',
   percent: '<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
 };
 export const icon = (n) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
@@ -213,5 +214,16 @@ export function initCounters(root = document, { duration = 1650 } = {}) {
         if (p < 1) requestAnimationFrame(step); else { el.style.minWidth = ''; el.style.display = ''; } };
       el.textContent = nf.format(0); requestAnimationFrame(step);
     });
+  });
+}
+
+/* ikon mata pada kolom kata sandi: klik untuk menampilkan / menyembunyikan */
+export function eyeify(root = document) {
+  root.querySelectorAll('input[type="password"]').forEach((inp) => {
+    if (inp.dataset.eye) return; inp.dataset.eye = '1';
+    const wrap = document.createElement('span'); wrap.className = 'pw'; inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(inp);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'pw-eye'; b.setAttribute('aria-label', 'Tampilkan kata sandi'); b.setAttribute('aria-pressed', 'false'); b.title = 'Tampilkan kata sandi'; b.innerHTML = icon('eye');
+    b.addEventListener('click', () => { const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; b.innerHTML = icon(show ? 'eyeoff' : 'eye'); const t = show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'; b.setAttribute('aria-label', t); b.title = t; b.setAttribute('aria-pressed', String(show)); inp.focus(); });
+    wrap.appendChild(b);
   });
 }

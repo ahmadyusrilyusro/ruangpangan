@@ -1,4 +1,4 @@
-import { state, api, esc, icon, fmtDT, fmtDate, opts, field, badge, empty, listPage, modal, toast, busy, can, uuid } from './core.js';
+import { eyeify, state, api, esc, icon, fmtDT, fmtDate, opts, field, badge, empty, listPage, modal, toast, busy, can, uuid } from './core.js';
 
 const HF = [['rupiah_idr', 'Estimasi rupiah diselamatkan (Rp, angka penuh)'], ['projects', 'Project dijalankan'], ['volunteers', 'Relawan bergabung'], ['partners', 'Mitra kolaborasi'], ['portions', 'Porsi dibagikan & diselamatkan'], ['people', 'Penerima manfaat (orang)'], ['kg', 'Berat makanan diselamatkan (kg)'], ['co2e', 'Emisi CO₂ dicegah (kg CO₂e)'], ['rupiah', 'Estimasi rupiah diselamatkan (juta Rp)']];
 const ROLE = { admin: 'Administrator', staff: 'Staf Operasional', viewer: 'Manajemen / Viewer' };
@@ -21,6 +21,7 @@ function profil(el) {
     <div class="alert info small mt" style="margin-bottom:0">${u.role === 'admin' ? 'Akses penuh ke semua modul, pengguna, dan pengaturan.' : u.role === 'staff' ? 'Dapat mencatat penerimaan & distribusi serta melihat stok, mitra, dan penerima manfaat.' : 'Hanya dapat melihat dashboard, data operasional, dan laporan.'}</div></div>
     <div class="card"><h3>Ganti Kata Sandi</h3><div class="alert err" id="pe" hidden></div><div class="fgrid">${field('Kata sandi saat ini', '<input class="in" type="password" id="p0" autocomplete="current-password">', { cls: 'full' })}${field('Kata sandi baru (min. 8 karakter)', '<input class="in" type="password" id="p1" autocomplete="new-password">', { cls: 'full' })}${field('Ulangi kata sandi baru', '<input class="in" type="password" id="p2" autocomplete="new-password">', { cls: 'full' })}</div>
     <button class="btn mt" id="ps">Simpan Kata Sandi</button></div></div>`;
+  eyeify(el);
   el.querySelector('#ps').onclick = (e) => busy(e.target, async () => {
     const er = el.querySelector('#pe'); er.hidden = true; const [a, b, c] = ['p0', 'p1', 'p2'].map((i) => el.querySelector('#' + i).value);
     try { if (b !== c) throw new Error('Konfirmasi kata sandi tidak sama'); await api('/auth/password', { method: 'POST', body: { current: a, next: b } }); toast('Kata sandi berhasil diganti'); ['p0', 'p1', 'p2'].forEach((i) => (el.querySelector('#' + i).value = '')); }
@@ -35,6 +36,7 @@ function users(el) {
       ${r ? '' : field('Username', '<input class="in" id="uu" maxlength="40" autocomplete="off">', { req: 1, hint: 'Huruf kecil, angka, titik, strip, garis bawah' })}${field('Email Google (untuk login Google)', `<input class="in" type="email" id="ue2" maxlength="120" value="${esc(r?.email || '')}">`, { hint: 'Hanya email yang terdaftar di sini yang dapat masuk dengan Google.', cls: 'full' })}${field('Peran', `<select class="in" id="ur">${opts(Object.entries(ROLE), r?.role || 'staff')}</select>`, { req: 1 })}
       ${field(r ? 'Reset kata sandi (opsional)' : 'Kata sandi awal', '<input class="in" type="password" id="up" autocomplete="new-password">', { hint: r ? 'Minimal 8 karakter. Pengguna wajib menggantinya saat login berikutnya.' : 'Opsional bila email diisi (akun khusus login Google). Minimal 8 karakter.' })}
       ${r ? field('Status', `<select class="in" id="ua">${opts([['1', 'Aktif'], ['0', 'Nonaktif']], r.active ? '1' : '0')}</select>`) : ''}</div>`, { size: 'sm', footer: '<button class="btn ghost" data-close>Batal</button><button class="btn" id="us">Simpan</button>' });
+    eyeify(m.el);
     m.el.querySelector('#us').onclick = (e) => busy(e.target, async () => {
       const er = m.el.querySelector('#ue'); er.hidden = true; const g = (i) => m.el.querySelector('#' + i)?.value.trim();
       try { r ? await api('/users/' + r.id, { method: 'PUT', body: { name: g('un'), email: g('ue2'), role: g('ur'), active: g('ua') === '1', password: m.el.querySelector('#up').value } }) : await api('/users', { method: 'POST', key, body: { name: g('un'), username: g('uu'), email: g('ue2'), role: g('ur'), password: m.el.querySelector('#up').value } });
