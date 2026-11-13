@@ -8,6 +8,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { ready, onInit, q, q1, run, tx, nextCode, nowStr, todayStr, addDays, getSettings, setSetting, audit, DATA_DIR, UPLOAD_DIR } = require('./db');
 const L = require('./logic');
+const storage = require('./storage');
 const { C, HttpError, bad, str, req: need, oneOf, num, dateOnly, statusSql, REM, r3 } = L;
 const R = require('./reports');
 const { sendDoc } = require('./export');
@@ -19,7 +20,7 @@ app.use(express.json({ limit: '1mb' }));
 app.use(async (req, res, next) => { try { await ready(); next(); } catch (e) { console.error('Database belum siap:', e.message); res.status(503).json({ error: 'Database belum siap' }); } });
 
 const secretFile = path.join(DATA_DIR, '.jwt_secret');
-const SECRET = process.env.JWT_SECRET || (fs.existsSync(secretFile) ? fs.readFileSync(secretFile, 'utf8') : (() => { const s = crypto.randomBytes(48).toString('hex'); fs.writeFileSync(secretFile, s, { mode: 0o600 }); return s; })());
+const SECRET = process.env.JWT_SECRET || (process.env.DATABASE_URL ? crypto.createHash('sha256').update('rp-jwt:' + process.env.DATABASE_URL).digest('hex') : null) || (fs.existsSync(secretFile) ? fs.readFileSync(secretFile, 'utf8') : (() => { const s = crypto.randomBytes(48).toString('hex'); fs.writeFileSync(secretFile, s, { mode: 0o600 }); return s; })());
 
 app.use(async (req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin',
@@ -29,7 +30,7 @@ app.use(async (req, res, next) => {
 
 /* ---------- auth ---------- */
 const cookie = (req, n) => (req.headers.cookie || '').split(';').map((s) => s.trim().split('=')).find((p) => p[0] === n)?.[1];
-const publicUser = (u) => ({ id: u.id, username: u.username, name: u.name, role: u.role, must_change_password: !!u.must_change_password });
+const publicUser = (u) => ({ id: u.id, username: u.username, name: u.name, role: u.role, member_no: u.member_no || null, must_change_password: !!u.must_change_password });
 async function auth(req, res, next) {
   try {
     const t = cookie(req, 'rp_token'); if (!t) throw 0;
@@ -111,6 +112,7 @@ const ns = (v) => (v === '' || v == null ? null : v);
 /* ---------- lookups ---------- */
 api.use(require('./profile')());
 api.use('/dir', require('./directories')({ auth: async (req, res, next) => next(), idem }));
+const MEM = require('./members'); // setelah directories: akun anggota dibuat lebih dulu, lalu Nomor ID dicocokkan
 api.get('/lookups', async (req, res) => res.json({
   partners: await q('SELECT id,code,name,status FROM partners ORDER BY name'), beneficiaries: await q('SELECT id,code,name,category,status,est_people FROM beneficiaries ORDER BY name'),
   foods: await q('SELECT id,code,name,category,default_unit,kg_per_unit FROM foods ORDER BY name'),
@@ -214,12 +216,12 @@ api.post('/upload', WRITE, async (req, res, next) => upload.single('file')(req, 
   if (!req.file) throw bad('Berkas tidak ditemukan');
   const ext = sniff(req.file.buffer); if (!ext) throw bad('Format berkas harus JPG, PNG, WEBP, GIF, atau PDF');
   if (ext === 'pdf' && req.body.kind !== 'receipt') throw bad('PDF hanya diperbolehkan untuk bukti terima');
-  const name = crypto.randomUUID() + '.' + ext; fs.writeFileSync(path.join(UPLOAD_DIR, name), req.file.buffer);
+  const name = crypto.randomUUID() + '.' + ext; await storage.put(name, req.file.buffer);
   await audit(req.user, 'UNGGAH', 'berkas', name, null, ip(req)); res.status(201).json({ file: name });
 });
 app.get('/uploads/:file', auth, async (req, res) => {
   if (!L.FILE_RE.test(req.params.file)) return res.status(404).end();
-  res.sendFile(req.params.file, { root: UPLOAD_DIR, headers: { 'Cache-Control': 'private, max-age=3600', 'Content-Disposition': 'inline' } }, (e) => e && !res.headersSent && res.status(404).end());
+  if (!(await storage.send(res, req.params.file))) res.status(404).end();
 });
 
 /* ---------- incoming ---------- */
@@ -384,12 +386,22 @@ api.put('/settings', ADMIN, async (req, res) => {
   if (b.hist_period !== undefined) await setSetting('hist_period', str(b.hist_period, 80)); if (b.hist_title !== undefined) await setSetting('hist_title', str(b.hist_title, 80));
   await audit(req.user, 'UBAH', 'pengaturan', 'aplikasi', null, ip(req)); res.json(await getSettings());
 });
-api.get('/users', ADMIN, async (req, res) => res.json({ rows: await q('SELECT id,username,email,name,role,active,created_at FROM users ORDER BY name') }));
+api.get('/users', ADMIN, async (req, res) => res.json({ rows: await q('SELECT id,username,email,name,role,active,member_no,created_at FROM users ORDER BY name') }));
 const userEmail = async (v, id = 0) => {
   const e = str(v, 120).toLowerCase(); if (!e) return null;
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw bad('Format email tidak valid');
   if (await q1('SELECT 1 FROM users WHERE lower(email)=? AND id<>?', e, id)) throw new HttpError(409, 'Email sudah dipakai pengguna lain');
   return e;
+};
+/* Nomor ID anggota: diisi admin (atau otomatis dari registri resmi bila nama cocok); anggota tidak dapat mengubahnya sendiri */
+const memberNo = async (v, id = 0, autoName = null) => {
+  let m = str(v, 20).toUpperCase();
+  if (!m && autoName) { const hit = MEM.matchName(autoName); m = hit ? hit.id : ''; if (m && await q1('SELECT 1 FROM users WHERE member_no=?', m)) m = ''; }
+  if (!m) return null;
+  if (!MEM.FORMAT.test(m)) throw bad('Format Nomor ID harus HDLRP diikuti 4 angka, mis. HDLRP2005');
+  if (!(await q1('SELECT 1 FROM member_registry WHERE member_no=?', m))) throw bad('Nomor ID tidak ada dalam daftar anggota resmi');
+  if (await q1('SELECT 1 FROM users WHERE member_no=? AND id<>?', m, id)) throw new HttpError(409, 'Nomor ID sudah dipakai pengguna lain');
+  return m;
 };
 api.post('/users', ADMIN, idem, async (req, res) => {
   const b = req.body; const username = need(b.username, 'Username', 40).toLowerCase(); const email = await userEmail(b.email);
@@ -400,14 +412,14 @@ api.post('/users', ADMIN, idem, async (req, res) => {
   if (await q1('SELECT 1 FROM users WHERE username=?', username)) throw new HttpError(409, 'Username sudah digunakan');
   // tanpa kata sandi → akun khusus login Google (hash acak, tidak dapat dipakai login sandi)
   const hash = bcrypt.hashSync(pw || crypto.randomBytes(24).toString('hex'), 10);
-  const id = Number((await run('INSERT INTO users(username,email,name,password_hash,role,must_change_password,created_at) VALUES(?,?,?,?,?,?,?)', username, email, need(b.name, 'Nama', 100), hash, oneOf(b.role, ['admin', 'staff', 'viewer'], 'Peran'), pw ? 1 : 0, nowStr())).lastInsertRowid);
+  const mno = await memberNo(b.member_no, 0, need(b.name, 'Nama', 100)); const id = Number((await run('INSERT INTO users(username,email,name,member_no,password_hash,role,must_change_password,created_at) VALUES(?,?,?,?,?,?,?,?)', username, email, need(b.name, 'Nama', 100), mno, hash, oneOf(b.role, ['admin', 'staff', 'viewer'], 'Peran'), pw ? 1 : 0, nowStr())).lastInsertRowid);
   await audit(req.user, 'BUAT', 'pengguna', username, { role: b.role, email }, ip(req)); res.status(201).json({ id });
 });
 api.put('/users/:id', ADMIN, async (req, res) => {
   const u = await q1('SELECT * FROM users WHERE id=?', req.params.id); if (!u) throw new HttpError(404, 'Pengguna tidak ditemukan');
   const b = req.body; const role = oneOf(b.role, ['admin', 'staff', 'viewer'], 'Peran'); const active = b.active ? 1 : 0; const email = await userEmail(b.email, u.id);
   if (u.id === req.user.id && (role !== 'admin' || !active)) throw bad('Anda tidak dapat menurunkan peran atau menonaktifkan akun sendiri');
-  await run('UPDATE users SET name=?, role=?, active=?, email=? WHERE id=?', need(b.name, 'Nama', 100), role, active, email, u.id);
+  await run('UPDATE users SET name=?, role=?, active=?, email=?, member_no=? WHERE id=?', need(b.name, 'Nama', 100), role, active, email, b.member_no === undefined ? u.member_no : await memberNo(b.member_no, u.id), u.id);
   if (b.password) { if (String(b.password).length < 8) throw bad('Kata sandi minimal 8 karakter'); await run('UPDATE users SET password_hash=?, must_change_password=1 WHERE id=?', bcrypt.hashSync(b.password, 10), u.id); }
   await audit(req.user, 'UBAH', 'pengguna', u.username, { role, active, email, reset_password: !!b.password }, ip(req)); res.json({ id: u.id });
 });

@@ -94,3 +94,9 @@ server/  db.js (skema, helper)  logic.js (aturan bisnis)  reports.js  export.js 
 public/  index.html  css/style.css  js/*.js (SPA)  vendor/ (Chart.js, Poppins)
 test/    api.test.js
 ```
+
+## Database, foto, dan Nomor ID
+- **Database**: Postgres. Produksi memakai `DATABASE_URL` (Neon lewat Vercel → Storage). Tanpa `DATABASE_URL` (lokal/uji) dipakai PGlite (Postgres dalam proses, di `DATA_DIR/pgdata`). Skema dibuat otomatis saat start.
+- **Foto/unggahan**: Vercel Blob privat bila `BLOB_READ_WRITE_TOKEN` ada (dilayani lewat `/uploads/…` dan tetap wajib login); tanpa token disimpan di disk lokal.
+- **Nomor ID anggota** (`HDLRP….`) bersifat given: daftar resmi di `server/data/members.json`, dicocokkan ke akun berdasarkan nama (unik saja; sisanya ditetapkan admin di Pengaturan → Pengguna). Anggota tidak dapat mengubahnya.
+- Variabel penting: `DATABASE_URL`, `BLOB_READ_WRITE_TOKEN`, `JWT_SECRET` (opsional; bila kosong diturunkan dari `DATABASE_URL`), `ADMIN_PASSWORD`.

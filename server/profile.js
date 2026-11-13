@@ -7,6 +7,7 @@ const express = require('express');
 const multer = require('multer');
 const { q, q1, run, nowStr, audit, UPLOAD_DIR } = require('./db');
 const { HttpError, bad, str } = require('./logic');
+const storage = require('./storage');
 
 const OPT = {
   roles: ['Team Member', 'Team Leader', 'Vice President', 'President'],
@@ -76,7 +77,7 @@ function clean(b) {
   const dom = same ? (ktp ? { ...ktp } : null) : address(ad.domisili, 'alamat domisili');
   return { full_name: full,
     data: {
-      identity: { member_id: str(id.member_id, 30), whatsapp: phone(id.whatsapp, 'Nomor WhatsApp'), role: optEnum(id.role, OPT.roles, 'Peran'), team: str(id.team, 100), department: str(id.department, 100) },
+      identity: { whatsapp: phone(id.whatsapp, 'Nomor WhatsApp'), role: optEnum(id.role, OPT.roles, 'Peran'), team: str(id.team, 100), department: str(id.department, 100) },
       education: { jenjang: optEnum(ed.jenjang, OPT.jenjang, 'Jenjang pendidikan'), universitas: univ, universitas_lain: univ === 'Lainnya' ? str(ed.universitas_lain, 120) : '', fakultas: str(ed.fakultas, 100), jurusan: str(ed.jurusan, 100), prodi: str(ed.prodi, 100) },
       address: { ktp, same_as_ktp: same, domisili: dom },
       social: { email, linkedin: linkedin(so.linkedin), instagram: handle(so.instagram, 'Instagram', 'instagram.com', 30), tiktok: handle(so.tiktok, 'TikTok', 'tiktok.com', 24) },
@@ -89,7 +90,7 @@ function clean(b) {
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 3 * 1024 * 1024, files: 1 } });
 const sniff = (b) => (b[0] === 0xff && b[1] === 0xd8 ? 'jpg' : b.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? 'png' : b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WEBP' ? 'webp' : null);
 const COL = { formal: 'photo_formal', ceremony: 'photo_ceremony' };
-const rmFile = (f) => { if (f && /^[a-f0-9-]{36}\.(jpg|png|webp)$/.test(f)) fs.rm(path.join(UPLOAD_DIR, f), () => {}); };
+const rmFile = (f) => { if (f && /^[a-f0-9-]{36}\.(jpg|png|webp)$/.test(f)) storage.remove(f); };
 
 async function defaultsFor(user) {
   const m = await q1("SELECT * FROM org_members WHERE lower(name)=lower(?) AND status='Aktif' ORDER BY (org='Ruang Pangan' AND period LIKE 'Aksanara%') DESC, id LIMIT 1", user.name);
@@ -98,7 +99,7 @@ async function defaultsFor(user) {
 }
 const view = async (user) => {
   const row = await q1('SELECT * FROM user_profiles WHERE user_id=?', user.id);
-  return { account: { id: user.id, username: user.username, name: user.name, role: user.role }, profile: row ? JSON.parse(row.data) : null, photos: { formal: row?.photo_formal || null, ceremony: row?.photo_ceremony || null },
+  return { account: { id: user.id, username: user.username, name: user.name, role: user.role, member_no: user.member_no || null }, profile: row ? JSON.parse(row.data) : null, photos: { formal: row?.photo_formal || null, ceremony: row?.photo_ceremony || null },
     updated_at: row?.updated_at || null, defaults: await defaultsFor(user), options: OPT };
 };
 
@@ -119,7 +120,7 @@ module.exports = function profileRouter() {
   });
   r.post('/profile/photo/:kind', async (req, res, next) => { if (!COL[req.params.kind]) return next(new HttpError(404, 'Jenis foto tidak dikenal')); upload.single('file')(req, res, (e) => (e ? next(e.code === 'LIMIT_FILE_SIZE' ? bad('Ukuran foto maksimal 3 MB') : bad('Unggah gagal')) : next())); }, async (req, res) => {
     if (!req.file) throw bad('Foto tidak ditemukan'); const ext = sniff(req.file.buffer); if (!ext) throw bad('Format foto harus JPG, PNG, atau WEBP');
-    const name = crypto.randomUUID() + '.' + ext; fs.writeFileSync(path.join(UPLOAD_DIR, name), req.file.buffer);
+    const name = crypto.randomUUID() + '.' + ext; await storage.put(name, req.file.buffer);
     const col = COL[req.params.kind]; const old = (await q1(`SELECT ${col} f FROM user_profiles WHERE user_id=?`, req.user.id))?.f; const t = nowStr();
     await run(`INSERT INTO user_profiles(user_id,data,${col},updated_at) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET ${col}=excluded.${col}, updated_at=excluded.updated_at`, req.user.id, '{}', name, t);
     rmFile(old); await audit(req.user, 'UNGGAH', 'foto profil', req.params.kind, null, req.ip); res.status(201).json({ file: name });

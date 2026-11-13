@@ -243,15 +243,15 @@ test('profil anggota: wilayah berantai, validasi, normalisasi, foto, dan pemakai
   const kab = (await call('GET', '/api/wilayah?parent=18')).body; const bdl = kab.find((x) => x.nama === 'Kota Bandar Lampung'); assert.ok(bdl);
   const kec = (await call('GET', '/api/wilayah?parent=' + bdl.kode)).body; assert.ok(kec.length > 10); const kel = (await call('GET', '/api/wilayah?parent=' + kec[0].kode)).body; assert.ok(kel.length >= 1);
   assert.equal((await call('GET', '/api/wilayah?parent=99.99')).status, 404); assert.equal((await call('GET', '/api/wilayah?parent=abc')).status, 400);
-  const g = (await call('GET', '/api/profile')).body; assert.equal(g.profile, null); assert.equal(g.defaults.role, 'President'); assert.equal(g.defaults.full_name, 'Alya Adi Andrajati'); assert.ok(g.options.universitas.includes('Institut Teknologi Sumatera'));
+  const g = (await call('GET', '/api/profile')).body; assert.equal(g.account.member_no, 'HDLRP2362', 'Nomor ID given dari registri'); assert.equal(g.profile, null); assert.equal(g.defaults.role, 'President'); assert.equal(g.defaults.full_name, 'Alya Adi Andrajati'); assert.ok(g.options.universitas.includes('Institut Teknologi Sumatera'));
   const A = { prov: lampung, kab: bdl, kec: kec[0], kel: kel[0], kode_pos: '35145', alamat: 'Jl. Contoh No. 1' };
-  const body = { full_name: 'Alya Adi Andrajati', identity: { member_id: 'RP-001', whatsapp: '0812 3456 7890', role: 'President', team: '', department: '' }, education: { jenjang: 'S1', universitas: 'Lainnya', universitas_lain: 'Universitas X', fakultas: 'Teknik', jurusan: 'Informatika', prodi: 'Teknik Informatika' },
+  const body = { full_name: 'Alya Adi Andrajati', identity: { member_id: 'HACK-1', whatsapp: '0812 3456 7890', role: 'President', team: '', department: '' }, education: { jenjang: 'S1', universitas: 'Lainnya', universitas_lain: 'Universitas X', fakultas: 'Teknik', jurusan: 'Informatika', prodi: 'Teknik Informatika' },
     address: { ktp: A, same_as_ktp: true }, social: { email: 'alya@example.com', linkedin: 'linkedin.com/in/alya', instagram: '@alya.ruangpangan', tiktok: 'https://www.tiktok.com/@alya_rp' }, emergency: { hubungan: 'Ibu', whatsapp: '+6281399999999' }, interests: { hobi: ['Membaca', 'Fotografi'], karir_impian: 'Social entrepreneur', motivasi: 'Berbagi itu menyenangkan' } };
   const put = (b) => call('PUT', '/api/profile', b);
   const ok = await put(body); assert.equal(ok.status, 200); const p = ok.body.profile;
   assert.equal(p.identity.whatsapp, '+6281234567890', 'WhatsApp dinormalisasi'); assert.equal(p.social.instagram, 'alya.ruangpangan'); assert.equal(p.social.tiktok, 'alya_rp'); assert.equal(p.social.linkedin, 'https://linkedin.com/in/alya');
   assert.equal(p.address.domisili.kel.kode, kel[0].kode, 'domisili disalin dari KTP'); assert.equal(p.address.ktp.kab.nama, 'Kota Bandar Lampung', 'nama diambil dari data resmi');
-  assert.equal(p.education.universitas_lain, 'Universitas X');
+  assert.equal(p.education.universitas_lain, 'Universitas X'); assert.equal(p.identity.member_id, undefined, 'Nomor ID tidak dapat diisi sendiri'); assert.equal(ok.body.account.member_no, 'HDLRP2362');
   const bad1 = (mut) => put({ ...body, ...mut }); const st = async (mut) => (await bad1(mut)).status;
   assert.equal(await st({ address: { ktp: { ...A, kab: kab.find((x) => x.nama === 'Kota Metro') }, same_as_ktp: false } }), 400, 'kecamatan Bandar Lampung tidak boleh di bawah Kota Metro');
   assert.equal(await st({ address: { ktp: { ...A, kab: { kode: '11.01' } } } }), 400, 'kab bukan milik provinsi');
@@ -271,4 +271,21 @@ test('profil anggota: wilayah berantai, validasi, normalisasi, foto, dan pemakai
   const st1 = (await call('GET', '/api/dir/struktur?all=1&q=Alya')).body.rows.find((x) => x.name === 'Alya Adi Andrajati'); assert.equal(st1.profile_photo, f2.body.file);
   assert.equal((await call('DELETE', '/api/profile/photo/formal')).status, 200); assert.equal((await call('GET', '/api/profile')).body.photos.formal, null);
   await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+});
+
+test('Nomor ID anggota: registri resmi, pencocokan nama, admin dapat menetapkan manual', async () => {
+  const M = require('../server/members');
+  assert.equal(M.REGISTRY.length, 186);
+  const exp = { 'Ahmad Yusril': 'HDLRP2005', 'Reza Latansya': 'HDLRP2001', 'Aprizal Anugrah P.': 'HDLRP2629', 'M. Rafli Firmansyah': 'HDLRP2628', 'Arini Dzuriati': 'HDLRP2218', 'Kayla Zalfa Nasywa Thalita': 'HDLRP2516' };
+  for (const [n, id] of Object.entries(exp)) assert.equal(M.matchName(n)?.id, id, n);
+  assert.equal(M.matchName('Nama Tidak Ada Sama Sekali'), null); assert.equal(M.matchName('Muhammad'), null, 'ambigu tidak ditetapkan');
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const us = (await call('GET', '/api/users')).body.rows;
+  assert.equal(us.find((u) => u.username === 'ahmadyusril').member_no, 'HDLRP2005'); assert.equal(us.find((u) => u.name === 'Dela Nur Anggraini Putri').member_no, null);
+  assert.equal(new Set(us.filter((u) => u.member_no).map((u) => u.member_no)).size, us.filter((u) => u.member_no).length, 'Nomor ID unik');
+  const dela = us.find((u) => u.name === 'Dela Nur Anggraini Putri'); const put = (mn) => call('PUT', '/api/users/' + dela.id, { name: dela.name, role: dela.role, active: true, email: '', member_no: mn });
+  assert.equal((await put('ABC123')).status, 400); assert.equal((await put('HDLRP9999')).status, 400, 'tidak ada di registri'); assert.equal((await put('HDLRP2005')).status, 409, 'sudah dipakai');
+  assert.equal((await put('HDLRP2212')).status, 200); assert.equal((await call('GET', '/api/users')).body.rows.find((u) => u.id === dela.id).member_no, 'HDLRP2212');
+  const keep = await call('PUT', '/api/users/' + dela.id, { name: dela.name, role: dela.role, active: true, email: '' }); assert.equal(keep.status, 200);
+  assert.equal((await call('GET', '/api/users')).body.rows.find((u) => u.id === dela.id).member_no, 'HDLRP2212', 'tidak terhapus bila tidak dikirim');
 });

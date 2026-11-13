@@ -38,7 +38,7 @@ function translate(sql) {
   if (ig) out = out.replace(/INSERT OR IGNORE/i, 'INSERT') + ' ON CONFLICT DO NOTHING';
   return out;
 }
-const NOID = new Set(['counters', 'settings', 'idempotency', 'user_profiles']);
+const NOID = new Set(['counters', 'settings', 'idempotency', 'user_profiles', 'member_registry']);
 async function exec(sql, a = []) {
   const st = als.getStore();
   let t = translate(sql);
