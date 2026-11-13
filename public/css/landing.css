@@ -51,3 +51,5 @@
 @media(max-width:1180px){.lp-nav-in{flex-wrap:wrap;height:auto;padding-top:10px;padding-bottom:8px;row-gap:6px}.lp-links{order:3;width:100%;overflow-x:auto;padding-bottom:4px}.lp-sec{scroll-margin-top:112px}}
 @media(max-width:800px){.lp-pub{grid-template-columns:1fr}}
 .lp-brand b{white-space:nowrap}.lp-nav-in{max-width:1360px}.lp-links a{font-size:13.5px;padding:8px 9px}
+/* logo rata kiri dengan judul di bawahnya: lebar bar sama dengan konten; kompensasi ruang putih di dalam gambar logo (13,25%) */
+.lp-nav-in{max-width:1180px}.lp-brand .logo-img{margin-left:-5.8px}
