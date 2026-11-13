@@ -218,3 +218,20 @@ test('landing publik: tanpa login, hanya mitra yang ditandai tampil, /login meny
   const login = await fetch(base + '/login'); assert.equal(login.status, 200); assert.match(await login.text(), /<div id="app">/);
   assert.equal((await fetch(base + '/api/partners')).status, 401, 'data internal tetap butuh login');
 });
+
+test('akun anggota: semua nama struktur Yayasan + Ruang Pangan Aksanara punya pengguna, sandi awal wajib diganti', async () => {
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const users = (await call('GET', '/api/users')).body.rows; const members = users.filter((u) => u.username !== 'admin' && !['viewer1', 'staff1', 'gstaff'].includes(u.username));
+  assert.ok(members.length >= 79, 'minimal 79 akun anggota');
+  for (const u of members) assert.match(u.username, /^[a-z0-9]{3,40}$/);
+  assert.equal(new Set(users.map((u) => u.username)).size, users.length, 'username unik');
+  const byName = (n) => users.find((u) => u.name === n);
+  assert.equal(byName('Ahyarudin').username, 'ahyarudin'); assert.equal(byName('M. Mufid Akbar').username, 'mmufidakbar'); assert.equal(byName('Aprizal Anugrah P.').username, 'aprizalanugrahp');
+  assert.equal(byName("Annisa Nur'aini Agustin").username, 'annisanurainiagustin', 'tanda baca dibuang');
+  assert.equal(byName('Muhammad Retdhito Nozaputra').username, 'muhammadretdhitonozaputra', 'maksimal 3 kata');
+  assert.equal(byName('Tryolla Putri Noor Harvani').username, 'tryollaputrinoor', 'kata ke-4 dipotong');
+  assert.ok(members.every((u) => u.role === 'viewer'));
+  const r = await call('POST', '/api/auth/login', { username: 'alyaadiandrajati', password: 'bertumbuh' }); assert.equal(r.status, 200); assert.equal(r.body.user.must_change_password, true);
+  assert.equal((await call('POST', '/api/partners', {})).status, 403, 'viewer tidak boleh mengubah data');
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+});

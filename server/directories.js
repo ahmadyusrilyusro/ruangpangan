@@ -2,7 +2,8 @@
 /* Modul direktori (Jadwal, Project, Event, Struktur, Kepengurusan, Alumni) — didefinisikan lewat konfigurasi;
    tabel relasional, validasi, audit, dan RBAC dibuat generik. */
 const express = require('express');
-const { db, q, q1, run, tx, nextCode, nowStr, audit } = require('./db');
+const bcrypt = require('bcryptjs');
+const { db, q, q1, run, tx, nextCode, nowStr, audit, getSettings, setSetting } = require('./db');
 const { HttpError, bad, str, dateOnly } = require('./logic');
 
 const T = (k, label, t = 'text', o = {}) => ({ k, label, t, ...o });
@@ -50,6 +51,24 @@ const MODS = {
 const REF_TABLE = { partners: ['partners', 'name'], project: ['projects', 'name'], struktur: ['org_members', 'name'] };
 
 /* skema */
+
+/* ---- akun pengguna untuk seluruh anggota Yayasan dan Ruang Pangan (Aksanara): dibuat satu kali per database ----
+   username = nama lengkap (maks. 3 kata), huruf kecil tanpa spasi/tanda baca; kata sandi awal sama untuk semua dan WAJIB diganti saat login pertama. */
+const DEFAULT_MEMBER_PASSWORD = 'bertumbuh';
+const usernameFrom = (name) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 3).join('').replace(/[^a-z0-9]/g, '');
+function seedMemberUsers() {
+  if (getSettings().seed_member_users === '1') return;
+  const members = q("SELECT name FROM org_members WHERE status='Aktif' AND (org='Yayasan' OR (org='Ruang Pangan' AND period LIKE 'Aksanara%')) ORDER BY sort_no, id");
+  if (!members.length) return;
+  const hash = bcrypt.hashSync(DEFAULT_MEMBER_PASSWORD, 10); const ts = nowStr(); const used = new Set(q('SELECT username FROM users').map((u) => u.username));
+  tx(() => {
+    for (const { name } of members) {
+      let u = usernameFrom(name); if (u.length < 3) continue; let n = 2; const base = u; while (used.has(u)) u = base + n++;
+      used.add(u); run('INSERT INTO users(username,name,password_hash,role,active,must_change_password,created_at) VALUES(?,?,?,?,1,1,?)', u, name, hash, 'viewer', ts);
+    }
+    setSetting('seed_member_users', '1');
+  });
+}
 const sqlType = (t) => (t === 'int' || t === 'ref' ? 'INTEGER' : 'TEXT');
 for (const m of Object.values(MODS)) {
   db.exec(`CREATE TABLE IF NOT EXISTS ${m.table}(id INTEGER PRIMARY KEY, code TEXT UNIQUE NOT NULL, ${m.fields.map((f) => `${f.k} ${sqlType(f.t)}`).join(', ')},
@@ -97,6 +116,7 @@ tx(() => { // migrasi satu kali: jabatan Yayasan versi lama → kelompok Pembina
   }
 });
 run("UPDATE org_members SET position='Team Member' WHERE org='Ruang Pangan' AND position='Anggota'");
+seedMemberUsers();
 
 function clean(m, body, id = 0) {
   const o = {};

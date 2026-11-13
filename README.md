@@ -31,6 +31,10 @@ Aktif otomatis bila `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` diisi; tombol 
 
 Keamanan: Authorization Code + PKCE (S256), `state` dan `nonce`, klaim `iss`/`aud`/`exp`/`email_verified` divalidasi, percobaan masuk (berhasil/ditolak) tercatat di audit log.
 
+## Akun anggota
+
+Pada database baru, sistem otomatis membuat akun untuk seluruh anggota **Struktur Yayasan** dan **Ruang Pangan Aksanara** (79 orang): username = nama lengkap maksimal 3 kata, huruf kecil tanpa spasi/tanda baca (mis. `alyaadiandrajati`), peran awal **Viewer**, kata sandi awal sama untuk semua dan **wajib diganti saat login pertama**. Admin mengubah peran/menonaktifkan akun di Pengaturan → Pengguna.
+
 ## Landing page publik & login
 
 - `/` — **landing page** untuk non-anggota (branding): bar atas logo + pintasan (Selayang Pandang, Program, Menjadi Mitra, Publikasi dan Penelitian, Berdampak untuk Sesama) + tombol *Login*; isi: Dampak Ruang Pangan, Selayang Pandang, Program, Menjadi Mitra (termasuk Mitra Kolaborasi), Publikasi dan Penelitian, Berdampak untuk Sesama (Kitabisa + QRIS). Data dari endpoint publik `/api/public/landing` (hanya rekap capaian; mitra tampil hanya bila ditandai "Tampilkan di landing page" pada Direktori Mitra).
