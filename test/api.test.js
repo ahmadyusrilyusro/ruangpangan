@@ -142,7 +142,7 @@ test('dashboard kumulatif: rekap resmi + transaksi sesudah tanggal batas', async
 
 test('modul direktori: CRUD, validasi, RBAC, siklus struktur, project masuk dashboard', async () => {
   await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
-  const meta = (await call('GET', '/api/dir/meta')).body; assert.deepEqual(Object.keys(meta).sort(), ['alumni', 'event', 'jadwal', 'kepengurusan', 'project', 'struktur']);
+  const meta = (await call('GET', '/api/dir/meta')).body; assert.deepEqual(Object.keys(meta).sort(), ['alumni', 'event', 'jadwal', 'kepengurusan', 'project', 'prosedur', 'struktur']);
   assert.equal((await call('POST', '/api/dir/project', { name: 'X' })).status, 400, 'tanggal mulai wajib');
   assert.equal((await call('POST', '/api/dir/project', { name: 'X', start_date: '2026-12-02', end_date: '2026-12-01' })).status, 400);
   const p = await call('POST', '/api/dir/project', { name: 'Bagi Pangan Desember', theme: 'Food Rescue', start_date: '2026-12-01', pic: 'Rina', partner_id: ctx.partner }); assert.equal(p.status, 201); assert.match(p.body.code, /^PRJ-\d{4}$/);
@@ -183,4 +183,14 @@ test('rekap surplus→distribusi dengan link Google Drive di kolom paling kanan'
   for (const f of ['csv', 'xlsx', 'pdf']) assert.equal((await call('GET', `/api/reports/rekap/export?format=${f}&from=2026-11-12&to=2026-11-12`)).status, 200);
   const csv = (await call('GET', '/api/reports/rekap/export?format=csv&from=2026-11-12&to=2026-11-12')).body; assert.ok(csv.includes(LINK));
   assert.equal((await call('GET', '/api/incoming/' + inc.body.id)).body.drive_url, LINK);
+});
+
+test('direktori prosedur: admin kelola, staf hanya baca', async () => {
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const r = await call('POST', '/api/dir/prosedur', { title: 'SOP Penerimaan Surplus', category: 'Penerimaan Surplus', version: '1.0', effective_date: '2026-11-01', doc_url: 'https://drive.google.com/file/d/abc' });
+  assert.equal(r.status, 201); assert.match(r.body.code, /^PRO-\d{4}$/);
+  assert.equal((await call('GET', '/api/dir/prosedur/' + r.body.id)).body.status, 'Draft', 'status default');
+  assert.equal((await call('POST', '/api/dir/prosedur', { title: 'X', category: 'Salah' })).status, 400);
+  await call('POST', '/api/auth/login', { username: 'staff1', password: 'password1' });
+  assert.equal((await call('GET', '/api/dir/prosedur')).body.total, 1); assert.equal((await call('POST', '/api/dir/prosedur', { title: 'Y', category: 'Lainnya' })).status, 403);
 });

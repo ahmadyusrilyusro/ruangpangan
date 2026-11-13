@@ -33,11 +33,16 @@ Keamanan: Authorization Code + PKCE (S256), `state` dan `nonce`, klaim `iss`/`au
 
 ## Modul (sidebar)
 
-- **Berdampak:** Dashboard Dampak · Jadwal Kegiatan · Direktori Project · Direktori Mitra · Lapor Dampak (ekspor `.xlsx`/`.pdf`/`.csv`). Submenu *Operasional Pangan*: Penerimaan Surplus, Distribusi Surplus, Manajemen Stok, Penerima Manfaat, Data Makanan.
-- **Bertumbuh:** Struktur Organisasi (daftar + bagan hierarki) · Direktori Event · Riwayat Kepengurusan · Direktori Alumni.
-- **Profile & Setting:** Profile (akun, kata sandi) · Settings (pengguna, aplikasi, capaian historis, jejak audit; khusus admin).
+- **Home Page:** Dashboard.
+- **Berdampak:** Terima & Distribusi (tab Penerimaan Surplus · Distribusi Surplus · Rekap & Laporan dengan ekspor `.xlsx`/`.pdf`/`.csv`) · Manajemen Stok (tab Stok per Batch · Riwayat Pergerakan · Data Makanan) · Direktori Project · Direktori Mitra · Direktori Penerima Manfaat.
+- **Bertumbuh:** Struktur Organisasi (tab Struktur [daftar + bagan] · Riwayat Kepengurusan) · Direktori Prosedur · Direktori Event (tab Event · Jadwal Kegiatan) · Direktori Alumni.
+- **Profil dan Pengaturan:** Profil (akun, kata sandi) · Pengaturan (pengguna, aplikasi, capaian historis, jejak audit; khusus admin).
 
-Direktori Project/Jadwal/Event dapat diisi admin & staf; Struktur, Kepengurusan, Alumni khusus admin; viewer hanya membaca. Project baru (mulai setelah tanggal batas rekap) otomatis menambah angka "Project dijalankan" di Dashboard Dampak.
+Alamat lama (`#/penerimaan`, `#/distribusi`, `#/laporan`, `#/makanan`, `#/jadwal`, `#/kepengurusan`, `#/pengaturan`) tetap berfungsi dan membuka tab yang sesuai.
+
+Dokumentasi foto disimpan sebagai **link folder Google Drive** pada tiap penerimaan/distribusi; tab *Rekap & Laporan* memuat satu baris per surplus beserta distribusinya dengan link Drive di kolom paling kanan.
+
+Direktori Project/Jadwal/Event dapat diisi admin & staf; Struktur, Kepengurusan, Prosedur, Alumni khusus admin; viewer hanya membaca. Project baru (mulai setelah tanggal batas rekap) otomatis menambah angka "Project dijalankan" di Dashboard.
 
 ## Aturan bisnis yang ditegakkan di server (transaksi SQLite atomik)
 

@@ -106,7 +106,7 @@ export async function busy(btn, fn) {
 
 /* ---------- komponen ---------- */
 const BADGE = { 'Aktif': 'b-ok', 'Nonaktif': 'b-gray', 'Selesai': 'b-ok', 'Dibatalkan': 'b-err', 'Tersedia': 'b-ok', 'Terdistribusi Sebagian': 'b-part', 'Hampir Kedaluwarsa': 'b-warn', 'Kedaluwarsa': 'b-err',
-  'Habis Terdistribusi': 'b-gray', 'Ditahan / Belum Disetujui': 'b-gold', 'Perencanaan': 'b-gold', 'Berjalan': 'b-part', 'Ditunda': 'b-warn', 'Direncanakan': 'b-gold', 'Berlangsung': 'b-part', 'Internal': 'b-gray', 'Eksternal': 'b-part', 'Publik': 'b-ok', 'Kolaborasi': 'b-gold', 'Lulus': 'b-ok', 'Menunggu': 'b-gold', 'Tidak Lulus': 'b-err' };
+  'Habis Terdistribusi': 'b-gray', 'Ditahan / Belum Disetujui': 'b-gold', 'Perencanaan': 'b-gold', 'Draft': 'b-gold', 'Berlaku': 'b-ok', 'Direvisi': 'b-warn', 'Berjalan': 'b-part', 'Ditunda': 'b-warn', 'Direncanakan': 'b-gold', 'Berlangsung': 'b-part', 'Internal': 'b-gray', 'Eksternal': 'b-part', 'Publik': 'b-ok', 'Kolaborasi': 'b-gold', 'Lulus': 'b-ok', 'Menunggu': 'b-gold', 'Tidak Lulus': 'b-err' };
 export const badge = (s) => `<span class="badge ${BADGE[s] || 'b-gray'}">${esc(s)}</span>`;
 export const opts = (list, sel, ph) => (ph != null ? `<option value="">${esc(ph)}</option>` : '') + list.map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}"${String(v) === String(sel) ? ' selected' : ''}>${esc(l)}</option>`; }).join('');
 export const field = (label, inner, { req = false, cls = '', hint = '' } = {}) => `<div class="${cls}"><label class="f">${esc(label)}${req ? ' <span class="req">*</span>' : ''}</label>${inner}${hint ? `<div class="hint">${esc(hint)}</div>` : ''}</div>`;

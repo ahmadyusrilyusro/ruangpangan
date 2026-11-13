@@ -4,12 +4,12 @@ const HF = [['projects', 'Project dijalankan'], ['volunteers', 'Relawan bergabun
 const ROLE = { admin: 'Administrator', staff: 'Staf Operasional', viewer: 'Manajemen / Viewer' };
 
 export function profilePage(el) {
-  el.innerHTML = `<div class="pagehead"><div><h2>Profile</h2><p>Informasi akun dan kata sandi Anda.</p></div></div><div id="tab"></div>`; profil(el.querySelector('#tab'));
+  el.innerHTML = `<div class="pagehead"><div><h2>Profil</h2><p>Informasi akun dan kata sandi Anda.</p></div></div><div id="tab"></div>`; profil(el.querySelector('#tab'));
 }
 export default async function (el) {
-  if (!can('admin')) { el.innerHTML = '<div class="card empty"><b>Akses terbatas</b>Settings hanya untuk administrator.</div>'; return; }
+  if (!can('admin')) { el.innerHTML = '<div class="card empty"><b>Akses terbatas</b>Pengaturan hanya untuk administrator.</div>'; return; }
   const tabs = [['users', 'Pengguna'], ['app', 'Aplikasi'], ['audit', 'Jejak Audit']];
-  el.innerHTML = `<div class="pagehead"><div><h2>Settings</h2><p>Pengguna, konfigurasi aplikasi, dan jejak audit.</p></div></div><div class="tabs" id="tabs">${tabs.map(([v, l], i) => `<button data-t="${v}" class="${i ? '' : 'on'}">${l}</button>`).join('')}</div><div id="tab"></div>`;
+  el.innerHTML = `<div class="pagehead"><div><h2>Pengaturan</h2><p>Pengguna, konfigurasi aplikasi, dan jejak audit.</p></div></div><div class="tabs" id="tabs">${tabs.map(([v, l], i) => `<button data-t="${v}" class="${i ? '' : 'on'}">${l}</button>`).join('')}</div><div id="tab"></div>`;
   const tab = el.querySelector('#tab'); const show = (t) => { el.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); tab.innerHTML = ''; ({ users, app, audit })[t](tab); };
   el.querySelector('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
   show('users');

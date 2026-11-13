@@ -1,19 +1,21 @@
 import { state, api, esc, icon, logoSvg, toast, modal, busy, destroyCharts, can, field, lookups } from './core.js';
 
 const SECTIONS = [
-  { title: 'Berdampak', items: [['dashboard', 'Dashboard Dampak', 'grid'], ['jadwal', 'Jadwal Kegiatan', 'calendar'], ['project', 'Direktori Project', 'folder'], ['mitra', 'Direktori Mitra', 'briefcase'], ['laporan', 'Lapor Dampak', 'file']],
-    sub: { title: 'Operasional Pangan', items: [['penerimaan', 'Penerimaan Surplus', 'download'], ['distribusi', 'Distribusi Surplus', 'upload'], ['stok', 'Manajemen Stok', 'box'], ['penerima', 'Penerima Manfaat', 'users'], ['makanan', 'Data Makanan', 'food']] } },
-  { title: 'Bertumbuh', items: [['struktur', 'Struktur Organisasi', 'sitemap'], ['event', 'Direktori Event', 'flag'], ['kepengurusan', 'Riwayat Kepengurusan', 'clock'], ['alumni', 'Direktori Alumni', 'award']] },
-  { title: 'Profile & Setting', items: [['profile', 'Profile', 'user'], ['settings', 'Settings', 'sliders', 'admin']] },
+  { title: 'Home Page', items: [['dashboard', 'Dashboard', 'grid']] },
+  { title: 'Berdampak', items: [['terima', 'Terima & Distribusi', 'download'], ['stok', 'Manajemen Stok', 'box'], ['project', 'Direktori Project', 'folder'], ['mitra', 'Direktori Mitra', 'briefcase'], ['penerima', 'Direktori Penerima Manfaat', 'users']] },
+  { title: 'Bertumbuh', items: [['struktur', 'Struktur Organisasi', 'sitemap'], ['prosedur', 'Direktori Prosedur', 'file'], ['event', 'Direktori Event', 'flag'], ['alumni', 'Direktori Alumni', 'award']] },
+  { title: 'Profil dan Pengaturan', items: [['profile', 'Profil', 'user'], ['settings', 'Pengaturan', 'sliders', 'admin']] },
 ];
-const NAV = SECTIONS.flatMap((s) => [...s.items, ...(s.sub?.items || [])]);
+const NAV = SECTIONS.flatMap((s) => s.items);
+// alamat lama / sub-halaman → [halaman, tab]
+const ALIAS = { penerimaan: ['terima', 'penerimaan'], distribusi: ['terima', 'distribusi'], laporan: ['terima', 'laporan'], makanan: ['stok', 'makanan'], jadwal: ['event', 'jadwal'], kepengurusan: ['struktur', 'riwayat'], pengaturan: ['profile'] };
 const dir = (key, sub) => () => import('./directory.js').then((m) => ({ default: m.default(key, sub) }));
-const PAGES = { dashboard: () => import('./dashboard.js'), penerimaan: () => import('./incoming.js'), distribusi: () => import('./distribution.js'), stok: () => import('./stock.js'),
-  mitra: () => import('./master.js').then((m) => ({ default: m.partners })), penerima: () => import('./master.js').then((m) => ({ default: m.beneficiaries })), makanan: () => import('./master.js').then((m) => ({ default: m.foods })),
-  laporan: () => import('./reports.js'), profile: () => import('./settings.js').then((m) => ({ default: m.profilePage })), settings: () => import('./settings.js'),
-  jadwal: dir('jadwal', 'Agenda dan penjadwalan kegiatan Ruang Pangan.'), project: dir('project', 'Daftar project dan program yang dijalankan. Project baru otomatis menambah capaian di Dashboard Dampak.'),
-  struktur: dir('struktur', 'Susunan pengurus dan jabatan organisasi.'), event: dir('event', 'Rekam jejak event internal, eksternal, dan kolaborasi.'),
-  kepengurusan: dir('kepengurusan', 'Riwayat pengurus dari periode ke periode.'), alumni: dir('alumni', 'Data alumni pengurus dan relawan Ruang Pangan.') };
+const comp = (k) => () => import('./composite.js').then((m) => ({ default: m[k] }));
+const PAGES = { dashboard: () => import('./dashboard.js'), terima: comp('terima'), stok: () => import('./stock.js'),
+  mitra: () => import('./master.js').then((m) => ({ default: m.partners })), penerima: () => import('./master.js').then((m) => ({ default: m.beneficiaries })),
+  profile: () => import('./settings.js').then((m) => ({ default: m.profilePage })), settings: () => import('./settings.js'),
+  project: dir('project', 'Daftar project dan program yang dijalankan. Project baru otomatis menambah capaian di Dashboard.'), struktur: comp('struktur'), event: comp('event'),
+  prosedur: dir('prosedur', 'Prosedur operasional (SOP) dan panduan kerja Ruang Pangan.'), alumni: dir('alumni', 'Data alumni pengurus dan relawan Ruang Pangan.') };
 const app = document.getElementById('app');
 const ROLE = { admin: 'Administrator', staff: 'Staf Operasional', viewer: 'Manajemen / Viewer' };
 
@@ -60,7 +62,7 @@ function layout() {
     <div class="main"><header class="topbar"><button class="iconbtn burger" id="burger" aria-label="Menu">${icon('menu')}</button><h1 id="title"></h1>
       <div class="menu-wrap"><button class="iconbtn" id="bell" aria-label="Notifikasi">${icon('bell')}<span class="dot" id="bellc" hidden></span></button><div class="menu" id="bellm" style="min-width:300px"></div></div>
       <div class="menu-wrap"><button class="userchip" id="uc"><span class="avatar">${esc(ini)}</span><span class="who"><b>${esc(u.name)}</b><span>${ROLE[u.role]}</span></span></button>
-        <div class="menu" id="um"><div class="mh">${esc(u.username)} · ${ROLE[u.role]}</div><a href="#/profile">${icon('user')} Profile</a><button class="mi" id="lo">${icon('logout')} Keluar</button></div></div></header>
+        <div class="menu" id="um"><div class="mh">${esc(u.username)} · ${ROLE[u.role]}</div><a href="#/profile">${icon('user')} Profil</a><button class="mi" id="lo">${icon('logout')} Keluar</button></div></div></header>
       <main class="content" id="view" tabindex="-1"></main></div></div>`;
   const sb = document.getElementById('sb'), sc = document.getElementById('scrim');
   const tog = (o) => { sb.classList.toggle('open', o); sc.classList.toggle('open', o); };
@@ -82,12 +84,12 @@ async function notifs() {
 let navToken = 0;
 async function route() {
   if (!state.user) return;
-  let id = (location.hash.replace(/^#\//, '').split(/[/?]/)[0]) || 'dashboard'; if (id === 'pengaturan') id = 'profile'; let def = NAV.find((n) => n[0] === id) || NAV[0]; if (def[3] && def[3] !== state.user.role) def = NAV[0];
+  const seg = location.hash.replace(/^#\//, '').split(/[/?]/); let id = seg[0] || 'dashboard'; let tab = seg[1] || null; if (ALIAS[id]) { [id, tab = tab] = ALIAS[id]; } let def = NAV.find((n) => n[0] === id) || NAV[0]; if (def[3] && def[3] !== state.user.role) def = NAV[0];
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === def[0]));
   document.getElementById('title').textContent = def[1]; document.title = `${def[1]} – Ruang Pangan`;
   const view = document.getElementById('view'); const tok = ++navToken; destroyCharts();
   view.innerHTML = '<div class="skeleton">Memuat…</div>';
-  try { await lookups(true); const mod = await PAGES[def[0]](); if (tok !== navToken) return; view.innerHTML = ''; await mod.default(view); }
+  try { await lookups(true); const mod = await PAGES[def[0]](); if (tok !== navToken) return; view.innerHTML = ''; await mod.default(view, { tab }); }
   catch (e) { if (tok === navToken) view.innerHTML = `<div class="card empty"><b>Terjadi kesalahan</b>${esc(e.message)}</div>`; }
   notifs();
 }

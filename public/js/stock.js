@@ -4,14 +4,14 @@ const MOVE = { MASUK: ['Masuk', 'b-ok'], KELUAR: ['Keluar', 'b-part'], PEMBALIKA
 const mvBadge = (t) => `<span class="badge ${(MOVE[t] || ['', 'b-gray'])[1]}">${(MOVE[t] || [t])[0]}</span>`;
 const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v == null || v === '' ? '–' : v}</dd>`).join('')}</dl>`;
 
-export default async function (el) {
+export default async function (el, { tab: initial } = {}) {
   const C = state.C; const L = await lookups();
   el.innerHTML = `<div class="pagehead"><div><h2>Manajemen Stok</h2><p>Persediaan dilacak per batch dengan prioritas FEFO. Stok bertambah dari penerimaan dan berkurang dari distribusi.</p></div></div>
-    <div class="tabs"><button class="on" data-t="b">Stok per Batch</button><button data-t="m">Riwayat Pergerakan</button></div><div id="tab"></div>`;
+    <div class="tabs"><button class="on" data-t="b">Stok per Batch</button><button data-t="m">Riwayat Pergerakan</button><button data-t="f">Data Makanan</button></div><div id="tab"></div>`;
   const tab = el.querySelector('#tab'); let cur = 'b';
-  const show = (t) => { cur = t; el.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); tab.innerHTML = ''; t === 'b' ? batches(tab, C, L) : moves(tab); };
+  const show = (t) => { cur = t; el.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); tab.innerHTML = ''; tab.classList.toggle('nested', t === 'f'); if (t === 'b') batches(tab, C, L); else if (t === 'm') moves(tab); else import('./master.js').then((m) => m.foods(tab)); };
   el.querySelector('.tabs').onclick = (e) => { const b = e.target.closest('button'); if (b && b.dataset.t !== cur) show(b.dataset.t); };
-  show('b');
+  show(initial === 'makanan' ? 'f' : initial === 'riwayat' ? 'm' : 'b');
 }
 
 function batches(el, C, L) {

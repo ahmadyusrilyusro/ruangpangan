@@ -66,7 +66,7 @@ export async function beneficiaries(el) {
       { size: 'wide', footer: `<button class="btn ghost" data-close>Tutup</button>${can('admin') ? '<button class="btn" id="ed">Ubah</button>' : ''}` });
     m.el.querySelector('#ed')?.addEventListener('click', () => { m.close(); edit(d, reload); });
   };
-  el.innerHTML = head('Penerima Manfaat', 'Lembaga, komunitas, dan individu penerima distribusi makanan.', can('admin') ? `<button class="btn" id="add">${icon('plus')} Tambah Penerima</button>` : '');
+  el.innerHTML = head('Direktori Penerima Manfaat', 'Lembaga, komunitas, dan individu penerima distribusi makanan.', can('admin') ? `<button class="btn" id="add">${icon('plus')} Tambah Penerima</button>` : '');
   const box = document.createElement('div'); el.append(box);
   const lp = listPage(box, { endpoint: '/beneficiaries', searchPlaceholder: 'Cari nama, ID, narahubung, kota…',
     filters: [{ key: 'category', label: 'Kategori', options: C.BEN_CATEGORIES }, { key: 'status', label: 'Status', options: ['Aktif', 'Nonaktif'] }],
