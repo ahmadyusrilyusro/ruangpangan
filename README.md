@@ -34,14 +34,14 @@ Keamanan: Authorization Code + PKCE (S256), `state` dan `nonce`, klaim `iss`/`au
 ## Landing page publik & login
 
 - `/` — **landing page** untuk non-anggota (branding): bar atas logo + pintasan (Selayang Pandang, Program, Menjadi Mitra, Publikasi dan Penelitian, Berdampak untuk Sesama) + tombol *Login*; isi: Dampak Ruang Pangan, Selayang Pandang, Program, Menjadi Mitra (termasuk Mitra Kolaborasi), Publikasi dan Penelitian, Berdampak untuk Sesama (Kitabisa + QRIS). Data dari endpoint publik `/api/public/landing` (hanya rekap capaian; mitra tampil hanya bila ditandai "Tampilkan di landing page" pada Direktori Mitra).
-- `/login` — kotak login. Anggota yang sudah login langsung masuk ke aplikasi (`/#/terima`, Terima & Distribusi).
+- `/login` — kotak login. Anggota yang sudah login langsung masuk ke aplikasi (`/#/dashboard`).
 - Logo mitra utama di `public/img/mitra/` (daftar urutan di `public/js/landing.js`, konstanta `MITRA`; deretan bergeser otomatis ke kiri, berhenti saat disorot kursor). Gambar QRIS di `public/img/qris-ruang-pangan.png` dipotong dari slide; ganti dengan berkas QRIS asli bila ada.
 
 Tipografi landing page memakai skala **rasio emas (φ = 1,618)**: 16 → 25,9 → 41,9 → 67,8 → 109,7 px (variabel `--fs-0 … --fs-4` di `public/css/landing.css`); komponen padat memakai setengah langkah (× 1,272). Di layar ≤ 800 px basis menjadi 14 px dan seluruh skala ikut mengecil.
 
 ## Modul (sidebar)
 
-- Tidak ada lagi halaman Home Page/Dashboard di dalam aplikasi: banner capaian, Selayang Pandang, dan profil organisasi sudah tampil di landing page publik (`/`). Angka capaian tetap diatur di Pengaturan.
+- **Home Page** (menu tunggal, tanpa judul section; judul halaman "Homepage"): filter (periode, program, mitra, penerima manfaat) dan grafik utama (sementara data ilustrasi). Banner capaian dan Selayang Pandang hanya tampil di landing page publik (`/`).
 - **Berdampak:** Terima & Distribusi (tab Penerimaan Surplus · Distribusi Surplus · Rekap & Laporan dengan ekspor `.xlsx`/`.pdf`/`.csv`) · Manajemen Stok (tab Stok per Batch · Riwayat Pergerakan · Data Makanan) · Direktori Project · Direktori Mitra · Direktori Penerima Manfaat.
 - **Bertumbuh:** Struktur Organisasi (tab Yayasan Harmoni Dampak Lestari Indonesia · Ruang Pangan [filter kepengurusan; satu kotak per orang dengan foto, nama, jabatan President/Vice President/Team Leader/Team Member]; data awal dari bagan resmi) · Direktori Prosedur · Direktori Event (tab Event · Jadwal Kegiatan) · Direktori Alumni.
 - **Profil dan Pengaturan:** Profil (akun, kata sandi) · Pengaturan (pengguna, aplikasi, capaian historis, jejak audit; khusus admin).
@@ -50,7 +50,7 @@ Alamat lama (`#/penerimaan`, `#/distribusi`, `#/laporan`, `#/makanan`, `#/jadwal
 
 Dokumentasi foto disimpan sebagai **link folder Google Drive** pada tiap penerimaan/distribusi; tab *Rekap & Laporan* memuat satu baris per surplus beserta distribusinya dengan link Drive di kolom paling kanan.
 
-Direktori Project/Jadwal/Event dapat diisi admin & staf; Struktur, Kepengurusan, Prosedur, Alumni khusus admin; viewer hanya membaca. Project baru (mulai setelah tanggal batas rekap) tercatat sebagai capaian kumulatif pada API dashboard.
+Direktori Project/Jadwal/Event dapat diisi admin & staf; Struktur, Kepengurusan, Prosedur, Alumni khusus admin; viewer hanya membaca. Project baru (mulai setelah tanggal batas rekap) otomatis menambah angka "Project dijalankan" di Dashboard.
 
 ## Aturan bisnis yang ditegakkan di server (transaksi SQLite atomik)
 
@@ -73,7 +73,7 @@ Direktori Project/Jadwal/Event dapat diisi admin & staf; Struktur, Kepengurusan,
 |---|---|
 | Administrator | Semua modul, master data, pengguna, pengaturan, pembatalan & penyesuaian stok, audit |
 | Staf Operasional | Catat/ubah penerimaan & distribusi, lihat stok, mitra, penerima, riwayat |
-| Manajemen / Viewer | Hanya melihat data dan laporan |
+| Manajemen / Viewer | Hanya melihat dashboard, data, dan laporan |
 
 ## Teknis
 

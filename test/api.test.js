@@ -103,7 +103,7 @@ test('login Google: hanya email terdaftar, state/nonce/PKCE divalidasi', async (
     global.fetch = (u, o) => (String(u).includes('googleapis.com') ? Promise.resolve({ ok: true, json: async () => ({ id_token: idt }) }) : realFetch(u, o));
     try { return await fetch(`${base}/api/auth/google/callback?code=abc&state=${tamper.badState ? 'x' : saved.state}`, { redirect: 'manual', headers: { cookie: oc } }); } finally { global.fetch = realFetch; }
   };
-  let r = await run('staf.g@gmail.com'); assert.equal(r.headers.get('location'), '/#/terima'); assert.match(r.headers.get('set-cookie') || '', /rp_token=/);
+  let r = await run('staf.g@gmail.com'); assert.equal(r.headers.get('location'), '/#/dashboard'); assert.match(r.headers.get('set-cookie') || '', /rp_token=/);
   r = await run('orang.asing@gmail.com'); assert.match(r.headers.get('location'), /login_error=.*belum%20terdaftar/);
   r = await run('staf.g@gmail.com', false); assert.match(r.headers.get('location'), /login_error/);
   r = await run('staf.g@gmail.com', true, { aud: 'lain' }); assert.match(r.headers.get('location'), /login_error/);
