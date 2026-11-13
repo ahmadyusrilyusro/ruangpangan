@@ -1,7 +1,7 @@
 import { state, api, esc, icon, logoSvg, toast, modal, busy, destroyCharts, can, field, lookups } from './core.js';
 
 const SECTIONS = [
-  { title: 'Home Page', items: [['dashboard', 'Dashboard', 'grid']] },
+  { title: '', items: [['dashboard', 'Home Page', 'grid', null, 'Dashboard']] },
   { title: 'Berdampak', items: [['terima', 'Terima & Distribusi', 'download'], ['stok', 'Manajemen Stok', 'box'], ['project', 'Direktori Project', 'folder'], ['mitra', 'Direktori Mitra', 'briefcase'], ['penerima', 'Direktori Penerima Manfaat', 'users']] },
   { title: 'Bertumbuh', items: [['struktur', 'Struktur Organisasi', 'sitemap'], ['prosedur', 'Direktori Prosedur', 'file'], ['event', 'Direktori Event', 'flag'], ['alumni', 'Direktori Alumni', 'award']] },
   { title: 'Profil dan Pengaturan', items: [['profile', 'Profil', 'user'], ['settings', 'Pengaturan', 'sliders', 'admin']] },
@@ -57,7 +57,7 @@ function forcePassword() {
 function layout() {
   const u = state.user; const ini = u.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   app.innerHTML = `<div class="shell"><aside class="sidebar" id="sb"><div class="brand">${logoSvg(46)}<div><b>RUANG PANGAN</b><span>Bertumbuh dan Berdampak</span></div></div>
-    <nav class="nav" aria-label="Navigasi utama">${SECTIONS.map((sec) => { const link = ([id, l, ic, role]) => (role && role !== u.role ? '' : `<a href="#/${id}" data-nav="${id}">${icon(ic)}<span>${l}</span></a>`); return `<div class="nav-sec">${esc(sec.title)}</div>${sec.items.map(link).join('')}${sec.sub ? `<div class="nav-sub">${esc(sec.sub.title)}</div>${sec.sub.items.map(link).join('')}` : ''}`; }).join('')}</nav>
+    <nav class="nav" aria-label="Navigasi utama">${SECTIONS.map((sec) => { const link = ([id, l, ic, role]) => (role && role !== u.role ? '' : `<a href="#/${id}" data-nav="${id}">${icon(ic)}<span>${l}</span></a>`); return `${sec.title ? `<div class="nav-sec">${esc(sec.title)}</div>` : ''}${sec.items.map(link).join('')}${sec.sub ? `<div class="nav-sub">${esc(sec.sub.title)}</div>${sec.sub.items.map(link).join('')}` : ''}`; }).join('')}</nav>
     <div class="side-foot">Yayasan Harmoni Dampak Lestari Indonesia</div></aside><div class="scrim" id="scrim"></div>
     <div class="main"><header class="topbar"><button class="iconbtn burger" id="burger" aria-label="Menu">${icon('menu')}</button><h1 id="title"></h1>
       <div class="menu-wrap"><button class="iconbtn" id="bell" aria-label="Notifikasi">${icon('bell')}<span class="dot" id="bellc" hidden></span></button><div class="menu" id="bellm" style="min-width:300px"></div></div>
@@ -86,7 +86,7 @@ async function route() {
   if (!state.user) return;
   const seg = location.hash.replace(/^#\//, '').split(/[/?]/); let id = seg[0] || 'dashboard'; let tab = seg[1] || null; if (ALIAS[id]) { [id, tab = tab] = ALIAS[id]; } let def = NAV.find((n) => n[0] === id) || NAV[0]; if (def[3] && def[3] !== state.user.role) def = NAV[0];
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === def[0]));
-  document.getElementById('title').textContent = def[1]; document.title = `${def[1]} – Ruang Pangan`;
+  const pageTitle = def[4] || def[1]; document.getElementById('title').textContent = pageTitle; document.title = `${pageTitle} – Ruang Pangan`;
   const view = document.getElementById('view'); const tok = ++navToken; destroyCharts();
   view.innerHTML = '<div class="skeleton">Memuat…</div>';
   try { await lookups(true); const mod = await PAGES[def[0]](); if (tok !== navToken) return; view.innerHTML = ''; await mod.default(view, { tab }); }
