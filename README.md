@@ -1,8 +1,8 @@
-# Ruang Pangan – Food Rescue Management System
+# Ruang Pangan – Bertumbuh dan Berdampak
 
 Sistem pencatatan dan pemantauan operasional internal **Ruang Pangan** (food bank, Lampung): penerimaan surplus dari mitra industri → inspeksi → stok per batch → distribusi ke penerima manfaat → laporan & pengukuran dampak.
 
-> Rescue Food. Reduce Waste. Share Goodness.
+> Yayasan Harmoni Dampak Lestari Indonesia
 
 ## Menjalankan
 

@@ -1,7 +1,7 @@
 {
   "name": "ruang-pangan",
   "version": "1.0.0",
-  "description": "Ruang Pangan – Food Rescue Management System",
+  "description": "Ruang Pangan – Bertumbuh dan Berdampak",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",

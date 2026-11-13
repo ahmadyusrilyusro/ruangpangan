@@ -117,7 +117,7 @@ function nextCode(prefix, period = '') {
 
 /* ---------- settings ---------- */
 const DEFAULT_SETTINGS = { org_name: 'Ruang Pangan', org_city: 'Lampung, Indonesia', near_exp_days: '3',
-  report_footer: 'Rescue Food. Reduce Waste. Share Goodness.',
+  report_footer: 'Yayasan Harmoni Dampak Lestari Indonesia',
   // Rekap capaian historis resmi (diinput manual; terpisah dari data transaksi aplikasi)
   hist_period: 'September 2020 – Oktober 2026', hist_title: 'Dampak Ruang Pangan dalam 6 Tahun',
   hist_projects: '2000+', hist_volunteers: '1.390', hist_partners: '240', hist_portions: '40.800', hist_people: '27.700',

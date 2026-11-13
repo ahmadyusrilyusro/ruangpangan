@@ -44,7 +44,7 @@ async function toXLSX(doc) {
   const hdr = (row, fill = GREEN) => row.eachCell((c) => { c.font = { name: 'Poppins', bold: true, color: { argb: 'FFFFFFFF' }, size: 10 }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + fill.slice(1) } }; c.alignment = { vertical: 'middle', wrapText: true }; });
   const ws = wb.addWorksheet('Ringkasan', { views: [{ showGridLines: false }] });
   ws.columns = [{ width: 58 }, { width: 28 }];
-  ws.addRow([s.org_name.toUpperCase() + ' — Food Rescue Management System']); hdr(ws.lastRow); ws.mergeCells('A1:B1'); ws.lastRow.height = 26;
+  ws.addRow([s.org_name.toUpperCase() + ' — Bertumbuh dan Berdampak']); hdr(ws.lastRow); ws.mergeCells('A1:B1'); ws.lastRow.height = 26;
   const t = ws.addRow([doc.title]); t.font = { name: 'Poppins', bold: true, size: 14, color: { argb: 'FF' + GREEN.slice(1) } };
   ws.addRow([periodText(doc)]).font = { name: 'Poppins', size: 10, color: { argb: 'FF' + MUTED.slice(1) } };
   ws.addRow([`Dibuat: ${fDateTime(nowStr())} WIB`]).font = { name: 'Poppins', size: 10, color: { argb: 'FF' + MUTED.slice(1) } };
@@ -85,7 +85,7 @@ function toPDF(doc) {
   const header = () => {
     pdf.rect(0, 0, W, 64).fill(GREEN); logo(pdf, M, 12, 40);
     pdf.fillColor('#fff').font('B').fontSize(15).text(s.org_name.toUpperCase(), M + 52, 15, { lineBreak: false });
-    pdf.font('R').fontSize(8.5).text('Food Rescue Management System', M + 52, 35, { lineBreak: false });
+    pdf.font('R').fontSize(8.5).text('Bertumbuh dan Berdampak', M + 52, 35, { lineBreak: false });
     pdf.fillColor(GOLD).font('M').fontSize(8.5).text(s.report_footer, W - M - 300, 28, { width: 300, align: 'right', lineBreak: false });
     pdf.y = 80;
   };
