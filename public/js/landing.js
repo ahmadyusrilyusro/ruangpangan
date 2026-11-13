@@ -1,5 +1,5 @@
 import { esc, icon, logoSvg, initCounters } from './core.js';
-import { hero, about } from './dashboard.js';
+import { hero, about } from './content.js';
 
 const PROGRAMS = [
   ['food', 'Food Rescue', 'Aksi penyelamatan makanan berlebih dari bisnis pangan', 150],
