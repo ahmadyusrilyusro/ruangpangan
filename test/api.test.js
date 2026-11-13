@@ -235,3 +235,40 @@ test('akun anggota: semua nama struktur Yayasan + Ruang Pangan Aksanara punya pe
   assert.equal((await call('POST', '/api/partners', {})).status, 403, 'viewer tidak boleh mengubah data');
   await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
 });
+
+test('profil anggota: wilayah berantai, validasi, normalisasi, foto, dan pemakaian foto di struktur', async () => {
+  assert.equal((await fetch(base + '/api/wilayah')).status, 401, 'wilayah butuh login');
+  const r0 = await call('POST', '/api/auth/login', { username: 'alyaadiandrajati', password: 'bertumbuh' }); assert.equal(r0.status, 200);
+  const prov = (await call('GET', '/api/wilayah')).body; assert.equal(prov.length, 38); const lampung = prov.find((x) => x.nama === 'Lampung'); assert.equal(lampung.kode, '18');
+  const kab = (await call('GET', '/api/wilayah?parent=18')).body; const bdl = kab.find((x) => x.nama === 'Kota Bandar Lampung'); assert.ok(bdl);
+  const kec = (await call('GET', '/api/wilayah?parent=' + bdl.kode)).body; assert.ok(kec.length > 10); const kel = (await call('GET', '/api/wilayah?parent=' + kec[0].kode)).body; assert.ok(kel.length >= 1);
+  assert.equal((await call('GET', '/api/wilayah?parent=99.99')).status, 404); assert.equal((await call('GET', '/api/wilayah?parent=abc')).status, 400);
+  const g = (await call('GET', '/api/profile')).body; assert.equal(g.profile, null); assert.equal(g.defaults.role, 'President'); assert.equal(g.defaults.full_name, 'Alya Adi Andrajati'); assert.ok(g.options.universitas.includes('Institut Teknologi Sumatera'));
+  const A = { prov: lampung, kab: bdl, kec: kec[0], kel: kel[0], kode_pos: '35145', alamat: 'Jl. Contoh No. 1' };
+  const body = { full_name: 'Alya Adi Andrajati', identity: { member_id: 'RP-001', whatsapp: '0812 3456 7890', role: 'President', team: '', department: '' }, education: { jenjang: 'S1', universitas: 'Lainnya', universitas_lain: 'Universitas X', fakultas: 'Teknik', jurusan: 'Informatika', prodi: 'Teknik Informatika' },
+    address: { ktp: A, same_as_ktp: true }, social: { email: 'alya@example.com', linkedin: 'linkedin.com/in/alya', instagram: '@alya.ruangpangan', tiktok: 'https://www.tiktok.com/@alya_rp' }, emergency: { hubungan: 'Ibu', whatsapp: '+6281399999999' }, interests: { hobi: ['Membaca', 'Fotografi'], karir_impian: 'Social entrepreneur', motivasi: 'Berbagi itu menyenangkan' } };
+  const put = (b) => call('PUT', '/api/profile', b);
+  const ok = await put(body); assert.equal(ok.status, 200); const p = ok.body.profile;
+  assert.equal(p.identity.whatsapp, '+6281234567890', 'WhatsApp dinormalisasi'); assert.equal(p.social.instagram, 'alya.ruangpangan'); assert.equal(p.social.tiktok, 'alya_rp'); assert.equal(p.social.linkedin, 'https://linkedin.com/in/alya');
+  assert.equal(p.address.domisili.kel.kode, kel[0].kode, 'domisili disalin dari KTP'); assert.equal(p.address.ktp.kab.nama, 'Kota Bandar Lampung', 'nama diambil dari data resmi');
+  assert.equal(p.education.universitas_lain, 'Universitas X');
+  const bad1 = (mut) => put({ ...body, ...mut }); const st = async (mut) => (await bad1(mut)).status;
+  assert.equal(await st({ address: { ktp: { ...A, kab: kab.find((x) => x.nama === 'Kota Metro') }, same_as_ktp: false } }), 400, 'kecamatan Bandar Lampung tidak boleh di bawah Kota Metro');
+  assert.equal(await st({ address: { ktp: { ...A, kab: { kode: '11.01' } } } }), 400, 'kab bukan milik provinsi');
+  assert.equal(await st({ address: { ktp: { ...A, kel: { kode: '11.01.01.2001' } } } }), 400, 'kelurahan tidak sesuai kecamatan');
+  assert.equal(await st({ address: { ktp: { ...A, kode_pos: '123' } } }), 400); assert.equal(await st({ identity: { ...body.identity, whatsapp: '12345' } }), 400); assert.equal(await st({ identity: { ...body.identity, role: 'Bos' } }), 400);
+  assert.equal(await st({ education: { ...body.education, jenjang: 'S3' } }), 400); assert.equal(await st({ social: { ...body.social, email: 'x' } }), 400); assert.equal(await st({ social: { ...body.social, linkedin: 'https://evil.example.com/x' } }), 400);
+  assert.equal(await st({ interests: { ...body.interests, hobi: ['Menembak'] } }), 400); assert.equal(await st({ emergency: { hubungan: 'Tetangga' } }), 400);
+  // foto
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const up = async (kind, buf, type = 'image/png') => { const fd = new FormData(); fd.append('file', new Blob([buf], { type }), 'f.png'); const r = await fetch(`${base}/api/profile/photo/${kind}`, { method: 'POST', headers: { cookie }, body: fd }); return { status: r.status, body: await r.json() }; };
+  assert.equal((await up('formal', Buffer.from('<?php echo 1; ?>'))).status, 400, 'bukan gambar ditolak'); assert.equal((await up('xyz', png)).status, 404);
+  const f1 = await up('formal', png); assert.equal(f1.status, 201); assert.match(f1.body.file, /^[a-f0-9-]{36}\.png$/); assert.equal((await up('ceremony', png)).status, 201);
+  const after = (await call('GET', '/api/profile')).body; assert.equal(after.photos.formal, f1.body.file); assert.equal(after.profile.identity.role, 'President', 'foto tidak menghapus isian');
+  assert.equal((await fetch(base + '/uploads/' + f1.body.file, { headers: { cookie } })).status, 200); assert.equal((await fetch(base + '/uploads/' + f1.body.file)).status, 401, 'foto butuh login');
+  const f2 = await up('formal', png); assert.notEqual(f2.body.file, f1.body.file); assert.equal((await fetch(base + '/uploads/' + f1.body.file, { headers: { cookie } })).status, 404, 'foto lama dihapus');
+  // dipakai di struktur
+  const st1 = (await call('GET', '/api/dir/struktur?all=1&q=Alya')).body.rows.find((x) => x.name === 'Alya Adi Andrajati'); assert.equal(st1.profile_photo, f2.body.file);
+  assert.equal((await call('DELETE', '/api/profile/photo/formal')).status, 200); assert.equal((await call('GET', '/api/profile')).body.photos.formal, null);
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+});

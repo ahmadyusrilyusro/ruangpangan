@@ -6,7 +6,7 @@ const by = (rows, k) => { const m = new Map(); for (const r of rows) { const key
 const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 const photoSrc = (u) => { if (!u) return ''; const m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]+)/); return m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w300` : u; };
 /* 1 kotak = 1 orang: foto profil di kiri, di kanannya nama lengkap, di bawah nama jabatan */
-const pc = (r, cls = '') => `<div class="pcard ${cls}" ${can('admin') ? `data-id="${r.id}" role="button" tabindex="0"` : ''}><div class="pav" data-ini="${esc(initials(r.name))}">${r.photo_url ? `<img src="${esc(photoSrc(r.photo_url))}" alt="" loading="lazy" referrerpolicy="no-referrer">` : esc(initials(r.name))}</div><div class="pinfo"><div class="pn">${esc(r.name)}</div><div class="pj">${esc(r.position)}</div></div>${typeTag(r)}</div>`;
+const pc = (r, cls = '') => `<div class="pcard ${cls}" ${can('admin') ? `data-id="${r.id}" role="button" tabindex="0"` : ''}><div class="pav" data-ini="${esc(initials(r.name))}">${r.profile_photo ? `<img src="/uploads/${esc(r.profile_photo)}" alt="" loading="lazy">` : r.photo_url ? `<img src="${esc(photoSrc(r.photo_url))}" alt="" loading="lazy" referrerpolicy="no-referrer">` : esc(initials(r.name))}</div><div class="pinfo"><div class="pn">${esc(r.name)}</div><div class="pj">${esc(r.position)}</div></div>${typeTag(r)}</div>`;
 const typeTag = (r) => (r.member_type ? `<span class="mtype ${r.member_type === 'Anggota Tetap' ? 't1' : 't2'}" title="${esc(r.member_type)}"></span>` : '');
 
 async function shell(el, org, buildHead, draw, afterLoad) {

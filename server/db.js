@@ -72,6 +72,8 @@ CREATE TABLE IF NOT EXISTS inventory_adjustments(
 CREATE TABLE IF NOT EXISTS audit_logs(
   id INTEGER PRIMARY KEY, user_id INTEGER, username TEXT, action TEXT NOT NULL,
   entity TEXT, entity_id TEXT, detail TEXT, ip TEXT, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS user_profiles(
+  user_id INTEGER PRIMARY KEY REFERENCES users(id), data TEXT NOT NULL DEFAULT '{}', photo_formal TEXT, photo_ceremony TEXT, updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS idempotency(key TEXT PRIMARY KEY, status INTEGER, body TEXT, created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_batches_food ON batches(food_id);
 CREATE INDEX IF NOT EXISTS ix_batches_exp ON batches(exp_date);

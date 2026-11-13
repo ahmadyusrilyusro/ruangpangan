@@ -5,16 +5,16 @@ const SECTIONS = [
   { title: '', items: [['dashboard', 'Home Page', 'grid', null, 'Homepage']] },
   { title: 'Berdampak', items: [['terima', 'Terima & Distribusi', 'download'], ['stok', 'Manajemen Stok', 'box'], ['project', 'Direktori Project', 'folder'], ['mitra', 'Direktori Mitra', 'briefcase'], ['penerima', 'Direktori Penerima Manfaat', 'users']] },
   { title: 'Bertumbuh', items: [['struktur', 'Struktur Organisasi', 'sitemap'], ['prosedur', 'Direktori Prosedur', 'file'], ['event', 'Direktori Event', 'flag'], ['alumni', 'Direktori Alumni', 'award']] },
-  { title: 'Profil dan Pengaturan', items: [['profile', 'Profil', 'user'], ['settings', 'Pengaturan', 'sliders', 'admin']] },
 ];
-const NAV = SECTIONS.flatMap((s) => s.items);
+const HIDDEN = [['profile', 'Profil', 'user'], ['settings', 'Pengaturan', 'sliders', 'admin']]; // dibuka dari menu pengguna (kanan atas), tidak ada di sidebar
+const NAV = [...SECTIONS.flatMap((s) => s.items), ...HIDDEN];
 // alamat lama / sub-halaman → [halaman, tab]
 const ALIAS = { penerimaan: ['terima', 'penerimaan'], distribusi: ['terima', 'distribusi'], laporan: ['terima', 'laporan'], makanan: ['stok', 'makanan'], jadwal: ['event', 'jadwal'], pengaturan: ['profile'] };
 const dir = (key, sub) => () => import('./directory.js').then((m) => ({ default: m.default(key, sub) }));
 const comp = (k) => () => import('./composite.js').then((m) => ({ default: m[k] }));
 const PAGES = { dashboard: () => import('./dashboard.js'), terima: comp('terima'), stok: () => import('./stock.js'),
   mitra: () => import('./master.js').then((m) => ({ default: m.partners })), penerima: () => import('./master.js').then((m) => ({ default: m.beneficiaries })),
-  profile: () => import('./settings.js').then((m) => ({ default: m.profilePage })), settings: () => import('./settings.js'),
+  profile: () => import('./profile.js'), settings: () => import('./settings.js'),
   project: dir('project', 'Daftar project dan program yang dijalankan. Project baru otomatis menambah capaian di Dashboard.'), struktur: comp('struktur'), event: comp('event'),
   prosedur: dir('prosedur', 'Prosedur operasional (SOP) dan panduan kerja Ruang Pangan.'), alumni: dir('alumni', 'Data alumni pengurus dan relawan Ruang Pangan.') };
 const app = document.getElementById('app');
@@ -51,7 +51,7 @@ async function start() {
   try { const me = await api('/auth/me'); Object.assign(state, { user: me.user, settings: me.settings, C: me.constants }); }
   catch { return entry(); }
   if (location.pathname !== '/') history.replaceState(null, '', '/' + (location.hash || '#/dashboard'));
-  layout(); route();
+  layout(); route(); api('/profile').then((p) => setAvatar(p.photos.formal)).catch(() => {});
   if (state.user.must_change_password) forcePassword();
 }
 function forcePassword() {
@@ -73,8 +73,8 @@ function layout() {
     <div class="side-foot">Yayasan Harmoni Dampak Lestari Indonesia</div></aside><div class="scrim" id="scrim"></div>
     <div class="main"><header class="topbar"><button class="iconbtn burger" id="burger" aria-label="Menu">${icon('menu')}</button><h1 id="title"></h1>
       <div class="menu-wrap"><button class="iconbtn" id="bell" aria-label="Notifikasi">${icon('bell')}<span class="dot" id="bellc" hidden></span></button><div class="menu" id="bellm" style="min-width:300px"></div></div>
-      <div class="menu-wrap"><button class="userchip" id="uc"><span class="avatar">${esc(ini)}</span><span class="who"><b>${esc(u.name)}</b><span>${ROLE[u.role]}</span></span></button>
-        <div class="menu" id="um"><div class="mh">${esc(u.username)} · ${ROLE[u.role]}</div><a href="#/profile">${icon('user')} Profil</a><button class="mi" id="lo">${icon('logout')} Keluar</button></div></div></header>
+      <div class="menu-wrap"><button class="userchip" id="uc"><span class="avatar" id="av">${esc(ini)}</span><span class="who"><b>${esc(u.name)}</b><span>${ROLE[u.role]}</span></span></button>
+        <div class="menu" id="um"><div class="mh">${esc(u.username)} · ${ROLE[u.role]}</div><a href="#/profile">${icon('user')} Profil</a>${u.role === 'admin' ? `<a href="#/settings">${icon('sliders')} Pengaturan</a>` : ''}<button class="mi" id="lo">${icon('logout')} Keluar</button></div></div></header>
       <main class="content" id="view" tabindex="-1"></main></div></div>`;
   const sb = document.getElementById('sb'), sc = document.getElementById('scrim');
   const tog = (o) => { sb.classList.toggle('open', o); sc.classList.toggle('open', o); };
@@ -92,6 +92,10 @@ async function notifs() {
     document.getElementById('bellm').innerHTML = `<div class="mh">Notifikasi</div>` + (c ? n.expiring.map((x) => `<a href="#/stok"><span style="color:${x.exp_date < today ? 'var(--error)' : 'var(--warn)'}">${icon('alert')}</span><span><b class="small">${esc(x.food_name)}</b><br><span class="small muted">${x.exp_date < today ? 'Kedaluwarsa' : 'Hampir kedaluwarsa'} ${f(x.exp_date)} · ${esc(x.code)}</span></span></a>`).join('') + n.held.map((x) => `<a href="#/stok"><span style="color:var(--warn)">${icon('alert')}</span><span><b class="small">${esc(x.food_name)}</b><br><span class="small muted">Ditahan / belum disetujui · ${esc(x.code)}</span></span></a>`).join('') : '<div class="small muted" style="padding:14px">Tidak ada notifikasi.</div>');
   } catch { /* abaikan */ }
 }
+
+/* foto profil formal sebagai avatar di pojok kanan atas */
+function setAvatar(f) { const a = document.getElementById('av'); if (!a || !state.user) return; const ini = state.user.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase(); a.innerHTML = f ? `<img src="/uploads/${f}" alt="">` : esc(ini); }
+window.addEventListener('rp-avatar', (e) => setAvatar(e.detail));
 
 let navToken = 0;
 async function route() {

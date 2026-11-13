@@ -300,3 +300,21 @@ dialog::backdrop{background:rgba(24,36,31,.5)}
 .pw{position:relative;display:block}.pw .in{padding-right:46px}
 .pw-eye{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer}
 .pw-eye:hover{color:var(--primary);background:var(--primary-l)}.pw-eye:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
+
+/* profil */
+.avatar{overflow:hidden}.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.pf-top{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:16px}
+.pf-avatar{width:72px;height:72px;border-radius:50%;background:var(--primary);color:#fff;display:grid;place-items:center;font-weight:700;font-size:24px;overflow:hidden;flex:none}.pf-avatar img{width:100%;height:100%;object-fit:cover}
+.pf-who{flex:1;min-width:180px}.pf-name{font-size:20px;font-weight:700}
+.pf-prog{min-width:240px;flex:0 1 320px}.pf-bar{height:8px;background:var(--border);border-radius:99px;overflow:hidden;margin:6px 0 4px}.pf-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--secondary),var(--primary));border-radius:99px;transition:width .3s}
+.pf-photos{margin-bottom:16px}.pf-photo h3{margin-bottom:12px}
+.pf-prev{aspect-ratio:4/5;max-height:340px;border-radius:12px;overflow:hidden;background:var(--bg);border:1px dashed var(--border);display:grid;place-items:center;margin:0 auto;width:min(100%,272px)}.pf-prev img{width:100%;height:100%;object-fit:cover}
+.pf-empty{display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--muted);font-size:13px}.pf-empty .icon{width:30px;height:30px}
+.pf-sec{margin-bottom:16px}.pf-sec h3{display:flex;align-items:center;gap:10px;font-size:16px;margin-bottom:16px}
+.pf-l{width:28px;height:28px;border-radius:8px;background:var(--primary);color:#fff;display:inline-grid;place-items:center;font-size:13px;font-weight:700;text-transform:uppercase;flex:none}
+fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16px 16px;margin:0 0 16px;background:#fcfdfb;min-width:0}.addr legend{font-weight:600;font-size:13.5px;color:var(--primary);padding:0 8px}
+.chk{display:flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer}
+.chip-c{cursor:pointer}.chip-c input{position:absolute;opacity:0;pointer-events:none}.chip-c span{display:inline-block;padding:6px 14px;border:1px solid var(--border);border-radius:999px;font-size:13px;background:#fff;transition:all .12s}
+.chip-c:hover span{border-color:var(--primary)}.chip-c input:checked+span{background:var(--primary);border-color:var(--primary);color:#fff}.chip-c input:focus-visible+span{outline:2px solid var(--primary);outline-offset:2px}
+.pf-hobi{gap:8px}
+.pf-save{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:12px;background:rgba(247,248,245,.94);backdrop-filter:blur(6px);border-top:1px solid var(--border);padding:12px 4px;margin-top:4px;z-index:5}

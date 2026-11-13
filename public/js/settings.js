@@ -3,9 +3,6 @@ import { eyeify, state, api, esc, icon, fmtDT, fmtDate, opts, field, badge, empt
 const HF = [['rupiah_idr', 'Estimasi rupiah diselamatkan (Rp, angka penuh)'], ['projects', 'Project dijalankan'], ['volunteers', 'Relawan bergabung'], ['partners', 'Mitra kolaborasi'], ['portions', 'Porsi dibagikan & diselamatkan'], ['people', 'Penerima manfaat (orang)'], ['kg', 'Berat makanan diselamatkan (kg)'], ['co2e', 'Emisi CO₂ dicegah (kg CO₂e)'], ['rupiah', 'Estimasi rupiah diselamatkan (juta Rp)']];
 const ROLE = { admin: 'Administrator', staff: 'Staf Operasional', viewer: 'Manajemen / Viewer' };
 
-export function profilePage(el) {
-  el.innerHTML = `<div class="pagehead"><div><h2>Profil</h2><p>Informasi akun dan kata sandi Anda.</p></div></div><div id="tab"></div>`; profil(el.querySelector('#tab'));
-}
 export default async function (el) {
   if (!can('admin')) { el.innerHTML = '<div class="card empty"><b>Akses terbatas</b>Pengaturan hanya untuk administrator.</div>'; return; }
   const tabs = [['users', 'Pengguna'], ['app', 'Aplikasi'], ['audit', 'Jejak Audit']];
@@ -13,20 +10,6 @@ export default async function (el) {
   const tab = el.querySelector('#tab'); const show = (t) => { el.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); tab.innerHTML = ''; ({ users, app, audit })[t](tab); };
   el.querySelector('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
   show('users');
-}
-
-function profil(el) {
-  const u = state.user;
-  el.innerHTML = `<div class="grid g2"><div class="card"><h3>Informasi Akun</h3><dl class="kv"><dt>Nama</dt><dd>${esc(u.name)}</dd><dt>Username</dt><dd>${esc(u.username)}</dd><dt>Peran</dt><dd>${ROLE[u.role]}</dd></dl>
-    <div class="alert info small mt" style="margin-bottom:0">${u.role === 'admin' ? 'Akses penuh ke semua modul, pengguna, dan pengaturan.' : u.role === 'staff' ? 'Dapat mencatat penerimaan & distribusi serta melihat stok, mitra, dan penerima manfaat.' : 'Hanya dapat melihat dashboard, data operasional, dan laporan.'}</div></div>
-    <div class="card"><h3>Ganti Kata Sandi</h3><div class="alert err" id="pe" hidden></div><div class="fgrid">${field('Kata sandi saat ini', '<input class="in" type="password" id="p0" autocomplete="current-password">', { cls: 'full' })}${field('Kata sandi baru (min. 8 karakter)', '<input class="in" type="password" id="p1" autocomplete="new-password">', { cls: 'full' })}${field('Ulangi kata sandi baru', '<input class="in" type="password" id="p2" autocomplete="new-password">', { cls: 'full' })}</div>
-    <button class="btn mt" id="ps">Simpan Kata Sandi</button></div></div>`;
-  eyeify(el);
-  el.querySelector('#ps').onclick = (e) => busy(e.target, async () => {
-    const er = el.querySelector('#pe'); er.hidden = true; const [a, b, c] = ['p0', 'p1', 'p2'].map((i) => el.querySelector('#' + i).value);
-    try { if (b !== c) throw new Error('Konfirmasi kata sandi tidak sama'); await api('/auth/password', { method: 'POST', body: { current: a, next: b } }); toast('Kata sandi berhasil diganti'); ['p0', 'p1', 'p2'].forEach((i) => (el.querySelector('#' + i).value = '')); }
-    catch (x) { er.hidden = false; er.textContent = x.message; }
-  });
 }
 
 function users(el) {

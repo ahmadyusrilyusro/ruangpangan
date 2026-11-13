@@ -1,7 +1,7 @@
 {
   "functions": {
     "api/index.js": {
-      "includeFiles": "{server/fonts/**,public/**}",
+      "includeFiles": "{server/fonts/**,server/data/**,server/assets/**,public/**}",
       "maxDuration": 30
     }
   },

@@ -31,6 +31,12 @@ Aktif otomatis bila `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` diisi; tombol 
 
 Keamanan: Authorization Code + PKCE (S256), `state` dan `nonce`, klaim `iss`/`aud`/`exp`/`email_verified` divalidasi, percobaan masuk (berhasil/ditolak) tercatat di audit log.
 
+## Profil anggota
+
+Menu pengguna (klik nama di kanan atas) berisi **Profil**, **Pengaturan** (khusus admin), dan **Keluar**; keduanya tidak lagi ada di sidebar. Halaman Profil berisi foto formal (dipakai sebagai avatar dan di kotak Struktur Organisasi) dan foto seremoni (untuk ucapan), identitas Ruang Pangan, pendidikan, alamat KTP/domisili (dropdown berantai provinsi → kota/kabupaten → kecamatan → kelurahan), media sosial, kontak darurat, dan minat. Foto dikompres di browser (maks. 1.000–1.400 px) lalu diunggah; berkas disimpan di folder `uploads/` (di Vercel masih sementara, sama seperti database).
+
+Data wilayah di `server/data/wilayah.json` bersumber dari [cahyadsn/wilayah](https://github.com/cahyadsn/wilayah) (Kepmendagri No 300.2.2-2138 Tahun 2025, lisensi MIT; 38 provinsi, 514 kota/kabupaten, 7.285 kecamatan, 83.762 kelurahan/desa).
+
 ## Akun anggota
 
 Pada database baru, sistem otomatis membuat akun untuk seluruh anggota **Struktur Yayasan** dan **Ruang Pangan Aksanara** (79 orang): username = nama lengkap maksimal 3 kata, huruf kecil tanpa spasi/tanda baca (mis. `alyaadiandrajati`), peran awal **Viewer**, kata sandi awal sama untuk semua dan **wajib diganti saat login pertama**. Admin mengubah peran/menonaktifkan akun di Pengaturan → Pengguna.

@@ -146,7 +146,8 @@ function clean(m, body, id = 0) {
   return o;
 }
 const like = (s) => '%' + String(s).replace(/[\\%_]/g, (c) => '\\' + c) + '%';
-const refSel = (m) => m.fields.filter((f) => f.t === 'ref').map((f) => { const [tb, lb] = REF_TABLE[f.ref.mod]; return `(SELECT ${lb} FROM ${tb} WHERE id=t.${f.k}) AS ${f.k}_label`; });
+const profilePhotoSel = "(SELECT up.photo_formal FROM user_profiles up JOIN users us ON us.id=up.user_id WHERE lower(us.name)=lower(t.name) AND us.active=1 LIMIT 1) AS profile_photo";
+const refSel = (m) => (m.table === 'org_members' ? [profilePhotoSel] : []).concat(m.fields.filter((f) => f.t === 'ref').map((f) => { const [tb, lb] = REF_TABLE[f.ref.mod]; return `(SELECT ${lb} FROM ${tb} WHERE id=t.${f.k}) AS ${f.k}_label`; }));
 
 module.exports = function directories({ auth, idem }) {
   const r = express.Router();

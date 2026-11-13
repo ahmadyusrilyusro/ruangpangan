@@ -1,0 +1,133 @@
+'use strict';
+/* Profil anggota (personalisasi): identitas, pendidikan, alamat (dropdown wilayah berantai), media sosial, kontak darurat, minat, dan dua foto. */
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const express = require('express');
+const multer = require('multer');
+const { q, q1, run, nowStr, audit, UPLOAD_DIR } = require('./db');
+const { HttpError, bad, str } = require('./logic');
+
+const OPT = {
+  roles: ['Team Member', 'Team Leader', 'Vice President', 'President'],
+  jenjang: ['D4', 'S1', 'S2'],
+  universitas: ['Universitas Lampung', 'Institut Teknologi Sumatera', 'Universitas Islam Negeri Raden Intan Lampung', 'Politeknik Negeri Lampung', 'Lainnya'],
+  hubungan: ['Ayah', 'Ibu', 'Saudara Kandung', 'Teman'],
+  hobi: ['Membaca', 'Menulis', 'Memasak', 'Fotografi', 'Videografi', 'Desain Grafis', 'Musik', 'Menyanyi', 'Olahraga', 'Traveling', 'Berkebun', 'Menonton Film', 'Bermain Game', 'Berbicara di Depan Umum', 'Kegiatan Sosial', 'Kerajinan Tangan'],
+};
+
+/* ---------- wilayah (Kepmendagri No 300.2.2-2138/2025, lisensi MIT) ---------- */
+let W;
+function wil() {
+  if (W) return W;
+  const rows = require('./data/wilayah.json'); const names = new Map(rows); const kids = new Map();
+  const parent = (k) => (k.length === 2 ? '' : k.length === 5 ? k.slice(0, 2) : k.length === 8 ? k.slice(0, 5) : k.slice(0, 8));
+  for (const [k, n] of rows) { const p = parent(k); if (!kids.has(p)) kids.set(p, []); kids.get(p).push([k, n]); }
+  for (const arr of kids.values()) arr.sort((a, b) => a[1].localeCompare(b[1], 'id'));
+  return (W = { names, kids });
+}
+const LEVEL_LEN = { prov: 2, kab: 5, kec: 8, kel: 13 };
+function place(sel, level, parentCode, label) {
+  if (!sel || !sel.kode) return null;
+  const code = String(sel.kode); const w = wil();
+  if (code.length !== LEVEL_LEN[level] || !w.names.has(code)) throw bad(`${label} tidak valid`);
+  if (parentCode && !code.startsWith(parentCode + '.') ) throw bad(`${label} tidak sesuai dengan pilihan wilayah sebelumnya`);
+  return { kode: code, nama: w.names.get(code) };
+}
+function address(a, who) {
+  if (!a || typeof a !== 'object') return null;
+  const prov = place(a.prov, 'prov', null, `Provinsi (${who})`);
+  const kab = place(a.kab, 'kab', null, `Kota/Kabupaten (${who})`);
+  if (kab && (!prov || !kab.kode.startsWith(prov.kode + '.'))) throw bad(`Kota/Kabupaten (${who}) tidak sesuai dengan provinsi`);
+  const kec = place(a.kec, 'kec', kab?.kode, `Kecamatan (${who})`); if (kec && !kab) throw bad(`Pilih Kota/Kabupaten (${who}) terlebih dahulu`);
+  const kel = place(a.kel, 'kel', kec?.kode, `Kelurahan (${who})`); if (kel && !kec) throw bad(`Pilih Kecamatan (${who}) terlebih dahulu`);
+  const pos = str(a.kode_pos, 5); if (pos && !/^\d{5}$/.test(pos)) throw bad(`Kode pos (${who}) harus 5 digit angka`);
+  const alamat = str(a.alamat, 300);
+  if (!prov && !pos && !alamat) return null;
+  return { prov, kab, kec, kel, kode_pos: pos, alamat };
+}
+
+/* ---------- validator isian ---------- */
+const optEnum = (v, list, label) => { const s = str(v, 120); if (!s) return ''; if (!list.includes(s)) throw bad(`${label} tidak valid`); return s; };
+function phone(v, label) {
+  const raw = str(v, 30); if (!raw) return ''; let d = raw.replace(/[\s\-().]/g, '');
+  if (d.startsWith('+')) d = d.slice(1); if (d.startsWith('0')) d = '62' + d.slice(1);
+  if (!/^628\d{7,12}$/.test(d)) throw bad(`${label} harus nomor WhatsApp Indonesia yang valid (mis. 0812xxxxxxx)`);
+  return '+' + d;
+}
+function handle(v, label, host, max) {
+  let s = str(v, 200); if (!s) return '';
+  const m = s.match(new RegExp(`^(?:https?://)?(?:www\\.)?${host.replace('.', '\\.')}/@?([A-Za-z0-9._]+)/?(?:\\?.*)?$`, 'i')); if (m) s = m[1];
+  s = s.replace(/^@/, ''); if (!new RegExp(`^[A-Za-z0-9._]{1,${max}}$`).test(s)) throw bad(`${label}: tulis username (mis. @namaanda) atau tautan profil`);
+  return s;
+}
+function linkedin(v) {
+  let s = str(v, 250); if (!s) return ''; if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+  if (!/^https:\/\/([a-z]{2,3}\.)?linkedin\.com\/\S+$/i.test(s)) throw bad('LinkedIn harus berupa tautan profil (mis. https://www.linkedin.com/in/namaanda)');
+  return s;
+}
+function clean(b) {
+  const id = b.identity || {}, ed = b.education || {}, ad = b.address || {}, so = b.social || {}, em = b.emergency || {}, it = b.interests || {};
+  const full = str(b.full_name, 100); if (full && full.length < 2) throw bad('Nama lengkap terlalu pendek');
+  const univ = optEnum(ed.universitas, OPT.universitas, 'Universitas');
+  const hobi = Array.isArray(it.hobi) ? [...new Set(it.hobi.map((x) => str(x, 60)))] : []; for (const h of hobi) if (!OPT.hobi.includes(h)) throw bad('Pilihan hobi tidak valid');
+  const email = str(so.email, 120); if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw bad('Format email tidak valid');
+  const ktp = address(ad.ktp, 'alamat KTP'); const same = !!ad.same_as_ktp;
+  const dom = same ? (ktp ? { ...ktp } : null) : address(ad.domisili, 'alamat domisili');
+  return { full_name: full,
+    data: {
+      identity: { member_id: str(id.member_id, 30), whatsapp: phone(id.whatsapp, 'Nomor WhatsApp'), role: optEnum(id.role, OPT.roles, 'Peran'), team: str(id.team, 100), department: str(id.department, 100) },
+      education: { jenjang: optEnum(ed.jenjang, OPT.jenjang, 'Jenjang pendidikan'), universitas: univ, universitas_lain: univ === 'Lainnya' ? str(ed.universitas_lain, 120) : '', fakultas: str(ed.fakultas, 100), jurusan: str(ed.jurusan, 100), prodi: str(ed.prodi, 100) },
+      address: { ktp, same_as_ktp: same, domisili: dom },
+      social: { email, linkedin: linkedin(so.linkedin), instagram: handle(so.instagram, 'Instagram', 'instagram.com', 30), tiktok: handle(so.tiktok, 'TikTok', 'tiktok.com', 24) },
+      emergency: { hubungan: optEnum(em.hubungan, OPT.hubungan, 'Hubungan kontak darurat'), whatsapp: phone(em.whatsapp, 'Nomor WhatsApp kontak darurat') },
+      interests: { hobi, karir_impian: str(it.karir_impian, 100), motivasi: str(it.motivasi, 200) },
+    } };
+}
+
+/* ---------- foto ---------- */
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 3 * 1024 * 1024, files: 1 } });
+const sniff = (b) => (b[0] === 0xff && b[1] === 0xd8 ? 'jpg' : b.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? 'png' : b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WEBP' ? 'webp' : null);
+const COL = { formal: 'photo_formal', ceremony: 'photo_ceremony' };
+const rmFile = (f) => { if (f && /^[a-f0-9-]{36}\.(jpg|png|webp)$/.test(f)) fs.rm(path.join(UPLOAD_DIR, f), () => {}); };
+
+function defaultsFor(user) {
+  const m = q1("SELECT * FROM org_members WHERE lower(name)=lower(?) AND status='Aktif' ORDER BY (org='Ruang Pangan' AND period LIKE 'Aksanara%') DESC, id LIMIT 1", user.name);
+  if (!m) return { full_name: user.name, role: '', team: '', department: '' };
+  return { full_name: user.name, role: OPT.roles.includes(m.position) ? m.position : '', team: m.team || '', department: m.org === 'Ruang Pangan' ? (m.division || '') : '' };
+}
+const view = (user) => {
+  const row = q1('SELECT * FROM user_profiles WHERE user_id=?', user.id);
+  return { account: { id: user.id, username: user.username, name: user.name, role: user.role }, profile: row ? JSON.parse(row.data) : null, photos: { formal: row?.photo_formal || null, ceremony: row?.photo_ceremony || null },
+    updated_at: row?.updated_at || null, defaults: defaultsFor(user), options: OPT };
+};
+
+module.exports = function profileRouter() {
+  const r = express.Router();
+  r.get('/wilayah', (req, res) => {
+    const parent = String(req.query.parent || ''); if (!/^[0-9.]{0,13}$/.test(parent)) throw bad('Parameter tidak valid');
+    const w = wil(); if (parent && !w.names.has(parent)) throw new HttpError(404, 'Wilayah tidak ditemukan');
+    res.set('Cache-Control', 'private, max-age=3600'); res.json((w.kids.get(parent) || []).map(([kode, nama]) => ({ kode, nama })));
+  });
+  r.get('/profile', (req, res) => res.json(view(req.user)));
+  r.put('/profile', (req, res) => {
+    const { full_name, data } = clean(req.body || {}); const t = nowStr();
+    run('INSERT INTO user_profiles(user_id,data,updated_at) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at', req.user.id, JSON.stringify(data), t);
+    if (full_name && full_name !== req.user.name) run('UPDATE users SET name=? WHERE id=?', full_name, req.user.id);
+    audit(req.user, 'UBAH', 'profil', req.user.username, null, req.ip);
+    res.json(view(q1('SELECT * FROM users WHERE id=?', req.user.id)));
+  });
+  r.post('/profile/photo/:kind', (req, res, next) => { if (!COL[req.params.kind]) return next(new HttpError(404, 'Jenis foto tidak dikenal')); upload.single('file')(req, res, (e) => (e ? next(e.code === 'LIMIT_FILE_SIZE' ? bad('Ukuran foto maksimal 3 MB') : bad('Unggah gagal')) : next())); }, (req, res) => {
+    if (!req.file) throw bad('Foto tidak ditemukan'); const ext = sniff(req.file.buffer); if (!ext) throw bad('Format foto harus JPG, PNG, atau WEBP');
+    const name = crypto.randomUUID() + '.' + ext; fs.writeFileSync(path.join(UPLOAD_DIR, name), req.file.buffer);
+    const col = COL[req.params.kind]; const old = q1(`SELECT ${col} f FROM user_profiles WHERE user_id=?`, req.user.id)?.f; const t = nowStr();
+    run(`INSERT INTO user_profiles(user_id,data,${col},updated_at) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET ${col}=excluded.${col}, updated_at=excluded.updated_at`, req.user.id, '{}', name, t);
+    rmFile(old); audit(req.user, 'UNGGAH', 'foto profil', req.params.kind, null, req.ip); res.status(201).json({ file: name });
+  });
+  r.delete('/profile/photo/:kind', (req, res) => {
+    const col = COL[req.params.kind]; if (!col) throw new HttpError(404, 'Jenis foto tidak dikenal');
+    const old = q1(`SELECT ${col} f FROM user_profiles WHERE user_id=?`, req.user.id)?.f; run(`UPDATE user_profiles SET ${col}=NULL, updated_at=? WHERE user_id=?`, nowStr(), req.user.id); rmFile(old); res.json({ ok: true });
+  });
+  return r;
+};
+module.exports.OPT = OPT;
