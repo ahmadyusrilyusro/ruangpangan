@@ -38,7 +38,7 @@ export async function yayasan(el) {
           ${col('Ketua Pengurus', pos('Ketua Pengurus'), pos('Wakil Ketua Pengurus'), sub('Anggota Pengurus', pos('Anggota Pengurus')))}
           ${col('Bendahara', pos('Bendahara'), pos('Wakil Bendahara'))}</div></div>
       </div>
-      <div class="yunits"><div class="yunit">Board of Committee</div><div class="yunit">Board of Committee</div><div class="yunit"><img src="/logo.png" alt="" width="34" height="34"> Ruang Pangan</div><div class="yunit"><span class="q">?</span> Unit Komunitas Lain</div></div>
+      <div class="yunits"><div class="yunit"><img src="/logo.png" alt="" width="34" height="34"> Ruang Pangan</div><div class="yunit"><span class="q">?</span> Unit Komunitas Lain</div></div>
       <div class="ylegend"><span><i class="mtype t1"></i> Anggota Tetap (diperbarui 5 tahun)</span><span><i class="mtype t2"></i> Anggota Luar Biasa (diperbarui 1 tahun sekali)</span></div></div></div>`;
   };
   const ctl = await shell(el, 'Yayasan', () => '', draw); await ctl.load();
