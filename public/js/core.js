@@ -200,7 +200,7 @@ export function histBlock() {
 }
 
 /* animasi menghitung (count-up) untuk angka bertanda .count[data-count="542.935.000"]; berjalan setiap halaman dimuat */
-export function initCounters(root = document, { duration = 2200 } = {}) {
+export function initCounters(root = document, { duration = 1650 } = {}) {
   const nf = new Intl.NumberFormat('id-ID'); const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   root.querySelectorAll('.count[data-count]').forEach((el) => {
     const target = el.dataset.count; const n = parseInt(target.replace(/\D/g, ''), 10); el.textContent = target; if (!n || reduce) return;
