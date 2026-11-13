@@ -198,3 +198,15 @@ dialog::backdrop{background:rgba(24,36,31,.5)}
 @media(max-width:1200px){.hero-stats{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:700px){.hero-in{padding:22px 16px}.hero-stats{grid-template-columns:repeat(2,1fr)}}
 .filters .toolbar{align-items:flex-end}
+
+/* Selayang Pandang */
+.about{margin-top:18px;padding:22px}.about-h{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700;color:#8a7a2e;margin-bottom:14px}
+.about-grid{display:grid;grid-template-columns:5fr 7fr;gap:26px;align-items:stretch}
+.about-l{background:var(--primary);color:#fff;border-radius:16px;padding:30px 28px;display:flex;flex-direction:column;justify-content:center}
+.about-l h3{font-size:clamp(20px,2.2vw,28px);line-height:1.25;margin:0 0 14px;color:#fff}.about-l p{margin:0;font-size:14.5px;line-height:1.7;color:rgba(255,255,255,.92)}
+.about-rule{width:54px;height:4px;border-radius:2px;background:var(--accent);margin:22px 0 14px}.about-l .about-tag{font-size:17px;line-height:1.5;color:#fff}
+.about-r{display:flex;flex-direction:column;justify-content:center}.about-k{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700;color:#8a7a2e;margin-bottom:10px}
+.about-r p{margin:0 0 12px;font-size:14.5px;line-height:1.75;color:var(--text)}.about-r b{color:var(--primary)}
+.about-src{font-size:11.5px;color:var(--muted);margin:-2px 0 18px}
+.about-sdg{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.about-sdg span{font-weight:600;color:var(--primary);font-size:15px}.about-sdg img{height:78px;width:auto;max-width:100%;border-radius:4px}
+@media(max-width:900px){.about-grid{grid-template-columns:1fr}.about{padding:16px}.about-l{padding:24px 20px}}

@@ -22,9 +22,17 @@ function hero() {
   </div></section>`;
 }
 
+const about = () => `<section class="about card" aria-label="Selayang Pandang Ruang Pangan"><div class="about-h">Selayang Pandang Ruang Pangan</div><div class="about-grid">
+  <div class="about-l"><h3>Komunitas sosial pangan di Lampung</h3><p>Sejak September 2020, Ruang Pangan hadir sebagai jawaban pemberdayaan komunitas lokal yang berkelanjutan melalui strategi inovatif dalam penanganan sampah makanan dan pendistribusian makanan berlebih.</p><div class="about-rule"></div><p class="about-tag"><b>Menuju Lampung</b> tanpa sampah makanan dan tanpa kelaparan</p></div>
+  <div class="about-r"><div class="about-k">Latar belakang</div>
+    <p>Indonesia menghasilkan <b>23–48 juta ton sampah makanan setiap tahun</b>, atau sekitar <b>115–184 kg per kapita per tahun</b>. Di sisi lain, pangan belum terdistribusi dengan merata.</p>
+    <p>Di Lampung, ada dua masalah yang kami jawab: <b>pemborosan makanan</b> dan <b>distribusi pangan yang tidak merata</b>. Ruang Pangan menyelamatkan makanan berlebih dari mitra dan menyalurkannya kepada mereka yang membutuhkan.</p>
+    <div class="about-src">Sumber data sampah makanan: Bappenas 2021</div>
+    <div class="about-sdg"><span>Sejalan dengan SDGs</span><img src="/img/sdgs.png" alt="SDGs 2 Zero Hunger, 12 Responsible Consumption and Production, 13 Climate Action, 17 Partnerships for the Goals" loading="lazy"></div></div></div></section>`;
+
 export default async function (el) {
   const L = await lookups(); const f = { range: 'year', from: '', to: '', program: '', partner: '', beneficiary: '', ...saved };
-  el.innerHTML = `${hero()}
+  el.innerHTML = `${hero()}${about()}
     <div class="card mt filters"><div class="toolbar" style="margin:0">
       <div><label class="f">Periode waktu</label><div class="seg" id="rg">${RANGES.map(([v, l]) => `<button data-r="${v}">${l}</button>`).join('')}</div></div>
       <div id="cust" style="display:none;gap:8px;align-items:flex-end"><div><label class="f">Dari</label><input type="date" class="in" id="df"></div><div><label class="f">Sampai</label><input type="date" class="in" id="dt"></div></div>
