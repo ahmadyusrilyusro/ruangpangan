@@ -281,9 +281,9 @@ test('Nomor ID anggota: registri resmi, pencocokan nama, admin dapat menetapkan 
   assert.equal(M.matchName('Nama Tidak Ada Sama Sekali'), null); assert.equal(M.matchName('Muhammad'), null, 'ambigu tidak ditetapkan');
   await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
   const us = (await call('GET', '/api/users')).body.rows;
-  assert.equal(us.find((u) => u.username === 'ahmadyusril').member_no, 'HDLRP2005'); assert.equal(us.find((u) => u.name === 'Dela Nur Anggraini Putri').member_no, null);
+  assert.equal(us.find((u) => u.username === 'ahmadyusril').member_no, 'HDLRP2005'); assert.equal(us.find((u) => u.name === 'Dela Nur Anggraini Putri').member_no, 'HDLRP2522'); assert.equal(us.find((u) => u.name === 'Azizah Nurul Fahmi Kurnia').member_no, 'HDLRP2525'); assert.equal(us.find((u) => u.name === 'Ravi Nur Alfarizie').member_no, 'HDLRP2506');
   assert.equal(new Set(us.filter((u) => u.member_no).map((u) => u.member_no)).size, us.filter((u) => u.member_no).length, 'Nomor ID unik');
-  const dela = us.find((u) => u.name === 'Dela Nur Anggraini Putri'); const put = (mn) => call('PUT', '/api/users/' + dela.id, { name: dela.name, role: dela.role, active: true, email: '', member_no: mn });
+  const dela = us.find((u) => u.name === 'Dira Nurul Aini') || us.find((u) => !u.member_no && u.username !== 'admin'); const put = (mn) => call('PUT', '/api/users/' + dela.id, { name: dela.name, role: dela.role, active: true, email: '', member_no: mn });
   assert.equal((await put('ABC123')).status, 400); assert.equal((await put('HDLRP9999')).status, 400, 'tidak ada di registri'); assert.equal((await put('HDLRP2005')).status, 409, 'sudah dipakai');
   assert.equal((await put('HDLRP2212')).status, 200); assert.equal((await call('GET', '/api/users')).body.rows.find((u) => u.id === dela.id).member_no, 'HDLRP2212');
   const keep = await call('PUT', '/api/users/' + dela.id, { name: dela.name, role: dela.role, active: true, email: '' }); assert.equal(keep.status, 200);

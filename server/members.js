@@ -12,9 +12,13 @@ const lev = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) =>
 const MUH = new Set(['muhammad', 'mohammad', 'muhamad', 'mohamad', 'moh', 'muh']);
 const tokOk = (t, r) => t === r || (t.length <= 2 && (r.startsWith(t) || (t === 'm' && MUH.has(r)))) || (t.length >= 3 && r.startsWith(t) && t.length >= r.length - 3);
 
+/* penetapan manual yang sudah dikonfirmasi (nama di daftar resmi terpotong) */
+const ALIAS = { 'dela nur anggraini putri': 'HDLRP2522', 'azizah nurul fahmi kurnia': 'HDLRP2525' };
+
 /* pilih satu entri registri untuk sebuah nama, atau null bila tidak ada / ambigu */
 function matchName(name, rows = REGISTRY) {
   const k = norm(name); if (!k) return null; const kt = k.split(' ');
+  if (ALIAS[k] && rows.find((r) => r.id === ALIAS[k])) return { ...rows.find((r) => r.id === ALIAS[k]), how: 'dikonfirmasi manual' };
   const exact = rows.filter((r) => norm(r.name) === k); if (exact.length === 1) return { ...exact[0], how: 'sama persis' };
   if (exact.length > 1) return null;
   const ab = rows.filter((r) => { const rt = norm(r.name).split(' '); return kt.length >= 2 && rt.length >= kt.length && kt.every((t, i) => tokOk(t, rt[i])) && rt.length - kt.length <= 2; });
