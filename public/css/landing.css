@@ -64,5 +64,5 @@
 .mq-item{flex:none;height:96px;min-width:150px;background:#fff;border:1px solid var(--border);border-radius:16px;padding:12px 20px;display:flex;align-items:center;justify-content:center;gap:14px}
 .mq-item img{max-height:64px;width:auto;max-width:170px;object-fit:contain;display:block}
 .mq-item.dinas{padding:12px 22px}.mq-item.dinas img{max-height:70px}
-.dinas-t{font-size:13px;line-height:1.35;color:var(--text);font-weight:600;white-space:nowrap}.dinas-t span{display:block}.dinas-t .p{color:var(--primary)}
+.dinas-t{font-size:13px;line-height:1.35;color:var(--text);font-weight:600;white-space:nowrap}.dinas-t span{display:block}
 @media (prefers-reduced-motion:reduce){.mq{-webkit-mask-image:none;mask-image:none}.mq-track{animation:none;width:auto}.mq-list{flex-wrap:wrap;justify-content:center;padding-right:0}.mq-list[aria-hidden="true"]{display:none}#mq-pause{display:none}}
