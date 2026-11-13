@@ -1,6 +1,6 @@
 import { state, api, esc, icon, fmtDT, fmtDate, opts, field, badge, empty, listPage, modal, toast, busy, can, uuid } from './core.js';
 
-const HF = [['projects', 'Project dijalankan'], ['volunteers', 'Relawan bergabung'], ['partners', 'Mitra kolaborasi'], ['portions', 'Porsi dibagikan & diselamatkan'], ['people', 'Penerima manfaat (orang)'], ['kg', 'Berat makanan diselamatkan (kg)'], ['co2e', 'Emisi CO₂ dicegah (kg CO₂e)'], ['rupiah', 'Estimasi rupiah diselamatkan (juta Rp)']];
+const HF = [['rupiah_idr', 'Estimasi rupiah diselamatkan (Rp, angka penuh)'], ['projects', 'Project dijalankan'], ['volunteers', 'Relawan bergabung'], ['partners', 'Mitra kolaborasi'], ['portions', 'Porsi dibagikan & diselamatkan'], ['people', 'Penerima manfaat (orang)'], ['kg', 'Berat makanan diselamatkan (kg)'], ['co2e', 'Emisi CO₂ dicegah (kg CO₂e)'], ['rupiah', 'Estimasi rupiah diselamatkan (juta Rp)']];
 const ROLE = { admin: 'Administrator', staff: 'Staf Operasional', viewer: 'Manajemen / Viewer' };
 
 export function profilePage(el) {

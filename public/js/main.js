@@ -1,7 +1,7 @@
 import { state, api, esc, icon, logoSvg, toast, modal, busy, destroyCharts, can, field, lookups } from './core.js';
 
 const SECTIONS = [
-  { title: '', items: [['dashboard', 'Home Page', 'grid', null, 'Dashboard']] },
+  { title: '', items: [['dashboard', 'Home Page', 'grid', null, 'Homepage']] },
   { title: 'Berdampak', items: [['terima', 'Terima & Distribusi', 'download'], ['stok', 'Manajemen Stok', 'box'], ['project', 'Direktori Project', 'folder'], ['mitra', 'Direktori Mitra', 'briefcase'], ['penerima', 'Direktori Penerima Manfaat', 'users']] },
   { title: 'Bertumbuh', items: [['struktur', 'Struktur Organisasi', 'sitemap'], ['prosedur', 'Direktori Prosedur', 'file'], ['event', 'Direktori Event', 'flag'], ['alumni', 'Direktori Alumni', 'award']] },
   { title: 'Profil dan Pengaturan', items: [['profile', 'Profil', 'user'], ['settings', 'Pengaturan', 'sliders', 'admin']] },

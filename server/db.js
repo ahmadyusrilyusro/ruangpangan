@@ -122,7 +122,7 @@ const DEFAULT_SETTINGS = { org_name: 'Ruang Pangan', org_city: 'Lampung, Indones
   // Rekap capaian historis resmi (diinput manual; terpisah dari data transaksi aplikasi)
   hist_period: 'September 2020 – Oktober 2026', hist_title: 'Dampak Ruang Pangan dalam 6 Tahun',
   hist_projects: '2000+', hist_volunteers: '1.390', hist_partners: '240', hist_portions: '40.800', hist_people: '27.700',
-  hist_kg: '3.963', hist_co2e: '9.839', hist_rupiah: '542,9',
+  hist_kg: '3.963', hist_co2e: '9.839', hist_rupiah: '542,9', hist_rupiah_idr: '542.935.000',
   // Rekap historis berlaku s.d. tanggal ini; transaksi aplikasi SESUDAH tanggal ini ditambahkan ke capaian kumulatif
   hist_cutoff: '2026-10-31',
   // Faktor konversi (dapat diubah admin). Nilai awal = rasio dari rekap historis: 9.839 kg CO2e / 3.963 kg dan Rp542,9 juta / 3.963 kg

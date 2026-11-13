@@ -12,10 +12,10 @@ const OPS = ['admin', 'staff'];
 
 const MODS = {
   project: { table: 'projects', code: 'PRJ', label: 'Direktori Project', singular: 'Project', write: OPS, search: ['name', 'theme', 'location', 'pic'], order: 'start_date DESC, id DESC',
-    fields: [T('name', 'Nama project', 'text', { req: 1, max: 150, full: 1 }), T('theme', 'Tema / program', 'text', { max: 100 }), T('status', 'Status', 'enum', { opts: STAT_PRJ, def: 'Perencanaan', req: 1 }),
+    fields: [T('name', 'Nama project', 'text', { req: 1, max: 150, full: 1 }), T('program', 'Program', 'enum', { opts: ['Food Rescue', 'Food Drive', 'Food Creative Campaign', 'Food Back to Nature', 'Gleaning'] }), T('theme', 'Tema', 'text', { max: 100 }), T('status', 'Status', 'enum', { opts: STAT_PRJ, def: 'Perencanaan', req: 1 }),
       T('start_date', 'Tanggal mulai', 'date', { req: 1 }), T('end_date', 'Tanggal selesai', 'date'), T('location', 'Lokasi', 'text', { max: 200 }), T('pic', 'Penanggung jawab (PIC)', 'text', { max: 100 }),
       T('partner_id', 'Mitra terkait', 'ref', { ref: { mod: 'partners' } }), T('target_beneficiaries', 'Target penerima manfaat', 'int'), T('volunteers_count', 'Jumlah relawan', 'int'), T('description', 'Deskripsi', 'longtext', { full: 1 })],
-    list: ['code', 'name', 'theme', 'start_date', 'location', 'pic', 'status'], filters: [{ k: 'status' }] },
+    list: ['code', 'name', 'program', 'start_date', 'location', 'pic', 'status'], filters: [{ k: 'program' }, { k: 'status' }] },
   jadwal: { table: 'schedules', code: 'JDW', label: 'Jadwal Kegiatan', singular: 'Kegiatan', write: OPS, search: ['title', 'location', 'pic'], dateField: 'start_at', order: 'start_at DESC, id DESC',
     fields: [T('title', 'Nama kegiatan', 'text', { req: 1, max: 150, full: 1 }), T('activity_type', 'Jenis kegiatan', 'enum', { opts: ['Rapat', 'Penjemputan Surplus', 'Distribusi', 'Pelatihan', 'Event', 'Lainnya'], req: 1 }), T('status', 'Status', 'enum', { opts: ['Direncanakan', 'Berlangsung', 'Selesai', 'Dibatalkan'], def: 'Direncanakan', req: 1 }),
       T('start_at', 'Mulai', 'datetime', { req: 1 }), T('end_at', 'Selesai', 'datetime'), T('location', 'Lokasi', 'text', { max: 200 }), T('pic', 'Penanggung jawab (PIC)', 'text', { max: 100 }),

@@ -365,7 +365,7 @@ api.put('/settings', ADMIN, (req, res) => {
   const b = req.body; const nd = Math.round(num(b.near_exp_days, 'Batas hampir kedaluwarsa', { min: 1 }));
   if (nd > 60) throw bad('Batas hampir kedaluwarsa maksimal 60 hari');
   setSetting('org_name', need(b.org_name, 'Nama organisasi', 80)); setSetting('org_city', str(b.org_city, 80)); setSetting('near_exp_days', nd); setSetting('report_footer', str(b.report_footer, 120));
-  for (const k of ['projects', 'volunteers', 'partners', 'portions', 'people', 'kg', 'co2e', 'rupiah']) {
+  for (const k of ['projects', 'volunteers', 'partners', 'portions', 'people', 'kg', 'co2e', 'rupiah', 'rupiah_idr']) {
     if (b['hist_' + k] === undefined) continue; const v = str(b['hist_' + k], 14);
     if (!/^[0-9][0-9.,]*\+?$/.test(v)) throw bad('Capaian historis hanya boleh berisi angka (contoh: 1.390, 542,9, atau 2000+)');
     setSetting('hist_' + k, v);

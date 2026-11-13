@@ -183,3 +183,18 @@ dialog::backdrop{background:rgba(24,36,31,.5)}
 .t .lk{min-width:170px;width:170px;background:#fff;border-left:1px solid var(--border)}.t thead .lk{background:var(--bg)}.t .lk-last{position:sticky;right:0}.t .lk-prev{position:sticky;right:170px}.t tbody tr:hover .lk{background:#FBFCFA}
 .nested>.pagehead:first-child>div:first-child,.nested>div>.pagehead:first-child>div:first-child{display:none}.nested .pagehead{margin-bottom:12px}
 .nav>a:first-child{margin-top:6px}
+
+/* Hero capaian 6 tahun */
+.hero{position:relative;border-radius:16px;overflow:hidden;color:#fff;background:#2B6B5C url(/img/foto-bersama.webp) center/cover no-repeat;isolation:isolate}
+.hero::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(43,107,92,.76) 0%,rgba(33,88,75,.82) 55%,rgba(26,72,61,.90) 100%);z-index:-1}
+.hero-in{padding:32px 32px 28px;display:flex;flex-direction:column;gap:26px}
+.hero-top h2{font-size:clamp(18px,2.2vw,24px);font-weight:700;color:#fff}.hero-top p{margin:2px 0 0;color:rgba(255,255,255,.85);font-size:13.5px}
+.hero-main{text-align:center;padding:6px 0 2px}.hero-v{font-size:clamp(38px,7vw,76px);font-weight:700;line-height:1.05;letter-spacing:-.5px;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.25)}
+.hero-l{margin-top:6px;font-size:clamp(14px,1.7vw,19px);font-weight:500;color:#fff;opacity:.95}
+.hero-stats{display:grid;grid-template-columns:repeat(7,1fr);gap:10px}
+.hs{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:12px;padding:14px 12px;backdrop-filter:blur(2px);min-width:0}
+.hs-ic{display:inline-flex;color:#fff;margin-bottom:8px}.hs-ic .icon{width:22px;height:22px}
+.hs-v{font-size:clamp(17px,1.9vw,24px);font-weight:700;line-height:1.1;white-space:nowrap}.hs-u{font-weight:600;font-size:13px}.hs-l{font-size:11.5px;opacity:.9;margin-top:6px;line-height:1.3}
+@media(max-width:1200px){.hero-stats{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:700px){.hero-in{padding:22px 16px}.hero-stats{grid-template-columns:repeat(2,1fr)}}
+.filters .toolbar{align-items:flex-end}
