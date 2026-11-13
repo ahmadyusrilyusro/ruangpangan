@@ -204,9 +204,14 @@ export function initCounters(root = document, { duration = 1650 } = {}) {
   const nf = new Intl.NumberFormat('id-ID'); const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   root.querySelectorAll('.count[data-count]').forEach((el) => {
     const target = el.dataset.count; const n = parseInt(target.replace(/\D/g, ''), 10); el.textContent = target; if (!n || reduce) return;
-    el.style.display = 'inline-block'; el.style.minWidth = el.getBoundingClientRect().width + 'px'; // jaga lebar agar tidak bergeser
-    const t0 = performance.now();
-    const step = (t) => { const p = Math.min(1, (t - t0) / duration); const e = 1 - Math.pow(1 - p, 4); el.textContent = p < 1 ? nf.format(Math.round(n * e)) : target; if (p < 1) requestAnimationFrame(step); };
-    el.textContent = nf.format(0); requestAnimationFrame(step);
+    // ukur lebar setelah font termuat agar tidak ada celah; kunci lebar selama animasi lalu lepaskan
+    (document.fonts?.ready || Promise.resolve()).then(() => {
+      if (!el.isConnected) return;
+      el.style.display = 'inline-block'; el.style.minWidth = el.getBoundingClientRect().width + 'px';
+      const t0 = performance.now();
+      const step = (t) => { const p = Math.min(1, (t - t0) / duration); const e = 1 - Math.pow(1 - p, 4); el.textContent = p < 1 ? nf.format(Math.round(n * e)) : target;
+        if (p < 1) requestAnimationFrame(step); else { el.style.minWidth = ''; el.style.display = ''; } };
+      el.textContent = nf.format(0); requestAnimationFrame(step);
+    });
   });
 }

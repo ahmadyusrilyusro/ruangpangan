@@ -37,6 +37,8 @@ Keamanan: Authorization Code + PKCE (S256), `state` dan `nonce`, klaim `iss`/`au
 - `/login` — kotak login. Anggota yang sudah login langsung masuk ke aplikasi (`/#/dashboard`).
 - Logo mitra utama di `public/img/mitra/` (daftar urutan di `public/js/landing.js`, konstanta `MITRA`; deretan bergeser otomatis ke kiri, berhenti saat disorot kursor). Gambar QRIS di `public/img/qris-ruang-pangan.png` dipotong dari slide; ganti dengan berkas QRIS asli bila ada.
 
+Tipografi landing page memakai skala **rasio emas (φ = 1,618)**: 16 → 25,9 → 41,9 → 67,8 → 109,7 px (variabel `--fs-0 … --fs-4` di `public/css/landing.css`); komponen padat memakai setengah langkah (× 1,272). Di layar ≤ 800 px basis menjadi 14 px dan seluruh skala ikut mengecil.
+
 ## Modul (sidebar)
 
 - **Home Page** (menu tunggal, tanpa judul section; judul halaman "Homepage"): banner capaian 6 tahun (statis), filter (periode, program, mitra, penerima manfaat), dan grafik utama (sementara data ilustrasi).

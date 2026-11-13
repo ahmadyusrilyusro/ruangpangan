@@ -66,3 +66,21 @@
 .mq-item.dinas{padding:12px 22px}.mq-item.dinas img{max-height:70px}
 .dinas-t{font-size:13px;line-height:1.35;color:var(--text);font-weight:600;white-space:nowrap}.dinas-t span{display:block}
 @media (prefers-reduced-motion:reduce){.mq{-webkit-mask-image:none;mask-image:none}.mq-track{animation:none;width:auto}.mq-list{flex-wrap:wrap;justify-content:center;padding-right:0}.mq-list[aria-hidden="true"]{display:none}#mq-pause{display:none}}
+
+/* ===== Skala tipografi rasio emas (φ = 1,618) =====
+   Langkah utama: 16 → 25,9 → 41,9 → 67,8 → 109,7 px (tiap langkah × φ).
+   Komponen padat memakai setengah langkah (× √φ = 1,272): 12,6 · 20,4 px. Di layar kecil basis turun ke 14 px dan seluruh skala ikut mengecil. */
+.lp{--fs-0:16px;--fs-1:calc(var(--fs-0) * 1.618);--fs-2:calc(var(--fs-1) * 1.618);--fs-3:calc(var(--fs-2) * 1.618);--fs-4:calc(var(--fs-3) * 1.618);
+  --fs-h0:calc(var(--fs-0) / 1.272);--fs-h1:calc(var(--fs-0) * 1.272);font-size:var(--fs-0)}
+@media(max-width:800px){.lp{--fs-0:14px}}
+.lp-lead h1{font-size:var(--fs-3);line-height:1.08;gap:6px}.lp-lead h1 .lp-h1b{font-size:var(--fs-2);line-height:1.15}
+.lp-sec h2{font-size:var(--fs-2);line-height:1.15}
+.lp .hero .hero-top h2{font-size:var(--fs-1)}.lp .hero .hero-top p{font-size:var(--fs-0)}
+.lp .hero .hero-v{font-size:min(var(--fs-4),11vw)}.lp .hero .hero-l{font-size:var(--fs-1)}
+.lp .hs-v{font-size:var(--fs-1)}.lp .hs-u{font-size:var(--fs-0)}.lp .hs-l{font-size:var(--fs-h0)}
+.lp .about-l h3{font-size:var(--fs-1)}.lp .about-l p,.lp .about-r p{font-size:var(--fs-0)}.lp .about-l .about-tag{font-size:var(--fs-h1)}
+.lp-prog h3{font-size:var(--fs-h1);min-height:0}.lp-prog p{font-size:var(--fs-0);min-height:0}.lp-num{font-size:var(--fs-3)}.lp-numl{font-size:var(--fs-0)}
+.lp-bignum{font-size:min(var(--fs-4),24vw)}.lp-bigl{font-size:var(--fs-h1)}.lp-mtext p,.lp-sub{font-size:var(--fs-0)}
+.lp-card h3{font-size:var(--fs-1)}.lp-card p{font-size:var(--fs-0)}.lp-card ul{font-size:var(--fs-0)}
+.lp-dtext h2{font-size:var(--fs-1)}.lp-dtext p{font-size:var(--fs-0)}
+.lp-lead{max-width:none}

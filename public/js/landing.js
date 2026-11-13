@@ -31,7 +31,7 @@ export async function landing(app, { onLogin }) {
       <nav class="lp-links" aria-label="Menu utama"><a href="#selayang" data-go="selayang">Selayang Pandang</a><a href="#program" data-go="program">Program</a><a href="#jadi-mitra" data-go="jadi-mitra">Menjadi Mitra</a><a href="#publikasi" data-go="publikasi">Publikasi dan Penelitian</a><a href="#donasi" data-go="donasi">Berdampak untuk Sesama</a></nav>
       <a class="btn lp-login" href="/login" data-login>Login</a></div></header>
 
-    <section id="dampak" class="lp-sec lp-first"><div class="lp-w"><div class="lp-lead"><h1><span>Ruang Pangan</span><span class="lp-h1b">Yayasan Harmoni Dampak Lestari Indonesia</span></h1><p>Menuju Lampung tanpa sampah makanan dan tanpa kelaparan.</p></div>${hero(h)}</div></section>
+    <section id="dampak" class="lp-sec lp-first"><div class="lp-w"><div class="lp-lead"><h1><span>Ruang Pangan</span><span class="lp-h1b">Yayasan Harmoni Dampak Lestari Indonesia</span></h1></div>${hero(h)}</div></section>
 
     <section id="selayang" class="lp-sec"><div class="lp-w">${about()}</div></section>
 
