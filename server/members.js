@@ -4,7 +4,7 @@
    "Aprizal Anugrah P." = Aprizal Anugrah Pratama), (3) selisih ejaan kecil. Hanya hasil TUNGGAL yang dipakai; sisanya dibiarkan kosong
    agar admin menetapkannya manual di Pengaturan > Pengguna. */
 const { onInit, q, run } = require('./db');
-const REGISTRY = require('./data/members.json');
+const REGISTRY = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'data', 'members.json'), 'utf8'));
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 const lev = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;

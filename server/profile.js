@@ -21,7 +21,7 @@ const OPT = {
 let W;
 function wil() {
   if (W) return W;
-  const rows = require('./data/wilayah.json'); const names = new Map(rows); const kids = new Map();
+  const rows = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'wilayah.json'), 'utf8')); const names = new Map(rows); const kids = new Map();
   const parent = (k) => (k.length === 2 ? '' : k.length === 5 ? k.slice(0, 2) : k.length === 8 ? k.slice(0, 5) : k.slice(0, 8));
   for (const [k, n] of rows) { const p = parent(k); if (!kids.has(p)) kids.set(p, []); kids.get(p).push([k, n]); }
   for (const arr of kids.values()) arr.sort((a, b) => a[1].localeCompare(b[1], 'id'));
