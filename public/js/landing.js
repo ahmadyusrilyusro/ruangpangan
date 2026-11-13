@@ -15,7 +15,7 @@ const JOIN = [
 ];
 /* Mitra utama (urutan tampil). Untuk menambah mitra: letakkan logo di public/img/mitra/ lalu tambah satu baris di sini. */
 const MITRA = [['Badan Pangan Nasional', 'bapanas.png'], ['dinas'], ['IBCSD (Indonesia Business Council for Sustainable Development)', 'ibcsd.png'], ['Food Cycle', 'food-cycle.png'], ['Holland Bakery', 'holland-bakery.png'],
-  ['GGF', 'ggf.png'], ['Sunpride', 'sunpride.png'], ["Lay's", 'lays.png'], ['Nestlé', 'nestle.png'], ['Yakult', 'yakult.png'], ['Superindo', 'superindo.png'], ['Golden Tulip', 'golden-tulip.png'], ['Campaign', 'campaign.png'], ['Lampung Geh', 'lampung-geh.png']];
+  ['GGF', 'ggf.png'], ['Sunpride', 'sunpride.png'], ["Lay's", 'lays.png'], ['Nestlé', 'nestle.png'], ['Nutrifood', 'nutrifood.png'], ['Yakult', 'yakult.png'], ['Superindo', 'superindo.png'], ['Golden Tulip', 'golden-tulip.png'], ['Campaign', 'campaign.png'], ['Lampung Geh', 'lampung-geh.png']];
 const mitraItem = ([name, file]) => (name === 'dinas'
   ? '<li class="mq-item dinas"><img src="/img/mitra/lampung-prov.png" alt="Lambang Provinsi Lampung"><div class="dinas-t"><span>Dinas Ketahanan Pangan</span><span>Tanaman Pangan dan Hortikultura</span><span class="p">Provinsi Lampung</span></div></li>'
   : `<li class="mq-item"><img src="/img/mitra/${file}" alt="${esc(name)}"></li>`);
