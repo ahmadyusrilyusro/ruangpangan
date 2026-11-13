@@ -293,3 +293,5 @@ dialog::backdrop{background:rgba(24,36,31,.5)}
 .yunits{margin-top:20px}
 .yunits{grid-template-columns:repeat(2,minmax(0,1fr))}
 .side-foot{color:#fff;font-weight:700}
+.sdg-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sdg-row img{height:80px;width:80px;object-fit:contain;border-radius:4px}.sdg-row .sdg-logo{margin-right:6px}
+.about-sdg img{height:auto}.about-sdg .sdg-row img{height:80px}
