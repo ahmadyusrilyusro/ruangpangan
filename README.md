@@ -35,7 +35,7 @@ Keamanan: Authorization Code + PKCE (S256), `state` dan `nonce`, klaim `iss`/`au
 
 - **Home Page** (menu tunggal, tanpa judul section; judul halaman "Homepage"): banner capaian 6 tahun (statis), filter (periode, program, mitra, penerima manfaat), dan grafik utama (sementara data ilustrasi).
 - **Berdampak:** Terima & Distribusi (tab Penerimaan Surplus · Distribusi Surplus · Rekap & Laporan dengan ekspor `.xlsx`/`.pdf`/`.csv`) · Manajemen Stok (tab Stok per Batch · Riwayat Pergerakan · Data Makanan) · Direktori Project · Direktori Mitra · Direktori Penerima Manfaat.
-- **Bertumbuh:** Struktur Organisasi (tab Yayasan Harmoni Dampak Lestari Indonesia · Ruang Pangan [filter kepengurusan] · Riwayat Kepengurusan; data awal dari bagan resmi) · Direktori Prosedur · Direktori Event (tab Event · Jadwal Kegiatan) · Direktori Alumni.
+- **Bertumbuh:** Struktur Organisasi (tab Yayasan Harmoni Dampak Lestari Indonesia · Ruang Pangan [filter kepengurusan; satu kotak per orang dengan foto, nama, jabatan President/Vice President/Team Leader/Team Member] · Riwayat Kepengurusan; data awal dari bagan resmi) · Direktori Prosedur · Direktori Event (tab Event · Jadwal Kegiatan) · Direktori Alumni.
 - **Profil dan Pengaturan:** Profil (akun, kata sandi) · Pengaturan (pengguna, aplikasi, capaian historis, jejak audit; khusus admin).
 
 Alamat lama (`#/penerimaan`, `#/distribusi`, `#/laporan`, `#/makanan`, `#/jadwal`, `#/kepengurusan`, `#/pengaturan`) tetap berfungsi dan membuka tab yang sesuai.

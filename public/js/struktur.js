@@ -3,7 +3,10 @@ import { meta, openForm } from './directory.js';
 
 const VP_ICON = { 'Governance & Strategy': 'shield', 'Talent Management': 'users', 'Social Impact': 'leaf', 'Public Relation': 'briefcase', 'Media and Creative': 'camera' };
 const by = (rows, k) => { const m = new Map(); for (const r of rows) { const key = r[k] || ''; if (!m.has(key)) m.set(key, []); m.get(key).push(r); } return m; };
-const nm = (r, cls = '') => (can('admin') ? `<a class="pname ${cls}" data-id="${r.id}" role="button" tabindex="0">${esc(r.name)}</a>` : `<span class="pname ${cls}">${esc(r.name)}</span>`);
+const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+const photoSrc = (u) => { if (!u) return ''; const m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]+)/); return m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w300` : u; };
+/* 1 kotak = 1 orang: foto profil di kiri, di kanannya nama lengkap, di bawah nama jabatan */
+const pc = (r, cls = '') => `<div class="pcard ${cls}" ${can('admin') ? `data-id="${r.id}" role="button" tabindex="0"` : ''}><div class="pav" data-ini="${esc(initials(r.name))}">${r.photo_url ? `<img src="${esc(photoSrc(r.photo_url))}" alt="" loading="lazy" referrerpolicy="no-referrer">` : esc(initials(r.name))}</div><div class="pinfo"><div class="pn">${esc(r.name)}</div><div class="pj">${esc(r.position)}</div></div>${typeTag(r)}</div>`;
 const typeTag = (r) => (r.member_type ? `<span class="mtype ${r.member_type === 'Anggota Tetap' ? 't1' : 't2'}" title="${esc(r.member_type)}"></span>` : '');
 
 async function shell(el, org, buildHead, draw, afterLoad) {
@@ -13,15 +16,16 @@ async function shell(el, org, buildHead, draw, afterLoad) {
   el.innerHTML = `<div class="toolbar">${buildHead(() => all)}<div class="sp"></div>${can('admin') ? '<button class="btn" id="addm">Tambah Anggota</button>' : ''}</div><div id="sv"></div>`;
   const periodSel = () => el.querySelector('#kp')?.value || '';
   el.querySelector('#addm')?.addEventListener('click', () => openForm('struktur', m, null, load, { org, status: 'Aktif', ...(org === 'Ruang Pangan' ? { period: periodSel() } : {}) }));
-  el.addEventListener('click', async (e) => { const a = e.target.closest('.pname[data-id]'); if (!a) return; const row = (await api('/dir/struktur/' + a.dataset.id)); openForm('struktur', m, row, load); });
-  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches?.('.pname[data-id]')) e.target.click(); });
+  el.addEventListener('error', (e) => { const i = e.target; if (i?.matches?.('.pav img')) i.replaceWith(document.createTextNode(i.parentElement.dataset.ini)); }, true);
+  el.addEventListener('click', async (e) => { const a = e.target.closest('.pcard[data-id]'); if (!a) return; const row = (await api('/dir/struktur/' + a.dataset.id)); openForm('struktur', m, row, load); });
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches?.('.pcard[data-id]')) e.target.click(); });
   return { load, render };
 }
 
 /* ---------------- Yayasan ---------------- */
 export async function yayasan(el) {
   const draw = (rows) => {
-    const g = by(rows, 'position'); const grp = (title, names, cls = '') => `<div class="ygroup ${cls}"><div class="yhead">${esc(title)}</div>${(g.get(title) || []).map((r) => `<div class="yname">${nm(r)}${typeTag(r)}</div>`).join('') || '<div class="yname muted">–</div>'}</div>`;
+    const g = by(rows, 'position'); const grp = (title, names, cls = '') => `<div class="ygroup ${cls}"><div class="yhead">${esc(title)}</div><div class="ylist">${(g.get(title) || []).map((r) => pc(r)).join('') || '<div class="muted small" style="padding:8px">–</div>'}</div></div>`;
     return `<div class="card ybox"><h3 style="text-align:center;font-size:18px;margin-bottom:4px">Yayasan Harmoni Dampak Lestari Indonesia</h3><p class="muted small" style="text-align:center;margin:0 0 18px">Struktur sebagai pedoman organisasi</p>
       <div class="yframe"><div class="yrow r2">${grp('Ketua Pembina', null)}${grp('Ketua Pengawas', null)}</div><div class="yline"></div>
         <div class="yrow r3">${grp('Sekretaris', null)}${grp('Ketua Pengurus', null, 'ypri')}${grp('Bendahara', null)}</div></div>
@@ -40,11 +44,11 @@ export async function ruangPangan(el) {
     const order = [...vps.map((v) => v.division), ...divs.filter((d) => !vps.some((v) => v.division === d))];
     const col = (div) => { const vp = vps.find((v) => v.division === div); const inDiv = list.filter((r) => r.division === div && r.position !== 'Vice President');
       const teams = by(inDiv, 'team');
-      return `<div class="rcol"><div class="vp"><div class="vp-h"><span class="vp-ic">${icon(VP_ICON[div] || 'users')}</span><span>Vice President<br>${esc(div)}</span></div><div class="vp-n">${vp ? nm(vp) : '<span class="muted">–</span>'}</div></div>
+      return `<div class="rcol"><div class="vp"><div class="vp-h"><span class="vp-ic">${icon(VP_ICON[div] || 'users')}</span><span>Vice President<br>${esc(div)}</span></div></div>${vp ? pc(vp, 'lead') : ''}
         ${[...teams.entries()].map(([team, mem], i) => { const lead = mem.filter((r) => r.position === 'Team Leader'); const rest = mem.filter((r) => r.position !== 'Team Leader');
-          return `<div class="team"><div class="team-h"><span class="tn">${i + 1}</span><b>${esc(team || 'Tanpa tim')}</b></div>${lead.map((l) => `<div class="tl">Team Leader</div><div class="tln">${nm(l)}</div>`).join('')}<ul>${rest.map((r) => `<li>${nm(r)}</li>`).join('')}</ul></div>`; }).join('')}</div>`; };
+          return `<div class="team"><div class="team-h"><span class="tn">${i + 1}</span><b>${esc(team || 'Tanpa tim')}</b></div><div class="tlist">${lead.map((l) => pc(l, 'lead')).join('')}${rest.map((r) => pc(r)).join('')}</div></div>`; }).join('')}</div>`; };
     return `<div class="card rbox"><div class="rtitle"><h3>Struktur Organisasi Ruang Pangan</h3><div class="rper">${esc(per)}</div></div>
-      <div class="pres"><div class="pres-h">President Ruang Pangan</div><div class="pres-n">${pres ? nm(pres) : '<span class="muted">–</span>'}</div></div><div class="rline"></div>
+      <div class="pres">${pres ? pc(pres, 'lead big') : '<span class="muted">–</span>'}</div><div class="rline"></div>
       <div class="rgrid">${order.map(col).join('')}</div></div>`;
   };
   const fillPeriods = (rows) => { const sel = el.querySelector('#kp'); const cur = sel.value; const ps = [...new Set(rows.map((r) => r.period).filter(Boolean))].sort().reverse(); sel.innerHTML = ps.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join(''); if (ps.includes(cur)) sel.value = cur; };
