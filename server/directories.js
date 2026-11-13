@@ -3,7 +3,7 @@
    tabel relasional, validasi, audit, dan RBAC dibuat generik. */
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const { db, q, q1, run, tx, nextCode, nowStr, audit, getSettings, setSetting } = require('./db');
+const { onInit, q, q1, run, tx, nextCode, nowStr, audit, getSettings, setSetting } = require('./db');
 const { HttpError, bad, str, dateOnly } = require('./logic');
 
 const T = (k, label, t = 'text', o = {}) => ({ k, label, t, ...o });
@@ -56,28 +56,27 @@ const REF_TABLE = { partners: ['partners', 'name'], project: ['projects', 'name'
    username = nama lengkap (maks. 3 kata), huruf kecil tanpa spasi/tanda baca; kata sandi awal sama untuk semua dan WAJIB diganti saat login pertama. */
 const DEFAULT_MEMBER_PASSWORD = 'bertumbuh';
 const usernameFrom = (name) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 3).join('').replace(/[^a-z0-9]/g, '');
-function seedMemberUsers() {
-  if (getSettings().seed_member_users === '1') return;
-  const members = q("SELECT name FROM org_members WHERE status='Aktif' AND (org='Yayasan' OR (org='Ruang Pangan' AND period LIKE 'Aksanara%')) ORDER BY sort_no, id");
+async function seedMemberUsers() {
+  if ((await getSettings()).seed_member_users === '1') return;
+  const members = await q("SELECT name FROM org_members WHERE status='Aktif' AND (org='Yayasan' OR (org='Ruang Pangan' AND period LIKE 'Aksanara%')) ORDER BY sort_no, id");
   if (!members.length) return;
-  const hash = bcrypt.hashSync(DEFAULT_MEMBER_PASSWORD, 10); const ts = nowStr(); const used = new Set(q('SELECT username FROM users').map((u) => u.username));
-  tx(() => {
+  const hash = bcrypt.hashSync(DEFAULT_MEMBER_PASSWORD, 10); const ts = nowStr(); const used = new Set((await q('SELECT username FROM users')).map((u) => u.username));
+  await tx(async () => {
     for (const { name } of members) {
       let u = usernameFrom(name); if (u.length < 3) continue; let n = 2; const base = u; while (used.has(u)) u = base + n++;
-      used.add(u); run('INSERT INTO users(username,name,password_hash,role,active,must_change_password,created_at) VALUES(?,?,?,?,1,1,?)', u, name, hash, 'viewer', ts);
+      used.add(u); await run('INSERT INTO users(username,name,password_hash,role,active,must_change_password,created_at) VALUES(?,?,?,?,1,1,?)', u, name, hash, 'viewer', ts);
     }
-    setSetting('seed_member_users', '1');
+    await setSetting('seed_member_users', '1');
   });
 }
 const sqlType = (t) => (t === 'int' || t === 'ref' ? 'INTEGER' : 'TEXT');
-for (const m of Object.values(MODS)) {
-  db.exec(`CREATE TABLE IF NOT EXISTS ${m.table}(id INTEGER PRIMARY KEY, code TEXT UNIQUE NOT NULL, ${m.fields.map((f) => `${f.k} ${sqlType(f.t)}`).join(', ')},
-    created_by INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`);
-  const df = m.dateField || m.fields.find((f) => f.t === 'date')?.k; if (df) db.exec(`CREATE INDEX IF NOT EXISTS ix_${m.table}_date ON ${m.table}(${df})`);
-}
-for (const m of Object.values(MODS)) { // migrasi: tambah kolom baru pada tabel lama
-  const have = new Set(db.prepare(`PRAGMA table_info(${m.table})`).all().map((c) => c.name));
-  for (const f of m.fields) if (!have.has(f.k)) db.exec(`ALTER TABLE ${m.table} ADD COLUMN ${f.k} ${sqlType(f.t)}`);
+async function initTables() {
+  for (const m of Object.values(MODS)) {
+    await run(`CREATE TABLE IF NOT EXISTS ${m.table}(id SERIAL PRIMARY KEY, code TEXT UNIQUE NOT NULL, ${m.fields.map((f) => `${f.k} ${sqlType(f.t)}`).join(', ')},
+      created_by INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`);
+    for (const f of m.fields) await run(`ALTER TABLE ${m.table} ADD COLUMN IF NOT EXISTS ${f.k} ${sqlType(f.t)}`); // migrasi kolom baru
+    const df = m.dateField || m.fields.find((f) => f.t === 'date')?.k; if (df) await run(`CREATE INDEX IF NOT EXISTS ix_${m.table}_date ON ${m.table}(${df})`);
+  }
 }
 
 const YAYASAN = [ // [nama, jabatan, kelompok]
@@ -88,11 +87,10 @@ const YAYASAN = [ // [nama, jabatan, kelompok]
   ...['Zedriansyah', 'Muhammad Dhefath Raihan', 'Muhammad Azmi Ghulam Zaky', 'Muhammad Muammar Raychan', 'Nara Yaumi Azka', 'Muhammad Retdhito Nozaputra', 'Tryolla Putri Noor Harvani'].map((n) => [n, 'Anggota Pengurus', 'Pengurus']),
 ];
 /* ---- data awal struktur organisasi (dari bagan resmi); hanya jika tabel masih kosong ---- */
-function seedOrg() {
-  if (q1('SELECT COUNT(*) c FROM org_members').c) return;
+async function seedOrg() {
+  if ((await q1('SELECT COUNT(*) c FROM org_members')).c) return;
   const ts = nowStr(); let n = 0;
-  const add = (org, name, position, o = {}) => { n++; const code = nextCode('STR');
-    run('INSERT INTO org_members(code,name,org,position,division,team,period,sort_no,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)', code, name, org, position, o.division || null, o.team || null, o.period || null, n, 'Aktif', ts, ts); };
+  const rows = []; const add = (org, name, position, o = {}) => { n++; rows.push([org, name, position, o, n]); };
   for (const [nama, jabatan, grup] of YAYASAN) add('Yayasan', nama, jabatan, { division: grup });
   // Ruang Pangan — Aksanara 2026/2027
   const P = 'Aksanara 2026/2027'; add('Ruang Pangan', 'Alya Adi Andrajati', 'President', { period: P });
@@ -105,20 +103,24 @@ function seedOrg() {
   ];
   for (const [div, vp, teams] of VP) { add('Ruang Pangan', vp, 'Vice President', { division: div, period: P });
     for (const [team, lead, members] of teams) { add('Ruang Pangan', lead, 'Team Leader', { division: div, team, period: P }); for (const m of members) add('Ruang Pangan', m, 'Team Member', { division: div, team, period: P }); } }
+  for (const [org, name, position, o, no] of rows) await run('INSERT INTO org_members(code,name,org,position,division,team,period,sort_no,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)', await nextCode('STR'), name, org, position, o.division || null, o.team || null, o.period || null, no, 'Aktif', ts, ts);
 }
-tx(seedOrg);
-tx(() => { // migrasi satu kali: jabatan Yayasan versi lama → kelompok Pembina/Pengawas/Pengurus + anggota pengurus
-  if (!q1("SELECT 1 FROM org_members WHERE org='Yayasan' LIMIT 1") || q1("SELECT 1 FROM org_members WHERE org='Yayasan' AND position='Anggota Pembina'")) return;
-  const ts = nowStr(); let n = q1('SELECT COALESCE(MAX(sort_no),0) m FROM org_members').m;
-  for (const [nama, jabatan, grup] of YAYASAN) {
-    const r = run("UPDATE org_members SET position=?, division=?, updated_at=? WHERE org='Yayasan' AND name=?", jabatan, grup, ts, nama);
-    if (!r.changes) run('INSERT INTO org_members(code,name,org,position,division,sort_no,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)', nextCode('STR'), nama, 'Yayasan', jabatan, grup, ++n, 'Aktif', ts, ts);
-  }
+onInit(async () => {
+  await initTables();
+  await tx(seedOrg);
+  await tx(async () => { // migrasi satu kali: jabatan Yayasan versi lama → kelompok Pembina/Pengawas/Pengurus + anggota pengurus
+    if (!await q1("SELECT 1 FROM org_members WHERE org='Yayasan' LIMIT 1") || await q1("SELECT 1 FROM org_members WHERE org='Yayasan' AND position='Anggota Pembina'")) return;
+    const ts = nowStr(); let n = (await q1('SELECT COALESCE(MAX(sort_no),0) m FROM org_members')).m;
+    for (const [nama, jabatan, grup] of YAYASAN) {
+      const r = await run("UPDATE org_members SET position=?, division=?, updated_at=? WHERE org='Yayasan' AND name=?", jabatan, grup, ts, nama);
+      if (!r.changes) await run('INSERT INTO org_members(code,name,org,position,division,sort_no,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)', await nextCode('STR'), nama, 'Yayasan', jabatan, grup, ++n, 'Aktif', ts, ts);
+    }
+  });
+  await run("UPDATE org_members SET position='Team Member' WHERE org='Ruang Pangan' AND position='Anggota'");
+  await seedMemberUsers();
 });
-run("UPDATE org_members SET position='Team Member' WHERE org='Ruang Pangan' AND position='Anggota'");
-seedMemberUsers();
 
-function clean(m, body, id = 0) {
+async function clean(m, body, id = 0) {
   const o = {};
   for (const f of m.fields) {
     let v = body[f.k]; v = v === '' || v == null ? null : v;
@@ -132,7 +134,7 @@ function clean(m, body, id = 0) {
       case 'int': { const n = Number(v); if (!Number.isInteger(n) || n < 0 || n > 1e9) throw bad(`${f.label} harus berupa bilangan bulat ≥ 0`); o[f.k] = n; break; }
       case 'email': { const e = str(v, 120); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw bad('Format email tidak valid'); o[f.k] = e; break; }
       case 'url': { const u = str(v, 300); if (!/^https?:\/\/\S+$/i.test(u)) throw bad(`${f.label} harus diawali http:// atau https://`); o[f.k] = u; break; }
-      case 'ref': { const n = Number(v); const [tb] = REF_TABLE[f.ref.mod]; if (!q1(`SELECT 1 FROM ${tb} WHERE id=?`, n)) throw bad(`${f.label} tidak ditemukan`); if (f.ref.mod === 'struktur' && id && n === id) throw bad('Atasan tidak boleh diri sendiri'); o[f.k] = n; break; }
+      case 'ref': { const n = Number(v); const [tb] = REF_TABLE[f.ref.mod]; if (!await q1(`SELECT 1 FROM ${tb} WHERE id=?`, n)) throw bad(`${f.label} tidak ditemukan`); if (f.ref.mod === 'struktur' && id && n === id) throw bad('Atasan tidak boleh diri sendiri'); o[f.k] = n; break; }
     }
   }
   for (const f of m.fields) if (f.t === 'date' || f.t === 'datetime') { /* urutan tanggal */ }
@@ -141,7 +143,7 @@ function clean(m, body, id = 0) {
   if (m.table === 'schedules' && o.end_at && o.end_at < o.start_at) throw bad('Waktu selesai tidak boleh sebelum waktu mulai');
   if (m.table === 'alumni' && o.start_year && o.end_year && o.end_year < o.start_year) throw bad('Tahun selesai tidak boleh sebelum tahun bergabung');
   if (m.table === 'org_members' && id && o.parent_id) { // cegah siklus
-    let p = o.parent_id; for (let i = 0; i < 50 && p; i++) { if (p === id) throw bad('Atasan menyebabkan siklus struktur'); p = q1('SELECT parent_id FROM org_members WHERE id=?', p)?.parent_id; }
+    let p = o.parent_id; for (let i = 0; i < 50 && p; i++) { if (p === id) throw bad('Atasan menyebabkan siklus struktur'); p = (await q1('SELECT parent_id FROM org_members WHERE id=?', p))?.parent_id; }
   }
   return o;
 }
@@ -152,12 +154,12 @@ const refSel = (m) => (m.table === 'org_members' ? [profilePhotoSel] : []).conca
 module.exports = function directories({ auth, idem }) {
   const r = express.Router();
   r.use(auth);
-  r.get('/meta', (req, res) => res.json(Object.fromEntries(Object.entries(MODS).map(([k, m]) => [k, { label: m.label, singular: m.singular, fields: m.fields, list: m.list, filters: m.filters, when: !!m.when, tree: !!m.tree, canWrite: m.write.includes(req.user.role) }]))));
+  r.get('/meta', async (req, res) => res.json(Object.fromEntries(Object.entries(MODS).map(([k, m]) => [k, { label: m.label, singular: m.singular, fields: m.fields, list: m.list, filters: m.filters, when: !!m.when, tree: !!m.tree, canWrite: m.write.includes(req.user.role) }]))));
   const mod = (req) => { const m = MODS[req.params.mod]; if (!m) throw new HttpError(404, 'Modul tidak ditemukan'); return m; };
   const writer = (req, m) => { if (!m.write.includes(req.user.role)) throw new HttpError(403, 'Anda tidak memiliki izin untuk tindakan ini'); };
 
-  r.get('/:mod/distinct/:k', (req, res) => { const m = mod(req); if (!m.fields.some((f) => f.k === req.params.k)) throw bad('Kolom tidak valid'); res.json(q(`SELECT DISTINCT ${req.params.k} v FROM ${m.table} WHERE ${req.params.k} IS NOT NULL AND ${req.params.k}<>'' ORDER BY 1`).map((x) => x.v)); });
-  r.get('/:mod', (req, res) => {
+  r.get('/:mod/distinct/:k', async (req, res) => { const m = mod(req); if (!m.fields.some((f) => f.k === req.params.k)) throw bad('Kolom tidak valid'); res.json((await q(`SELECT DISTINCT ${req.params.k} v FROM ${m.table} WHERE ${req.params.k} IS NOT NULL AND ${req.params.k}<>'' ORDER BY 1`)).map((x) => x.v)); });
+  r.get('/:mod', async (req, res) => {
     const m = mod(req); let w = 'WHERE 1=1'; const a = [];
     if (req.query.q) { w += ' AND (' + m.search.map((c) => `t.${c} LIKE ? ESCAPE '\\'`).join(' OR ') + ')'; m.search.forEach(() => a.push(like(req.query.q))); }
     for (const f of m.filters || []) if (req.query[f.k]) { w += ` AND t.${f.k}=?`; a.push(req.query[f.k]); }
@@ -169,28 +171,28 @@ module.exports = function directories({ auth, idem }) {
       if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.to || '')) { w += ` AND substr(t.${m.dateField},1,10)<=?`; a.push(req.query.to); }
     }
     const all = req.query.all === '1'; const limit = all ? 500 : Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 10)); const p = all ? 1 : Math.max(1, parseInt(req.query.page, 10) || 1);
-    const total = q1(`SELECT COUNT(*) c FROM ${m.table} t ${w}`, ...a).c;
-    const rows = q(`SELECT t.*${refSel(m).map((x) => ', ' + x).join('')} FROM ${m.table} t ${w} ORDER BY ${order.replace(/\b(start_at|start_date|event_date|period_label|batch|division|name)\b/g, 't.$1')} LIMIT ${limit} OFFSET ${(p - 1) * limit}`, ...a);
+    const total = (await q1(`SELECT COUNT(*) c FROM ${m.table} t ${w}`, ...a)).c;
+    const rows = await q(`SELECT t.*${refSel(m).map((x) => ', ' + x).join('')} FROM ${m.table} t ${w} ORDER BY ${order.replace(/\b(start_at|start_date|event_date|period_label|batch|division|name)\b/g, 't.$1')} LIMIT ${limit} OFFSET ${(p - 1) * limit}`, ...a);
     res.json({ rows, total, page: p, pages: Math.max(1, Math.ceil(total / limit)), limit });
   });
-  r.get('/:mod/:id', (req, res) => {
-    const m = mod(req); const row = q1(`SELECT t.*${refSel(m).map((x) => ', ' + x).join('')} FROM ${m.table} t WHERE t.id=?`, req.params.id); if (!row) throw new HttpError(404, 'Data tidak ditemukan');
+  r.get('/:mod/:id', async (req, res) => {
+    const m = mod(req); const row = await q1(`SELECT t.*${refSel(m).map((x) => ', ' + x).join('')} FROM ${m.table} t WHERE t.id=?`, req.params.id); if (!row) throw new HttpError(404, 'Data tidak ditemukan');
     res.json(row);
   });
-  r.post('/:mod', idem, (req, res) => {
-    const m = mod(req); writer(req, m); const d = clean(m, req.body); const t = nowStr(); const keys = m.fields.map((f) => f.k);
-    const out = tx(() => {
-      const code = nextCode(m.code);
-      const id = Number(run(`INSERT INTO ${m.table}(code,${keys.join(',')},created_by,created_at,updated_at) VALUES(?,${keys.map(() => '?').join(',')},?,?,?)`, code, ...keys.map((k) => d[k]), req.user.id, t, t).lastInsertRowid);
-      audit(req.user, 'BUAT', m.label.toLowerCase(), code, d[keys[0]], req.ip); return { id, code };
+  r.post('/:mod', idem, async (req, res) => {
+    const m = mod(req); writer(req, m); const d = await clean(m, req.body); const t = nowStr(); const keys = m.fields.map((f) => f.k);
+    const out = await tx(async () => {
+      const code = await nextCode(m.code);
+      const id = Number((await run(`INSERT INTO ${m.table}(code,${keys.join(',')},created_by,created_at,updated_at) VALUES(?,${keys.map(() => '?').join(',')},?,?,?)`, code, ...keys.map((k) => d[k]), req.user.id, t, t)).lastInsertRowid);
+      await audit(req.user, 'BUAT', m.label.toLowerCase(), code, d[keys[0]], req.ip); return { id, code };
     });
     res.status(201).json(out);
   });
-  r.put('/:mod/:id', (req, res) => {
-    const m = mod(req); writer(req, m); const cur = q1(`SELECT * FROM ${m.table} WHERE id=?`, req.params.id); if (!cur) throw new HttpError(404, 'Data tidak ditemukan');
-    const d = clean(m, req.body, cur.id); const keys = m.fields.map((f) => f.k);
-    run(`UPDATE ${m.table} SET ${keys.map((k) => k + '=?').join(',')}, updated_at=? WHERE id=?`, ...keys.map((k) => d[k]), nowStr(), cur.id);
-    audit(req.user, 'UBAH', m.label.toLowerCase(), cur.code, d[keys[0]], req.ip); res.json({ id: cur.id, code: cur.code });
+  r.put('/:mod/:id', async (req, res) => {
+    const m = mod(req); writer(req, m); const cur = await q1(`SELECT * FROM ${m.table} WHERE id=?`, req.params.id); if (!cur) throw new HttpError(404, 'Data tidak ditemukan');
+    const d = await clean(m, req.body, cur.id); const keys = m.fields.map((f) => f.k);
+    await run(`UPDATE ${m.table} SET ${keys.map((k) => k + '=?').join(',')}, updated_at=? WHERE id=?`, ...keys.map((k) => d[k]), nowStr(), cur.id);
+    await audit(req.user, 'UBAH', m.label.toLowerCase(), cur.code, d[keys[0]], req.ip); res.json({ id: cur.id, code: cur.code });
   });
   return r;
 };

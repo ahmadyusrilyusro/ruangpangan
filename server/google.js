@@ -17,9 +17,9 @@ module.exports = function googleRouter({ secret, startSession }) {
   const cookie = (req, n) => (req.headers.cookie || '').split(';').map((s) => s.trim().split('=')).find((p) => p[0] === n)?.[1];
   const fail = (res, msg) => { res.append('Set-Cookie', 'rp_oauth=; HttpOnly; SameSite=Lax; Path=/api/auth; Max-Age=0'); res.redirect('/login?login_error=' + encodeURIComponent(msg)); };
 
-  r.get('/auth/config', (req, res) => res.json({ google: enabled() }));
+  r.get('/auth/config', async (req, res) => res.json({ google: enabled() }));
 
-  r.get('/auth/google', (req, res) => {
+  r.get('/auth/google', async (req, res) => {
     if (!enabled()) return fail(res, 'Login Google belum dikonfigurasi');
     const state = b64u(crypto.randomBytes(24)), verifier = b64u(crypto.randomBytes(48)), nonce = b64u(crypto.randomBytes(16));
     const token = jwt.sign({ state, verifier, nonce }, secret, { expiresIn: '10m' });
@@ -44,9 +44,9 @@ module.exports = function googleRouter({ secret, startSession }) {
       const c = JSON.parse(Buffer.from(tok.id_token.split('.')[1], 'base64url').toString());
       if (!['https://accounts.google.com', 'accounts.google.com'].includes(c.iss) || c.aud !== process.env.GOOGLE_CLIENT_ID || c.exp * 1000 < Date.now() || c.nonce !== saved.nonce) return fail(res, 'Token Google tidak valid');
       if (!c.email || c.email_verified !== true) return fail(res, 'Email Google belum terverifikasi');
-      const u = q1('SELECT * FROM users WHERE lower(email)=? AND active=1', String(c.email).toLowerCase());
-      if (!u) { audit({ username: c.email }, 'LOGIN_GOOGLE_DITOLAK', 'user', c.email, 'Email belum terdaftar', req.ip); return fail(res, `Email ${c.email} belum terdaftar. Hubungi administrator.`); }
-      audit(u, 'LOGIN_GOOGLE', 'user', u.username, null, req.ip);
+      const u = await q1('SELECT * FROM users WHERE lower(email)=? AND active=1', String(c.email).toLowerCase());
+      if (!u) { await audit({ username: c.email }, 'LOGIN_GOOGLE_DITOLAK', 'user', c.email, 'Email belum terdaftar', req.ip); return fail(res, `Email ${c.email} belum terdaftar. Hubungi administrator.`); }
+      await audit(u, 'LOGIN_GOOGLE', 'user', u.username, null, req.ip);
       res.append('Set-Cookie', 'rp_oauth=; HttpOnly; SameSite=Lax; Path=/api/auth; Max-Age=0');
       startSession(req, res, u); res.redirect('/#/dashboard');
     } catch (e) { console.error('Google login error:', e.message); fail(res, 'Login Google gagal, coba lagi'); }

@@ -40,7 +40,7 @@ function toCSV(doc) {
 
 /* ---------- XLSX ---------- */
 async function toXLSX(doc) {
-  const wb = new ExcelJS.Workbook(); const s = getSettings();
+  const wb = new ExcelJS.Workbook(); const s = await getSettings();
   wb.creator = s.org_name; wb.created = new Date();
   const hdr = (row, fill = GREEN) => row.eachCell((c) => { c.font = { name: 'Poppins', bold: true, color: { argb: 'FFFFFFFF' }, size: 10 }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + fill.slice(1) } }; c.alignment = { vertical: 'middle', wrapText: true }; });
   const ws = wb.addWorksheet('Ringkasan', { views: [{ showGridLines: false }] });
@@ -77,8 +77,8 @@ const LOGO = path.join(__dirname, 'assets', 'logo.png');
 function logo(d, x, y, size) {
   d.roundedRect(x, y, size, size, 6).fill('#FFFFFF'); d.image(LOGO, x + 2, y + 2, { width: size - 4 });
 }
-function toPDF(doc) {
-  const s = getSettings();
+async function toPDF(doc) {
+  const s = await getSettings();
   const pdf = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 36, bufferPages: true, info: { Title: doc.title, Author: s.org_name } });
   pdf.registerFont('R', F(400)); pdf.registerFont('M', F(500)); pdf.registerFont('S', F(600)); pdf.registerFont('B', F(700));
   const chunks = []; pdf.on('data', (c) => chunks.push(c));

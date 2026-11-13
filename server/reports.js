@@ -43,33 +43,33 @@ const AVAIL = `b.approved=1 AND ${REM}>0.0005 AND (b.exp_date IS NULL OR b.exp_d
 const availCond = () => AVAIL.replace('__T__', todayStr());
 const n0 = (x) => x || 0;
 
-function sums(f) {
+async function sums(f) {
   const I = incBase(f), D = distBase(f), S = stockBase(f, `AND ${availCond()}`);
-  const inc = q1(`SELECT COUNT(DISTINCT i.id) trx, COUNT(*) items, ${ACC_KG} kg,
+  const inc = await q1(`SELECT COUNT(DISTINCT i.id) trx, COUNT(*) items, ${ACC_KG} kg,
       SUM(CASE WHEN ii.inspection!='Lulus' THEN ii.net_kg END) held_kg,
       SUM(CASE WHEN ii.inspection='Lulus' AND ii.net_kg IS NULL THEN 1 ELSE 0 END) no_kg ${I.from}`, ...I.a);
-  const dis = q1(`SELECT COUNT(DISTINCT d.id) trx, SUM(di.weight_kg) kg, COUNT(DISTINCT d.beneficiary_id) orgs,
+  const dis = await q1(`SELECT COUNT(DISTINCT d.id) trx, SUM(di.weight_kg) kg, COUNT(DISTINCT d.beneficiary_id) orgs,
       SUM(CASE WHEN di.weight_kg IS NULL THEN 1 ELSE 0 END) no_kg ${D.from}`, ...D.a);
-  const reach = q1(`SELECT SUM(people) cum FROM (SELECT DISTINCT d.id, d.people_count people ${D.from})`, ...D.a);
-  const ben = q1(`SELECT SUM(est_people) est, SUM(verified_people) ver, SUM(CASE WHEN verified_people IS NOT NULL THEN 1 ELSE 0 END) nver FROM beneficiaries WHERE id IN (SELECT DISTINCT d.beneficiary_id ${D.from})`, ...D.a);
-  const inv = q1(`SELECT SUM(${REM}*b.kg_per_unit) kg, COUNT(*) batches ${S.from}`, ...S.a);
-  const near = nearBase(f);
+  const reach = await q1(`SELECT SUM(people) cum FROM (SELECT DISTINCT d.id, d.people_count people ${D.from})`, ...D.a);
+  const ben = await q1(`SELECT SUM(est_people) est, SUM(verified_people) ver, SUM(CASE WHEN verified_people IS NOT NULL THEN 1 ELSE 0 END) nver FROM beneficiaries WHERE id IN (SELECT DISTINCT d.beneficiary_id ${D.from})`, ...D.a);
+  const inv = await q1(`SELECT SUM(${REM}*b.kg_per_unit) kg, COUNT(*) batches ${S.from}`, ...S.a);
+  const near = await nearBase(f);
   return { inc, dis, reach, ben, inv, near };
 }
-function nearBase(f) {
-  const s = getSettings(); const today = todayStr(); const nearDate = addDays(today, parseInt(s.near_exp_days, 10) || 3);
+async function nearBase(f) {
+  const s = await getSettings(); const today = todayStr(); const nearDate = addDays(today, parseInt(s.near_exp_days, 10) || 3);
   const S = stockBase(f, `AND b.approved=1 AND ${REM}>0.0005 AND b.exp_date IS NOT NULL AND b.exp_date>='${today}' AND b.exp_date<='${nearDate}'`);
-  return q1(`SELECT COUNT(*) batches, SUM(${REM}*b.kg_per_unit) kg ${S.from}`, ...S.a);
+  return await q1(`SELECT COUNT(*) batches, SUM(${REM}*b.kg_per_unit) kg ${S.from}`, ...S.a);
 }
 
 /* ---------- capaian kumulatif: rekap resmi s.d. cutoff + transaksi aplikasi sesudahnya ---------- */
 const parseId = (v) => { const t = String(v ?? '').trim(); return { n: parseFloat(t.replace('+', '').replace(/\./g, '').replace(',', '.')) || 0, plus: t.endsWith('+') }; };
-function cumulative() {
-  const h = getSettings(); const cut = /^\d{4}-\d{2}-\d{2}$/.test(h.hist_cutoff) ? h.hist_cutoff : '2026-10-31';
-  const kg = q1("SELECT SUM(ii.net_kg) v FROM incoming_items ii JOIN incoming i ON i.id=ii.incoming_id WHERE i.status='Selesai' AND ii.inspection='Lulus' AND substr(i.received_at,1,10)>?", cut).v || 0;
-  const d = q1("SELECT SUM(portions) portions, SUM(people_count) people, COUNT(*) trx FROM distributions WHERE status='Selesai' AND substr(dist_at,1,10)>?", cut);
-  const newProjects = q1("SELECT COUNT(*) c FROM projects WHERE status<>'Dibatalkan' AND start_date>?", cut).c;
-  const newPartners = q1('SELECT COUNT(*) c FROM partners WHERE substr(created_at,1,10)>?', cut).c;
+async function cumulative() {
+  const h = await getSettings(); const cut = /^\d{4}-\d{2}-\d{2}$/.test(h.hist_cutoff) ? h.hist_cutoff : '2026-10-31';
+  const kg = (await q1("SELECT SUM(ii.net_kg) v FROM incoming_items ii JOIN incoming i ON i.id=ii.incoming_id WHERE i.status='Selesai' AND ii.inspection='Lulus' AND substr(i.received_at,1,10)>?", cut)).v || 0;
+  const d = await q1("SELECT SUM(portions) portions, SUM(people_count) people, COUNT(*) trx FROM distributions WHERE status='Selesai' AND substr(dist_at,1,10)>?", cut);
+  const newProjects = (await q1("SELECT COUNT(*) c FROM projects WHERE status<>'Dibatalkan' AND start_date>?", cut)).c;
+  const newPartners = (await q1('SELECT COUNT(*) c FROM partners WHERE substr(created_at,1,10)>?', cut)).c;
   const fC = parseFloat(h.factor_co2e) || 0, fR = parseFloat(h.factor_rupiah) || 0; const B = (k) => parseId(h['hist_' + k]);
   const r0 = (x) => Math.round(x), r1 = (x) => Math.round(x * 10) / 10;
   return { cutoff: cut, period: h.hist_period, title: h.hist_title, live: { kg: r1(kg), portions: d.portions || 0, people: d.people || 0, partners: newPartners, projects: newProjects, dist_trx: d.trx },
@@ -87,17 +87,17 @@ function buckets(f) {
     while (y < ey || (y === ey && m <= em)) { out.push(`${y}-${String(m).padStart(2, '0')}`); if (++m > 12) { m = 1; y++; } } }
   return { month, keys: out };
 }
-function dashboard(f) {
-  const S = sums(f); const B = buckets(f); const len = B.month ? 7 : 10;
+async function dashboard(f) {
+  const S = await sums(f); const B = buckets(f); const len = B.month ? 7 : 10;
   const I = incBase(f), D = distBase(f);
-  const incT = Object.fromEntries(q(`SELECT substr(i.received_at,1,${len}) k, ${ACC_KG} kg ${I.from} GROUP BY k`, ...I.a).map((r) => [r.k, r.kg]));
-  const disT = Object.fromEntries(q(`SELECT substr(d.dist_at,1,${len}) k, SUM(di.weight_kg) kg ${D.from} GROUP BY k`, ...D.a).map((r) => [r.k, r.kg]));
-  const cat = q(`SELECT f.category label, ${ACC_KG} kg, COUNT(*) items ${I.from} GROUP BY f.category ORDER BY kg DESC`, ...I.a);
-  const benCat = q(`SELECT be.category label, SUM(di.weight_kg) kg ${D.from} GROUP BY be.category ORDER BY kg DESC`, ...D.a);
-  const partners = q(`SELECT p.name label, ${ACC_KG} kg ${I.from} GROUP BY p.id ORDER BY kg DESC LIMIT 10`, ...I.a);
+  const incT = Object.fromEntries((await q(`SELECT substr(i.received_at,1,${len}) k, ${ACC_KG} kg ${I.from} GROUP BY k`, ...I.a)).map((r) => [r.k, r.kg]));
+  const disT = Object.fromEntries((await q(`SELECT substr(d.dist_at,1,${len}) k, SUM(di.weight_kg) kg ${D.from} GROUP BY k`, ...D.a)).map((r) => [r.k, r.kg]));
+  const cat = await q(`SELECT f.category label, ${ACC_KG} kg, COUNT(*) items ${I.from} GROUP BY f.category ORDER BY kg DESC NULLS LAST`, ...I.a);
+  const benCat = await q(`SELECT be.category label, SUM(di.weight_kg) kg ${D.from} GROUP BY be.category ORDER BY kg DESC NULLS LAST`, ...D.a);
+  const partners = await q(`SELECT p.name label, ${ACC_KG} kg ${I.from} GROUP BY p.id ORDER BY kg DESC NULLS LAST LIMIT 10`, ...I.a);
   const rescued = r3(n0(S.inc.kg)), dist = r3(n0(S.dis.kg));
-  const activePartners = f.partner ? q1("SELECT COUNT(*) c FROM partners WHERE id=? AND status='Aktif'", f.partner).c : q1("SELECT COUNT(*) c FROM partners WHERE status='Aktif'").c;
-  const bens = f.beneficiary ? q1("SELECT COUNT(*) c FROM beneficiaries WHERE id=? AND status='Aktif'", f.beneficiary).c : q1("SELECT COUNT(*) c FROM beneficiaries WHERE status='Aktif'").c;
+  const activePartners = f.partner ? (await q1("SELECT COUNT(*) c FROM partners WHERE id=? AND status='Aktif'", f.partner)).c : (await q1("SELECT COUNT(*) c FROM partners WHERE status='Aktif'")).c;
+  const bens = f.beneficiary ? (await q1("SELECT COUNT(*) c FROM beneficiaries WHERE id=? AND status='Aktif'", f.beneficiary)).c : (await q1("SELECT COUNT(*) c FROM beneficiaries WHERE status='Aktif'")).c;
   return {
     period: { from: f.from, to: f.to, granularity: B.month ? 'bulan' : 'hari' },
     kpi: { rescued_kg: rescued, distributed_kg: dist, inventory_kg: r3(n0(S.inv.kg)), inventory_batches: S.inv.batches,
@@ -106,7 +106,7 @@ function dashboard(f) {
     trend: { labels: B.keys, incoming: B.keys.map((k) => r3(n0(incT[k]))), distributed: B.keys.map((k) => r3(n0(disT[k]))) },
     categories: cat.map((r) => ({ label: r.label, kg: r3(n0(r.kg)) })), by_beneficiary_category: benCat.map((r) => ({ label: r.label, kg: r3(n0(r.kg)) })),
     by_partner: partners.map((r) => ({ label: r.label, kg: r3(n0(r.kg)) })),
-    notes: { incoming_no_kg: n0(S.inc.no_kg), dist_no_kg: n0(S.dis.no_kg) }, cumulative: cumulative(),
+    notes: { incoming_no_kg: n0(S.inc.no_kg), dist_no_kg: n0(S.dis.no_kg) }, cumulative: await cumulative(),
   };
 }
 
@@ -115,12 +115,12 @@ const col = (key, label, type = 'text') => ({ key, label, type });
 const kgR = (rows, ...keys) => rows.map((r) => { const o = { ...r }; for (const k of keys) o[k] = r3(n0(o[k])); return o; });
 const monthKey = (len = 7) => len;
 
-function incomingReport(f) {
-  const I = incBase(f); const S = sums(f);
-  const byPartner = kgR(q(`SELECT p.name name, COUNT(DISTINCT i.id) trx, COUNT(*) items, ${ACC_KG} kg ${I.from} GROUP BY p.id ORDER BY kg DESC`, ...I.a), 'kg');
-  const byCat = kgR(q(`SELECT f.category name, COUNT(*) items, ${ACC_KG} kg ${I.from} GROUP BY f.category ORDER BY kg DESC`, ...I.a), 'kg');
-  const byMonth = kgR(q(`SELECT substr(i.received_at,1,7) name, COUNT(DISTINCT i.id) trx, ${ACC_KG} kg ${I.from} GROUP BY 1 ORDER BY 1`, ...I.a), 'kg');
-  const detail = q(`SELECT i.code, i.received_at, p.name partner, f.name food, f.category, ii.qty, ii.unit, ii.net_kg kg, ii.exp_date, ii.condition, ii.inspection ${I.from} ORDER BY i.received_at DESC, i.id DESC`, ...I.a);
+async function incomingReport(f) {
+  const I = incBase(f); const S = await sums(f);
+  const byPartner = kgR(await q(`SELECT p.name name, COUNT(DISTINCT i.id) trx, COUNT(*) items, ${ACC_KG} kg ${I.from} GROUP BY p.id ORDER BY kg DESC NULLS LAST`, ...I.a), 'kg');
+  const byCat = kgR(await q(`SELECT f.category name, COUNT(*) items, ${ACC_KG} kg ${I.from} GROUP BY f.category ORDER BY kg DESC NULLS LAST`, ...I.a), 'kg');
+  const byMonth = kgR(await q(`SELECT substr(i.received_at,1,7) name, COUNT(DISTINCT i.id) trx, ${ACC_KG} kg ${I.from} GROUP BY 1 ORDER BY 1`, ...I.a), 'kg');
+  const detail = await q(`SELECT i.code, i.received_at, p.name partner, f.name food, f.category, ii.qty, ii.unit, ii.net_kg kg, ii.exp_date, ii.condition, ii.inspection ${I.from} ORDER BY i.received_at DESC, i.id DESC`, ...I.a);
   return { title: 'Laporan Penerimaan Surplus', summary: [
     { label: 'Total makanan diterima (lulus inspeksi)', value: r3(n0(S.inc.kg)), type: 'kg' }, { label: 'Jumlah transaksi penerimaan', value: S.inc.trx, type: 'num' },
     { label: 'Jumlah item makanan', value: S.inc.items, type: 'num' }, { label: 'Ditahan / tidak lulus (kg)', value: r3(n0(S.inc.held_kg)), type: 'kg' },
@@ -131,13 +131,13 @@ function incomingReport(f) {
     { title: 'Tren Penerimaan per Bulan', chart: { type: 'line', label: 'name', value: 'kg' }, columns: [col('name', 'Bulan', 'month'), col('trx', 'Transaksi', 'num'), col('kg', 'Berat (kg)', 'kg')], rows: byMonth },
     { title: 'Rincian Penerimaan', columns: [col('code', 'ID Transaksi'), col('received_at', 'Waktu', 'datetime'), col('partner', 'Mitra'), col('food', 'Makanan'), col('category', 'Kategori'), col('qty', 'Jumlah', 'num'), col('unit', 'Satuan'), col('kg', 'Berat (kg)', 'kg'), col('exp_date', 'Kedaluwarsa', 'date'), col('condition', 'Kondisi'), col('inspection', 'Inspeksi')], rows: detail }] };
 }
-function distributionReport(f) {
-  const D = distBase(f); const S = sums(f);
-  const byBen = kgR(q(`SELECT be.name name, be.category category, COUNT(DISTINCT d.id) trx, SUM(di.weight_kg) kg ${D.from} GROUP BY be.id ORDER BY kg DESC`, ...D.a), 'kg');
-  const byLoc = kgR(q(`SELECT d.location name, COUNT(DISTINCT d.id) trx, SUM(di.weight_kg) kg ${D.from} GROUP BY d.location ORDER BY kg DESC`, ...D.a), 'kg');
-  const byCat = kgR(q(`SELECT f.category name, SUM(di.weight_kg) kg ${D.from} GROUP BY f.category ORDER BY kg DESC`, ...D.a), 'kg');
-  const byMonth = kgR(q(`SELECT substr(d.dist_at,1,7) name, COUNT(DISTINCT d.id) trx, SUM(di.weight_kg) kg ${D.from} GROUP BY 1 ORDER BY 1`, ...D.a), 'kg');
-  const detail = q(`SELECT d.code, d.dist_at, be.name beneficiary, d.location, f.name food, b.code batch, di.qty, di.unit, di.weight_kg kg, d.people_count people, d.method ${D.from} ORDER BY d.dist_at DESC, d.id DESC`, ...D.a);
+async function distributionReport(f) {
+  const D = distBase(f); const S = await sums(f);
+  const byBen = kgR(await q(`SELECT be.name name, be.category category, COUNT(DISTINCT d.id) trx, SUM(di.weight_kg) kg ${D.from} GROUP BY be.id ORDER BY kg DESC NULLS LAST`, ...D.a), 'kg');
+  const byLoc = kgR(await q(`SELECT d.location name, COUNT(DISTINCT d.id) trx, SUM(di.weight_kg) kg ${D.from} GROUP BY d.location ORDER BY kg DESC NULLS LAST`, ...D.a), 'kg');
+  const byCat = kgR(await q(`SELECT f.category name, SUM(di.weight_kg) kg ${D.from} GROUP BY f.category ORDER BY kg DESC NULLS LAST`, ...D.a), 'kg');
+  const byMonth = kgR(await q(`SELECT substr(d.dist_at,1,7) name, COUNT(DISTINCT d.id) trx, SUM(di.weight_kg) kg ${D.from} GROUP BY 1 ORDER BY 1`, ...D.a), 'kg');
+  const detail = await q(`SELECT d.code, d.dist_at, be.name beneficiary, d.location, f.name food, b.code batch, di.qty, di.unit, di.weight_kg kg, d.people_count people, d.method ${D.from} ORDER BY d.dist_at DESC, d.id DESC`, ...D.a);
   return { title: 'Laporan Distribusi Surplus', summary: [
     { label: 'Total makanan didistribusikan', value: r3(n0(S.dis.kg)), type: 'kg' }, { label: 'Jumlah transaksi distribusi', value: S.dis.trx, type: 'num' },
     { label: 'Jumlah penerima manfaat (organisasi)', value: S.dis.orgs, type: 'num' }, { label: 'Baris distribusi tanpa data berat', value: n0(S.dis.no_kg), type: 'num' }],
@@ -148,19 +148,19 @@ function distributionReport(f) {
     { title: 'Tren Distribusi per Bulan', chart: { type: 'line', label: 'name', value: 'kg' }, columns: [col('name', 'Bulan', 'month'), col('trx', 'Transaksi', 'num'), col('kg', 'Berat (kg)', 'kg')], rows: byMonth },
     { title: 'Rincian Distribusi', columns: [col('code', 'ID Transaksi'), col('dist_at', 'Waktu', 'datetime'), col('beneficiary', 'Penerima'), col('location', 'Lokasi'), col('food', 'Makanan'), col('batch', 'Batch'), col('qty', 'Jumlah', 'num'), col('unit', 'Satuan'), col('kg', 'Berat (kg)', 'kg'), col('people', 'Individu', 'num'), col('method', 'Metode')], rows: detail }] };
 }
-function inventoryReport(f) {
-  const S = stockBase(f); const A = stockBase(f, `AND ${availCond()}`); const st = statusSql('b');
-  const s = getSettings(); const today = todayStr(); const nearDate = addDays(today, parseInt(s.near_exp_days, 10) || 3);
+async function inventoryReport(f) {
+  const S = stockBase(f); const A = stockBase(f, `AND ${availCond()}`); const st = await statusSql('b');
+  const s = await getSettings(); const today = todayStr(); const nearDate = addDays(today, parseInt(s.near_exp_days, 10) || 3);
   const sel = `SELECT b.code batch, f.name food, f.category, p.name partner, b.received_at, b.exp_date, b.initial_qty initial, b.distributed_qty distributed, ${REM} remaining, b.unit, ${REM}*b.kg_per_unit kg, ${st} status`;
-  const byCat = kgR(q(`SELECT f.category name, COUNT(*) batches, SUM(${REM}*b.kg_per_unit) kg ${A.from} GROUP BY f.category ORDER BY kg DESC`, ...A.a), 'kg');
-  const byPartner = kgR(q(`SELECT p.name name, COUNT(*) batches, SUM(${REM}*b.kg_per_unit) kg ${A.from} GROUP BY p.id ORDER BY kg DESC`, ...A.a), 'kg');
-  const byBatch = kgR(q(`${sel} ${S.from} AND ${REM}>0.0005 ORDER BY b.exp_date IS NULL, b.exp_date, b.received_at`, ...S.a), 'kg', 'remaining');
-  const near = kgR(q(`${sel} ${S.from} AND b.approved=1 AND ${REM}>0.0005 AND b.exp_date>='${today}' AND b.exp_date<='${nearDate}' ORDER BY b.exp_date`, ...S.a), 'kg', 'remaining');
-  const exp = kgR(q(`${sel} ${S.from} AND b.approved=1 AND ${REM}>0.0005 AND b.exp_date<'${today}' ORDER BY b.exp_date`, ...S.a), 'kg', 'remaining');
+  const byCat = kgR(await q(`SELECT f.category name, COUNT(*) batches, SUM(${REM}*b.kg_per_unit) kg ${A.from} GROUP BY f.category ORDER BY kg DESC NULLS LAST`, ...A.a), 'kg');
+  const byPartner = kgR(await q(`SELECT p.name name, COUNT(*) batches, SUM(${REM}*b.kg_per_unit) kg ${A.from} GROUP BY p.id ORDER BY kg DESC NULLS LAST`, ...A.a), 'kg');
+  const byBatch = kgR(await q(`${sel} ${S.from} AND ${REM}>0.0005 ORDER BY b.exp_date IS NULL, b.exp_date, b.received_at`, ...S.a), 'kg', 'remaining');
+  const near = kgR(await q(`${sel} ${S.from} AND b.approved=1 AND ${REM}>0.0005 AND b.exp_date>='${today}' AND b.exp_date<='${nearDate}' ORDER BY b.exp_date`, ...S.a), 'kg', 'remaining');
+  const exp = kgR(await q(`${sel} ${S.from} AND b.approved=1 AND ${REM}>0.0005 AND b.exp_date<'${today}' ORDER BY b.exp_date`, ...S.a), 'kg', 'remaining');
   const adjA = []; let w = 'WHERE substr(a.created_at,1,10) BETWEEN ? AND ?'; adjA.push(f.from, f.to);
   if (f.partner) { w += ' AND b.partner_id=?'; adjA.push(f.partner); } if (f.category) { w += ' AND fo.category=?'; adjA.push(f.category); }
-  const adj = q(`SELECT a.created_at date, b.code batch, fo.name food, a.type, a.qty, b.unit, a.weight_kg kg, a.reason, a.username FROM inventory_adjustments a JOIN batches b ON b.id=a.batch_id JOIN foods fo ON fo.id=b.food_id ${w} ORDER BY a.created_at DESC`, ...adjA);
-  const sm = sums(f); const lossKg = adj.reduce((t, r) => t + n0(r.kg), 0);
+  const adj = await q(`SELECT a.created_at date, b.code batch, fo.name food, a.type, a.qty, b.unit, a.weight_kg kg, a.reason, a.username FROM inventory_adjustments a JOIN batches b ON b.id=a.batch_id JOIN foods fo ON fo.id=b.food_id ${w} ORDER BY a.created_at DESC`, ...adjA);
+  const sm = await sums(f); const lossKg = adj.reduce((t, r) => t + n0(r.kg), 0);
   const cols = [col('batch', 'Batch'), col('food', 'Makanan'), col('partner', 'Mitra'), col('exp_date', 'Kedaluwarsa', 'date'), col('remaining', 'Sisa', 'num'), col('unit', 'Satuan'), col('kg', 'Sisa (kg)', 'kg'), col('status', 'Status')];
   return { title: 'Laporan Stok Persediaan', summary: [
     { label: 'Stok tersedia (kg)', value: r3(n0(sm.inv.kg)), type: 'kg' }, { label: 'Batch tersedia', value: sm.inv.batches, type: 'num' },
@@ -174,22 +174,22 @@ function inventoryReport(f) {
     { title: 'Kedaluwarsa (perlu penyesuaian)', columns: cols, rows: exp },
     { title: 'Kerugian dan Penyesuaian Stok', columns: [col('date', 'Waktu', 'datetime'), col('batch', 'Batch'), col('food', 'Makanan'), col('type', 'Jenis'), col('qty', 'Jumlah', 'num'), col('unit', 'Satuan'), col('kg', 'Berat (kg)', 'kg'), col('reason', 'Alasan'), col('username', 'Oleh')], rows: adj }] };
 }
-function histRows() {
-  const h = getSettings();
+async function histRows() {
+  const h = await getSettings();
   return [['Output', 'Project dijalankan', h.hist_projects, 'project'], ['Output', 'Relawan bergabung', h.hist_volunteers, 'relawan'], ['Output', 'Mitra kolaborasi', h.hist_partners, 'mitra'],
     ['Outcome', 'Porsi makanan dibagikan & diselamatkan', h.hist_portions, 'porsi'], ['Outcome', 'Penerima manfaat', h.hist_people, 'orang'], ['Outcome', 'Berat makanan diselamatkan', h.hist_kg, 'kg'],
     ['Outcome', 'Emisi CO₂ dicegah', h.hist_co2e, 'kg CO₂e'], ['Outcome', 'Estimasi rupiah diselamatkan', 'Rp' + h.hist_rupiah, 'juta']].map(([g, n, v, u]) => ({ name: `${g}: ${n}`, value: v, unit: u }));
 }
-function impactReport(f) {
-  const S = sums(f); const D = distBase(f);
+async function impactReport(f) {
+  const S = await sums(f); const D = distBase(f);
   const rescued = r3(n0(S.inc.kg)), dist = r3(n0(S.dis.kg));
-  const byBen = q(`SELECT be.category name, COUNT(DISTINCT be.id) orgs, SUM(di.weight_kg) kg ${D.from} GROUP BY be.category ORDER BY kg DESC`, ...D.a);
-  const orgs = q(`SELECT DISTINCT be.id, be.est_people est, be.verified_people ver ${D.from}`, ...D.a);
-  const estByCat = Object.fromEntries(q(`SELECT cat name, SUM(est_people) est FROM (SELECT DISTINCT be.id, be.category cat, be.est_people ${D.from}) GROUP BY cat`, ...D.a).map((r) => [r.name, r.est]));
+  const byBen = await q(`SELECT be.category name, COUNT(DISTINCT be.id) orgs, SUM(di.weight_kg) kg ${D.from} GROUP BY be.category ORDER BY kg DESC NULLS LAST`, ...D.a);
+  const orgs = await q(`SELECT DISTINCT be.id, be.est_people est, be.verified_people ver ${D.from}`, ...D.a);
+  const estByCat = Object.fromEntries((await q(`SELECT cat name, SUM(est_people) est FROM (SELECT DISTINCT be.id, be.category cat, be.est_people ${D.from}) x GROUP BY cat`, ...D.a)).map((r) => [r.name, r.est]));
   const rate = rescued > 0 ? r3(dist / rescued * 100) : 0;
   return { title: 'Laporan Dampak Food Rescue', summary: [
     { label: 'Total Food Rescued (kg)', value: rescued, type: 'kg', accent: true }, { label: 'Total Food Distributed (kg)', value: dist, type: 'kg', accent: true },
-    { label: 'Sisa Persediaan Saat Ini (kg)', value: r3(n0(S.inv.kg)), type: 'kg' }, { label: 'Mitra Aktif', value: q1("SELECT COUNT(*) c FROM partners WHERE status='Aktif'").c, type: 'num' },
+    { label: 'Sisa Persediaan Saat Ini (kg)', value: r3(n0(S.inv.kg)), type: 'kg' }, { label: 'Mitra Aktif', value: (await q1("SELECT COUNT(*) c FROM partners WHERE status='Aktif'")).c, type: 'num' },
     { label: 'Organisasi Penerima Manfaat (pada periode)', value: S.dis.orgs, type: 'num' },
     { label: 'Estimasi Individu Terjangkau (per organisasi dihitung sekali)', value: n0(S.ben.est), type: 'num', accent: true },
     { label: 'Individu Terverifikasi Unik', value: n0(S.ben.ver), type: 'num', accent: true },
@@ -201,18 +201,18 @@ function impactReport(f) {
     'Metrik lingkungan (CO₂e) dan estimasi rupiah hanya tampil pada Capaian Historis resmi yang diinput manual oleh administrator; aplikasi tidak menghitungnya sendiri dari data transaksi karena belum ada metodologi konversi terdokumentasi.',
     `Kualitas data: ${n0(S.inc.no_kg)} item penerimaan dan ${n0(S.dis.no_kg)} baris distribusi belum memiliki data berat (kg) sehingga tidak masuk agregasi kilogram.`],
   sections: [
-    { title: `Capaian Historis Resmi (${getSettings().hist_period})`, columns: [col('name', 'Indikator'), col('value', 'Capaian'), col('unit', 'Satuan')], rows: histRows() },
+    { title: `Capaian Historis Resmi (${(await getSettings()).hist_period})`, columns: [col('name', 'Indikator'), col('value', 'Capaian'), col('unit', 'Satuan')], rows: await histRows() },
     { title: 'Dampak per Kategori Penerima Manfaat', chart: { type: 'bar', label: 'name', value: 'kg' }, columns: [col('name', 'Kategori Penerima'), col('orgs', 'Organisasi', 'num'), col('est', 'Estimasi Individu', 'num'), col('kg', 'Berat (kg)', 'kg')],
       rows: byBen.map((r) => ({ ...r, kg: r3(n0(r.kg)), est: n0(estByCat[r.name]) })) },
     { title: 'Kontribusi Mitra terhadap Dampak', columns: [col('name', 'Mitra'), col('kg', 'Berat Diselamatkan (kg)', 'kg')],
-      rows: kgR(q(`SELECT p.name name, ${ACC_KG} kg ${incBase(f).from} GROUP BY p.id ORDER BY kg DESC`, ...incBase(f).a), 'kg') }] };
+      rows: kgR(await q(`SELECT p.name name, ${ACC_KG} kg ${incBase(f).from} GROUP BY p.id ORDER BY kg DESC NULLS LAST`, ...incBase(f).a), 'kg') }] };
 }
-function rekapReport(f) {
+async function rekapReport(f) {
   const a = [f.from, f.to]; let w = "i.status='Selesai' AND substr(i.received_at,1,10) BETWEEN ? AND ?";
   if (f.partner) { w += ' AND i.partner_id=?'; a.push(f.partner); }
   if (f.category) { w += ' AND fo.category=?'; a.push(f.category); }
   if (f.beneficiary) { w += ' AND d.beneficiary_id=?'; a.push(f.beneficiary); }
-  const rows = q(`SELECT i.code in_code, i.received_at, p.name partner, fo.name food, ii.qty in_qty, ii.unit, ii.net_kg in_kg, ii.exp_date, ii.inspection, b.code batch,
+  const rows = await q(`SELECT i.code in_code, i.received_at, p.name partner, fo.name food, ii.qty in_qty, ii.unit, ii.net_kg in_kg, ii.exp_date, ii.inspection, b.code batch,
       d.code out_code, d.dist_at, be.name beneficiary, d.location, di.qty out_qty, di.weight_kg out_kg, d.people_count people, i.drive_url in_link, d.drive_url out_link
     FROM incoming_items ii JOIN incoming i ON i.id=ii.incoming_id JOIN partners p ON p.id=i.partner_id JOIN foods fo ON fo.id=ii.food_id JOIN batches b ON b.incoming_item_id=ii.id
     LEFT JOIN distribution_items di ON di.batch_id=b.id AND EXISTS(SELECT 1 FROM distributions x WHERE x.id=di.distribution_id AND x.status='Selesai')
