@@ -26,11 +26,12 @@ const MODS = {
       T('event_date', 'Tanggal', 'date', { req: 1 }), T('end_date', 'Tanggal selesai', 'date'), T('location', 'Lokasi', 'text', { max: 200 }), T('organizer', 'Penyelenggara', 'text', { max: 150 }),
       T('participants', 'Jumlah peserta', 'int'), T('project_id', 'Project terkait', 'ref', { ref: { mod: 'project' } }), T('doc_url', 'Tautan dokumentasi', 'url', { max: 300 }), T('description', 'Deskripsi', 'longtext', { full: 1 })],
     list: ['code', 'name', 'event_type', 'event_date', 'location', 'participants', 'status'], filters: [{ k: 'event_type' }, { k: 'status' }] },
-  struktur: { table: 'org_members', code: 'STR', label: 'Struktur Organisasi', singular: 'Anggota', write: ['admin'], search: ['name', 'position', 'division'], order: 'division, name', tree: true,
-    fields: [T('name', 'Nama', 'text', { req: 1, max: 120 }), T('position', 'Jabatan', 'text', { req: 1, max: 120 }), T('division', 'Divisi / bidang', 'text', { max: 100 }),
-      T('parent_id', 'Atasan langsung', 'ref', { ref: { mod: 'struktur' } }), T('period', 'Periode', 'text', { max: 30, hint: 'mis. 2025–2026' }), T('phone', 'Telepon', 'text', { max: 30 }), T('email', 'Email', 'email', { max: 120 }),
+  struktur: { table: 'org_members', code: 'STR', label: 'Struktur Organisasi', singular: 'Anggota', write: ['admin'], search: ['name', 'position', 'division', 'team'], order: 'sort_no, id',
+    fields: [T('name', 'Nama', 'text', { req: 1, max: 120 }), T('org', 'Struktur', 'enum', { opts: ['Yayasan', 'Ruang Pangan'], req: 1 }), T('position', 'Jabatan', 'text', { req: 1, max: 120, hint: 'mis. Ketua Pembina, President, Vice President, Team Leader, Anggota' }),
+      T('division', 'Divisi / bidang', 'text', { max: 100, hint: 'Ruang Pangan: bidang Vice President, mis. Social Impact' }), T('team', 'Tim', 'text', { max: 100 }), T('period', 'Kepengurusan / periode', 'text', { max: 40, hint: 'mis. Aksanara 2026/2027' }),
+      T('member_type', 'Jenis keanggotaan (Yayasan)', 'enum', { opts: ['Anggota Tetap', 'Anggota Luar Biasa'] }), T('sort_no', 'Urutan tampil', 'int'), T('phone', 'Telepon', 'text', { max: 30 }), T('email', 'Email', 'email', { max: 120 }),
       T('status', 'Status', 'enum', { opts: ['Aktif', 'Nonaktif'], def: 'Aktif', req: 1 }), T('notes', 'Catatan', 'longtext', { full: 1 })],
-    list: ['code', 'name', 'position', 'division', 'parent_id', 'period', 'status'], filters: [{ k: 'status' }, { k: 'division', distinct: 1 }] },
+    list: ['code', 'name', 'position', 'division', 'team', 'period', 'status'], filters: [{ k: 'org' }, { k: 'period', distinct: 1 }, { k: 'status' }] },
   kepengurusan: { table: 'leadership', code: 'KPG', label: 'Riwayat Kepengurusan', singular: 'Riwayat', write: ['admin'], search: ['person_name', 'position', 'division', 'period_label'], order: 'period_label DESC, id',
     fields: [T('period_label', 'Periode kepengurusan', 'text', { req: 1, max: 30, hint: 'mis. 2024–2025' }), T('person_name', 'Nama', 'text', { req: 1, max: 120 }), T('position', 'Jabatan', 'text', { req: 1, max: 120 }), T('division', 'Divisi / bidang', 'text', { max: 100 }),
       T('start_date', 'Tanggal mulai', 'date'), T('end_date', 'Tanggal berakhir', 'date'), T('notes', 'Catatan', 'longtext', { full: 1 })],
@@ -55,7 +56,34 @@ for (const m of Object.values(MODS)) {
     created_by INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`);
   const df = m.dateField || m.fields.find((f) => f.t === 'date')?.k; if (df) db.exec(`CREATE INDEX IF NOT EXISTS ix_${m.table}_date ON ${m.table}(${df})`);
 }
-for (const m of Object.values(MODS)) for (const f of m.fields) if (f.t === 'enum') f.opts = f.opts;
+for (const m of Object.values(MODS)) { // migrasi: tambah kolom baru pada tabel lama
+  const have = new Set(db.prepare(`PRAGMA table_info(${m.table})`).all().map((c) => c.name));
+  for (const f of m.fields) if (!have.has(f.k)) db.exec(`ALTER TABLE ${m.table} ADD COLUMN ${f.k} ${sqlType(f.t)}`);
+}
+
+/* ---- data awal struktur organisasi (dari bagan resmi); hanya jika tabel masih kosong ---- */
+function seedOrg() {
+  if (q1('SELECT COUNT(*) c FROM org_members').c) return;
+  const ts = nowStr(); let n = 0;
+  const add = (org, name, position, o = {}) => { n++; const code = nextCode('STR');
+    run('INSERT INTO org_members(code,name,org,position,division,team,period,sort_no,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)', code, name, org, position, o.division || null, o.team || null, o.period || null, n, 'Aktif', ts, ts); };
+  // Yayasan Harmoni Dampak Lestari Indonesia
+  for (const [grp, names] of [['Ketua Pembina', ['Ahyarudin', 'Reza Latansya', 'Elci Oktaria']], ['Ketua Pengawas', ['Azzahra Sefta S', 'Denis Anelka', 'Muhammad Rian']],
+    ['Ketua Pengurus', ['Ahmad Yusril', 'Jovanca Imtinan']], ['Sekretaris', ['Salsabila Maharani', 'Stevani Fifi']], ['Bendahara', ['Arini Dzuriati', 'Arum Zahara']]])
+    for (const nm of names) add('Yayasan', nm, grp, { division: grp });
+  // Ruang Pangan — Aksanara 2026/2027
+  const P = 'Aksanara 2026/2027'; add('Ruang Pangan', 'Alya Adi Andrajati', 'President', { period: P });
+  const VP = [
+    ['Governance & Strategy', 'Calista Raihana Chandra', [['Secretary & Compliance', 'Nurfeyza Ayuna Chandra', ['Kiki Novilia Andrianes Putri', 'Kayla Zalfa Nasywa Thalita']], ['Treasury & Organizational Management', 'Tegar Ryamizard', ['Nurul Refiah', 'Syifa Binar Sayekti', 'Aprizal Anugrah P.']]]],
+    ['Talent Management', 'Nazila Azzahra', [['Talent Analytic & Acquisition', 'Dela Nur Anggraini Putri', ['Dhaifira Zalfadhia Hadyansa', 'Syaqira Hammam', 'M. Mufid Akbar', 'M. Rafli Firmansyah']], ['Talent Quality', 'Azizah Nurul Fahmi Kurnia', ['Al Ikhsan Prasetyo', 'Jennifer Alberta W.', 'Reyhan Atthariq', 'Sofi Amalia Yusika']], ['Talent Experience', 'Nova Fitriani', ['M. Fachri Primatama', 'Tanqila Adiba', 'Flora Bintang A.', 'Malik Badruzzaman']]]],
+    ['Social Impact', 'Massara Hannifa', [['Food Sustainability & Campaign', 'Ravi Nur Alfarizie', ['Regita Amelia Winarta', 'Danah Mutiara', 'Muhammad Bob Ivan', 'Brigitta Chery', 'Siti Anisa Mariam', 'Govin Gautama', 'Allysa Jasmine P.', 'Damai Syafiqa']], ['Food Rescue and Food Drive', "Annisa Nur'aini Agustin", ['Niken Ayu Caila Putri', 'M. Fabiean Putra', 'Rio Fernando', 'Citra Ayu Maharani']]]],
+    ['Public Relation', 'Devi Permatasari', [['Business Development', 'Carlos Roberto', ['Syafa Riza Azahra', 'Zaskia Syahlaa', 'Masella Putriana', 'Vidky Rafly S.']], ['Outreach Relations and Partnership', 'Rahmat Hidayat', ['Khanum Nuraini Dameria', 'Rannisa Rizkiana P.', 'Selvy Amelia', 'Dwi Bayu Tata S.']]]],
+    ['Media and Creative', 'Rizqiana Amaliya Putri', [['Social Media Specialist', 'Cahayassa Pratama', ['Abyan Arif Kurniawan', 'Tiara Aprilia', 'Nashita Shafiyah']], ['Design Creative', 'Ashwa Nur Afifah', ['M. Hanif Zaidil', 'Nabila Hidayatullah', 'Septi Uli Artha P.']]]],
+  ];
+  for (const [div, vp, teams] of VP) { add('Ruang Pangan', vp, 'Vice President', { division: div, period: P });
+    for (const [team, lead, members] of teams) { add('Ruang Pangan', lead, 'Team Leader', { division: div, team, period: P }); for (const m of members) add('Ruang Pangan', m, 'Anggota', { division: div, team, period: P }); } }
+}
+tx(seedOrg);
 
 function clean(m, body, id = 0) {
   const o = {};

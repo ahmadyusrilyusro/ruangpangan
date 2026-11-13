@@ -151,8 +151,12 @@ test('modul direktori: CRUD, validasi, RBAC, siklus struktur, project masuk dash
   const j = await call('POST', '/api/dir/jadwal', { title: 'Rapat', activity_type: 'Rapat', start_at: '2099-01-01T10:00', project_id: p.body.id }); assert.equal(j.status, 201);
   assert.equal((await call('GET', '/api/dir/jadwal?when=upcoming')).body.total, 1); assert.equal((await call('GET', '/api/dir/jadwal?when=past')).body.total, 0);
   assert.equal((await call('GET', '/api/dir/jadwal?q=Rapat')).body.rows[0].project_id_label, 'Bagi Pangan Desember');
-  const a = await call('POST', '/api/dir/struktur', { name: 'Ketua', position: 'Ketua', status: 'Aktif' }); const b = await call('POST', '/api/dir/struktur', { name: 'Sekretaris', position: 'Sekretaris', parent_id: a.body.id });
-  assert.equal((await call('PUT', '/api/dir/struktur/' + a.body.id, { name: 'Ketua', position: 'Ketua', status: 'Aktif', parent_id: b.body.id })).status, 400, 'siklus ditolak');
+  const seeded = (await call('GET', '/api/dir/struktur?all=1&org=Ruang%20Pangan&period=Aksanara%202026%2F2027')).body; assert.equal(seeded.total, 60);
+  assert.equal(seeded.rows.filter((r) => r.position === 'Vice President').length, 5); assert.equal(seeded.rows.filter((r) => r.position === 'Team Leader').length, 11);
+  assert.equal((await call('GET', '/api/dir/struktur?all=1&org=Yayasan')).body.total, 12);
+  assert.equal((await call('POST', '/api/dir/struktur', { name: 'Baru', position: 'Ketua' })).status, 400, 'struktur (org) wajib');
+  assert.equal((await call('POST', '/api/dir/struktur', { name: 'Baru', position: 'President', org: 'Ruang Pangan', period: 'Aksanara 2027/2028' })).status, 201);
+  assert.equal((await call('GET', '/api/dir/struktur/distinct/period')).body.length, 2);
   assert.equal((await call('POST', '/api/dir/alumni', { name: 'Budi', email: 'bukan-email' })).status, 400);
   assert.equal((await call('POST', '/api/dir/event', { name: 'E', event_type: 'Publik', event_date: '2026-12-05', doc_url: 'javascript:alert(1)' })).status, 400, 'url harus http(s)');
   await call('POST', '/api/auth/login', { username: 'staff1', password: 'password1' });

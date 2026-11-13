@@ -18,7 +18,7 @@ function composite({ base, title, sub, tabs }) {
 }
 export const terima = composite({ base: 'terima', title: 'Terima & Distribusi', sub: 'Dokumentasi penerimaan surplus dari mitra dan distribusinya ke penerima manfaat, lengkap dengan rekap dan link Google Drive.',
   tabs: [{ id: 'penerimaan', label: 'Penerimaan Surplus', load: () => import('./incoming.js') }, { id: 'distribusi', label: 'Distribusi Surplus', load: () => import('./distribution.js') }, { id: 'laporan', label: 'Rekap & Laporan', load: () => import('./reports.js') }] });
-export const struktur = composite({ base: 'struktur', title: 'Struktur Organisasi', sub: 'Susunan pengurus dan riwayat kepengurusan.',
-  tabs: [{ id: 'struktur', label: 'Struktur', load: dirPage('struktur', 'Susunan pengurus dan jabatan organisasi saat ini.') }, { id: 'riwayat', label: 'Riwayat Kepengurusan', load: dirPage('kepengurusan', 'Riwayat pengurus dari periode ke periode.') }] });
+export const struktur = composite({ base: 'struktur', title: 'Struktur Organisasi', sub: 'Struktur Yayasan Harmoni Dampak Lestari Indonesia, struktur Ruang Pangan per kepengurusan, dan riwayatnya.',
+  tabs: [{ id: 'yayasan', label: 'Yayasan Harmoni Dampak Lestari Indonesia', load: () => import('./struktur.js').then((m) => ({ default: m.yayasan })) }, { id: 'ruangpangan', label: 'Ruang Pangan', load: () => import('./struktur.js').then((m) => ({ default: m.ruangPangan })) }, { id: 'riwayat', label: 'Riwayat Kepengurusan', load: dirPage('kepengurusan', 'Riwayat pengurus dari periode ke periode.') }] });
 export const event = composite({ base: 'event', title: 'Direktori Event', sub: 'Rekam jejak event dan jadwal kegiatan.',
   tabs: [{ id: 'event', label: 'Event', load: dirPage('event', 'Event internal, eksternal, dan kolaborasi.') }, { id: 'jadwal', label: 'Jadwal Kegiatan', load: dirPage('jadwal', 'Agenda dan penjadwalan kegiatan Ruang Pangan.') }] });

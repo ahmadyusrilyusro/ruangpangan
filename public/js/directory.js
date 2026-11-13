@@ -2,7 +2,7 @@ import { state, api, esc, icon, fmtNum, fmtDate, fmtDT, opts, field, badge, empt
 import { formModal, kv } from './master.js';
 
 let META;
-const meta = async () => (META ||= await api('/dir/meta'));
+export const meta = async () => (META ||= await api('/dir/meta'));
 const BADGE_KEYS = new Set(['status', 'activity_type', 'event_type']);
 const cell = (f, r) => {
   const v = r[f.k]; if (f.k === 'code') return `<span class="muted nowrap">${esc(v)}</span>`;
@@ -17,7 +17,7 @@ async function refOptions(f, selfId) {
   if (f.ref.mod === 'partners') return (await lookups()).partners.map((p) => [p.id, p.name]);
   const d = await api(`/dir/${f.ref.mod}?all=1`); return d.rows.filter((x) => x.id !== selfId).map((x) => [x.id, x.name]);
 }
-async function openForm(key, m, row, reload) {
+export async function openForm(key, m, row, reload, defaults = {}) {
   const refs = {}; for (const f of m.fields.filter((x) => x.t === 'ref')) refs[f.k] = await refOptions(f, row?.id);
   const ctl = (f) => {
     const a = `name="${f.k}" ${f.req ? 'required' : ''}`;
@@ -30,7 +30,7 @@ async function openForm(key, m, row, reload) {
       default: return `<input class="in" ${a} maxlength="${f.max || 200}">`;
     }
   };
-  const vals = {}; if (row) for (const f of m.fields) vals[f.k] = f.t === 'datetime' && row[f.k] ? row[f.k].slice(0, 16) : f.t === 'ref' ? row[f.k] : row[f.k];
+  const vals = { ...defaults }; if (row) for (const f of m.fields) vals[f.k] = f.t === 'datetime' && row[f.k] ? row[f.k].slice(0, 16) : f.t === 'ref' ? row[f.k] : row[f.k];
   const html = `<div class="fgrid">${m.fields.map((f) => field(f.label, ctl(f), { req: f.req, cls: f.full ? 'full' : '', hint: f.hint })).join('')}</div>`;
   formModal({ title: row ? `Ubah ${m.singular}` : `Tambah ${m.singular}`, html, values: vals, size: 'wide',
     onSave: async (v, idem) => { row ? await api(`/dir/${key}/${row.id}`, { method: 'PUT', body: v }) : await api(`/dir/${key}`, { method: 'POST', body: v, key: idem }); toast(`${m.singular} tersimpan`); reload(); } });
