@@ -22,26 +22,27 @@ export async function landing(app, { onLogin }) {
   const chips = partners.length ? partners.map((p) => `<div class="lp-chip" title="${esc(p.name)}">${p.logo_url ? `<img src="${esc(p.logo_url)}" alt="${esc(p.name)}" loading="lazy" referrerpolicy="no-referrer">` : ''}<span>${esc(p.name)}</span></div>`).join('') : '';
   app.innerHTML = `<div class="lp">
     <header class="lp-nav"><div class="lp-nav-in"><a class="lp-brand" href="/" data-top>${logoSvg(40)}<b>Ruang Pangan</b></a>
-      <nav class="lp-links" aria-label="Menu utama"><a href="#mitra" data-go="mitra">Mitra</a></nav>
+      <nav class="lp-links" aria-label="Menu utama"><a href="#selayang" data-go="selayang">Selayang Pandang</a><a href="#program" data-go="program">Program Ruang Pangan</a><a href="#jadi-mitra" data-go="jadi-mitra">Menjadi Mitra</a><a href="#publikasi" data-go="publikasi">Publikasi dan Penelitian</a><a href="#donasi" data-go="donasi">Berdampak untuk Sesama</a></nav>
       <a class="btn lp-login" href="/login" data-login>Login</a></div></header>
 
-    <section id="dampak" class="lp-sec lp-first"><div class="lp-w"><div class="lp-lead"><h1>Menuju Lampung tanpa sampah makanan dan tanpa kelaparan</h1><p>Ruang Pangan menyelamatkan makanan berlebih dan membagikannya kepada mereka yang membutuhkan.</p></div>${hero(h)}</div></section>
+    <section id="dampak" class="lp-sec lp-first"><div class="lp-w"><div class="lp-lead"><h1><span>Ruang Pangan</span><span class="lp-h1b">Yayasan Harmoni Dampak Lestari Indonesia</span></h1><p>Menuju Lampung tanpa sampah makanan dan tanpa kelaparan.</p></div>${hero(h)}</div></section>
 
     <section id="selayang" class="lp-sec"><div class="lp-w">${about()}</div></section>
 
     <section id="program" class="lp-sec alt"><div class="lp-w">${label('Program Ruang Pangan')}<h2>Rencana Ruang Pangan dalam Satu Tahun Kedepan</h2>
       <div class="lp-progs">${PROGRAMS.map(([ic, t, dsc, n]) => `<article class="lp-prog"><div class="lp-ico">${icon(ic)}</div><h3>${esc(t)}</h3><p>${esc(dsc)}</p><div class="lp-num">${n}</div><div class="lp-numl">Kegiatan<br>dalam setahun</div><div class="lp-bar"></div></article>`).join('')}</div></div></section>
 
-    <section id="mitra" class="lp-sec"><div class="lp-w">${label('Mitra Kolaborasi')}<h2>Bersama mitra, makanan berlebih menjadi manfaat</h2>
-      <div class="lp-mitra"><div class="lp-mnum"><div class="lp-bignum">${esc(h.hist_partners || '')}</div><div class="lp-bigl">mitra kolaborasi</div></div>
-        <div class="lp-mtext"><p>Ruang Pangan bekerja sama dengan bisnis pangan seperti bakery, restoran, hotel, dan ritel untuk menyalurkan makanan berlebih secara rutin kepada penerima manfaat, contohnya Holland Bakery.</p>
-          ${chips ? `<div class="lp-chips">${chips}</div>` : ''}<button class="btn" data-go="jadi-mitra">Jadi Mitra Ruang Pangan</button></div></div></div></section>
-
     <section id="jadi-mitra" class="lp-sec alt"><div class="lp-w">${label('Menjadi Mitra')}<h2>Mari Menjadi Bagian Dampak Bersama</h2><p class="lp-sub">Dalam meneruskan dampak berkelanjutan, Ruang Pangan membutuhkan dukungan demi manfaat yang lebih luas:</p>
+      <div class="lp-mitra"><div class="lp-mnum"><div class="lp-bignum">${esc(h.hist_partners || '')}</div><div class="lp-bigl">mitra kolaborasi</div></div>
+        <div class="lp-mtext"><p>Ruang Pangan bekerja sama dengan bisnis pangan seperti bakery, restoran, hotel, dan ritel untuk menyalurkan makanan berlebih secara rutin kepada penerima manfaat, contohnya Holland Bakery.</p>${chips ? `<div class="lp-chips">${chips}</div>` : ''}</div></div>
       <div class="lp-join">${JOIN.map(([ic, no, t, dsc, li]) => `<article class="lp-card"><div class="lp-cardtop"><span class="lp-ico">${icon(ic)}</span><span class="lp-no">${no}</span></div><h3>${esc(t)}</h3><p>${esc(dsc)}</p><div class="lp-bar"></div><ul>${li.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></article>`).join('')}</div></div></section>
 
+    <section id="publikasi" class="lp-sec"><div class="lp-w">${label('Publikasi dan Penelitian')}<h2>Berbagi pengetahuan untuk dampak yang lebih luas</h2>
+      <div class="lp-pub"><article class="lp-card"><div class="lp-cardtop"><span class="lp-ico">${icon('file')}</span><span class="lp-tag">Segera hadir</span></div><h3>Publikasi</h3><p>Liputan media, artikel, dan konten kampanye tentang gerakan Ruang Pangan akan dikumpulkan di sini.</p><div class="lp-bar"></div></article>
+        <article class="lp-card"><div class="lp-cardtop"><span class="lp-ico">${icon('trend')}</span><span class="lp-tag">Terbuka untuk kolaborasi</span></div><h3>Penelitian</h3><p>Ruang Pangan terbuka bekerja sama dengan akademisi dan lembaga riset untuk mengkaji pengelolaan sampah makanan dan distribusi pangan di Lampung.</p><div class="lp-bar"></div></article></div></div></section>
+
     <section id="donasi" class="lp-sec"><div class="lp-w">${label('Berdampak untuk Sesama')}
-      <div class="lp-don"><div class="lp-dtext"><div class="lp-dk">04 Donasi Langsung</div><h2>Setiap rupiah membantu menyelamatkan lebih banyak makanan</h2><p>Donasi disalurkan untuk operasional penyelamatan dan distribusi pangan.</p></div>
+      <div class="lp-don"><div class="lp-dtext"><div class="lp-dk">Donasi Langsung</div><h2>Setiap rupiah membantu menyelamatkan lebih banyak makanan</h2><p>Donasi disalurkan untuk operasional penyelamatan dan distribusi pangan.</p></div>
         <div class="lp-dcard"><div class="lp-kb">Kitabisa</div><p>Galang dana daring melalui halaman kampanye kami di Kitabisa.</p><a class="btn" href="https://kitabisa.com/campaign/berdampakuntuksesama" target="_blank" rel="noopener noreferrer">Donasi lewat Kitabisa ${icon('external')}</a><div class="lp-url">kitabisa.com/campaign/berdampakuntuksesama</div></div>
         <div class="lp-dcard qr"><img src="/img/qris-ruang-pangan.png" alt="QRIS Ruang Pangan" width="190" height="190"><div><div class="lp-qt">QRIS</div><b>Ruang Pangan</b><p>Scan untuk donasi</p></div></div></div></div></section>
 
