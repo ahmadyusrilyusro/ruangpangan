@@ -13,6 +13,12 @@ const JOIN = [
   ['coins', '02', 'Dukungan Program', 'Mendukung kegiatan Ruang Pangan, finansial maupun non-finansial', ['Finansial: sponsor, CSR, pendanaan kegiatan', 'Non-finansial: tempat, logistik, relawan, keahlian']],
   ['megaphone', '03', 'Mitra Publikasi', 'Membantu menyebarkan informasi dan kampanye Ruang Pangan', ['Media partner dan kolaborasi konten', 'Undangan sebagai pembicara atau pengisi acara']],
 ];
+/* Mitra utama (urutan tampil). Untuk menambah mitra: letakkan logo di public/img/mitra/ lalu tambah satu baris di sini. */
+const MITRA = [['Badan Pangan Nasional', 'bapanas.png'], ['dinas'], ['IBCSD (Indonesia Business Council for Sustainable Development)', 'ibcsd.png'], ['Food Cycle', 'food-cycle.png'], ['Holland Bakery', 'holland-bakery.png'],
+  ['GGF', 'ggf.png'], ['Sunpride', 'sunpride.png'], ["Lay's", 'lays.png'], ['Nestlé', 'nestle.png'], ['Yakult', 'yakult.png'], ['Superindo', 'superindo.png'], ['Golden Tulip', 'golden-tulip.png'], ['Campaign', 'campaign.png'], ['Lampung Geh', 'lampung-geh.png']];
+const mitraItem = ([name, file]) => (name === 'dinas'
+  ? '<li class="mq-item dinas"><img src="/img/mitra/lampung-prov.png" alt="Lambang Provinsi Lampung"><div class="dinas-t"><span>Dinas Ketahanan Pangan</span><span>Tanaman Pangan dan Hortikultura</span><span class="p">Provinsi Lampung</span></div></li>'
+  : `<li class="mq-item"><img src="/img/mitra/${file}" alt="${esc(name)}"></li>`);
 const label = (t) => `<div class="lp-k">${esc(t)}</div>`;
 
 export async function landing(app, { onLogin }) {
@@ -37,7 +43,10 @@ export async function landing(app, { onLogin }) {
         <div class="lp-mtext"><p>Ruang Pangan bekerja sama dengan bisnis pangan seperti bakery, restoran, hotel, dan ritel untuk menyalurkan makanan berlebih secara rutin kepada penerima manfaat, contohnya Holland Bakery.</p>${chips ? `<div class="lp-chips">${chips}</div>` : ''}</div></div>
       <div class="lp-join">${JOIN.map(([ic, no, t, dsc, li]) => `<article class="lp-card"><div class="lp-cardtop"><span class="lp-ico">${icon(ic)}</span><span class="lp-no">${no}</span></div><h3>${esc(t)}</h3><p>${esc(dsc)}</p><div class="lp-bar"></div><ul>${li.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></article>`).join('')}</div></div></section>
 
-    <section id="publikasi" class="lp-sec"><div class="lp-w">${label('Publikasi dan Penelitian')}<h2>Berbagi pengetahuan untuk dampak yang lebih luas</h2>
+    <section id="mitra-utama" class="lp-sec"><div class="lp-w"><div class="lp-mqhead"><div>${label('Mitra Kolaborasi')}<h2>Mitra Utama Ruang Pangan</h2></div><button class="btn ghost sm" id="mq-pause" type="button" aria-pressed="false">Jeda</button></div></div>
+      <div class="mq" id="mq" aria-label="Logo mitra utama Ruang Pangan"><div class="mq-track"><ul class="mq-list" id="mq-list">${MITRA.map(mitraItem).join('')}</ul></div></div></section>
+
+    <section id="publikasi" class="lp-sec alt"><div class="lp-w">${label('Publikasi dan Penelitian')}<h2>Berbagi pengetahuan untuk dampak yang lebih luas</h2>
       <div class="lp-pub"><article class="lp-card"><div class="lp-cardtop"><span class="lp-ico">${icon('file')}</span><span class="lp-tag">Segera hadir</span></div><h3>Publikasi</h3><p>Liputan media, artikel, dan konten kampanye tentang gerakan Ruang Pangan akan dikumpulkan di sini.</p><div class="lp-bar"></div></article>
         <article class="lp-card"><div class="lp-cardtop"><span class="lp-ico">${icon('trend')}</span><span class="lp-tag">Terbuka untuk kolaborasi</span></div><h3>Penelitian</h3><p>Ruang Pangan terbuka bekerja sama dengan akademisi dan lembaga riset untuk mengkaji pengelolaan sampah makanan dan distribusi pangan di Lampung.</p><div class="lp-bar"></div></article></div></div></section>
 
@@ -49,6 +58,11 @@ export async function landing(app, { onLogin }) {
     <footer class="lp-foot"><div class="lp-w lp-foot-in"><div class="lp-fb">${logoSvg(44)}<div><div>Ruang Pangan Lampung</div><b>Yayasan Harmoni Dampak Lestari Indonesia</b></div></div><div class="lp-ft">Bertumbuh dan Berdampak</div></div></footer></div>`;
 
   initCounters(app);
+  { // marquee: salin daftar sekali untuk perulangan mulus; jeda saat hover atau lewat tombol
+    const list = app.querySelector('#mq-list'); const clone = list.cloneNode(true); clone.removeAttribute('id'); clone.setAttribute('aria-hidden', 'true'); list.parentNode.appendChild(clone);
+    const mq = app.querySelector('#mq'), btn = app.querySelector('#mq-pause');
+    btn.addEventListener('click', () => { const p = mq.classList.toggle('paused'); btn.textContent = p ? 'Putar' : 'Jeda'; btn.setAttribute('aria-pressed', p); });
+  }
   const go = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   app.querySelector('.lp').addEventListener('click', (e) => {
     const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); go(g.dataset.go); return; }

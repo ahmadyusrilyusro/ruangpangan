@@ -53,3 +53,16 @@
 .lp-brand b{white-space:nowrap}.lp-nav-in{max-width:1360px}.lp-links a{font-size:13.5px;padding:8px 9px}
 /* logo rata kiri dengan judul di bawahnya: lebar bar sama dengan konten; kompensasi ruang putih di dalam gambar logo (13,25%) */
 .lp-nav-in{max-width:1180px}.lp-brand .logo-img{margin-left:-5.8px}
+
+/* Mitra utama: logo bergeser otomatis kiri → kanan */
+.lp-mqhead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.mq{overflow:hidden;position:relative;padding:6px 0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
+.mq-track{display:flex;width:max-content;animation:mq-geser 60s linear infinite}
+.mq:hover .mq-track,.mq.paused .mq-track{animation-play-state:paused}
+@keyframes mq-geser{from{transform:translateX(-50%)}to{transform:translateX(0)}}
+.mq-list{display:flex;gap:16px;padding-right:16px;margin:0;list-style:none}
+.mq-item{flex:none;height:96px;min-width:150px;background:#fff;border:1px solid var(--border);border-radius:16px;padding:12px 20px;display:flex;align-items:center;justify-content:center;gap:14px}
+.mq-item img{max-height:64px;width:auto;max-width:170px;object-fit:contain;display:block}
+.mq-item.dinas{padding:12px 22px}.mq-item.dinas img{max-height:70px}
+.dinas-t{font-size:13px;line-height:1.35;color:var(--text);font-weight:600;white-space:nowrap}.dinas-t span{display:block}.dinas-t .p{color:var(--primary)}
+@media (prefers-reduced-motion:reduce){.mq{-webkit-mask-image:none;mask-image:none}.mq-track{animation:none;width:auto}.mq-list{flex-wrap:wrap;justify-content:center;padding-right:0}.mq-list[aria-hidden="true"]{display:none}#mq-pause{display:none}}
