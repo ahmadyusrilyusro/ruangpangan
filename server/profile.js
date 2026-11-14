@@ -66,11 +66,17 @@ function eduEntry(e, n) {
     const prov = place(e.prov, 'prov', null, `Provinsi SMA #${n}`), kab = place(e.kab, 'kab', null, `Kota/Kabupaten SMA #${n}`);
     if (kab && (!prov || !kab.kode.startsWith(prov.kode + '.'))) throw bad(`Kota/Kabupaten SMA #${n} tidak sesuai dengan provinsi`);
     const kec = place(e.kec, 'kec', kab?.kode, `Kecamatan SMA #${n}`); if (kec && !kab) throw bad(`Pilih Kota/Kabupaten SMA #${n} terlebih dahulu`);
-    return { jenjang, nama_sma: str(e.nama_sma, 150), prov, kab, kec };
+    return { jenjang, nama_sma: str(e.nama_sma, 150), prov, kab, kec, ...eduDates(e, n) };
   }
   const univ = optEnum(e.universitas, OPT.universitas, `Universitas #${n}`);
-  if (!jenjang && !univ && !str(e.fakultas, 100) && !str(e.jurusan, 100) && !str(e.prodi, 100)) return null;
-  return { jenjang, universitas: univ, universitas_lain: univ === 'Lainnya' ? str(e.universitas_lain, 120) : '', fakultas: str(e.fakultas, 100), jurusan: str(e.jurusan, 100), prodi: str(e.prodi, 100) };
+  if (!jenjang && !univ && !str(e.fakultas, 100) && !str(e.jurusan, 100) && !str(e.prodi, 100) && !str(e.mulai, 7)) return null;
+  return { jenjang, universitas: univ, universitas_lain: univ === 'Lainnya' ? str(e.universitas_lain, 120) : '', fakultas: str(e.fakultas, 100), jurusan: str(e.jurusan, 100), prodi: str(e.prodi, 100), ...eduDates(e, n) };
+}
+/* periode pendidikan: bulan-tahun mulai & selesai; bila "pendidikan saat ini" dicentang, tanggal selesai dikosongkan */
+function eduDates(e, n) {
+  const saat = !!e.saat_ini; const mulai = ym(e.mulai, `Tanggal mulai pendidikan #${n}`); const selesai = saat ? '' : ym(e.selesai, `Tanggal selesai pendidikan #${n}`, true);
+  if (mulai && selesai && selesai < mulai) throw bad(`Tanggal selesai pendidikan #${n} tidak boleh sebelum tanggal mulai`);
+  return { mulai, saat_ini: saat, selesai };
 }
 function education(v) {
   const list = Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : [];
@@ -78,7 +84,7 @@ function education(v) {
   return list.map((e, i) => eduEntry(e, i + 1)).filter(Boolean);
 }
 /* Riwayat pekerjaan (opsional): daftar maks. 10. Tanggal berupa 'YYYY-MM'. Bila masih bekerja, tanggal selesai dikosongkan. */
-const ym = (v, label) => { const x = str(v, 7); if (!x) return ''; if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(x) || +x.slice(0, 4) < 1960) throw bad(`${label} tidak valid`); if (x > todayStr().slice(0, 7)) throw bad(`${label} tidak boleh di masa depan`); return x; };
+const ym = (v, label, future = false) => { const x = str(v, 7); if (!x) return ''; if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(x) || +x.slice(0, 4) < 1960) throw bad(`${label} tidak valid`); if (!future && x > todayStr().slice(0, 7)) throw bad(`${label} tidak boleh di masa depan`); if (future && +x.slice(0, 4) > +todayStr().slice(0, 4) + 10) throw bad(`${label} tidak valid`); return x; };
 function jobs(v) {
   const list = Array.isArray(v) ? v : []; if (list.length > 10) throw bad('Maksimal 10 riwayat pekerjaan');
   return list.map((e, i) => {
@@ -124,8 +130,26 @@ function linkedin(v) {
   if (!/^https:\/\/([a-z]{2,3}\.)?linkedin\.com\/\S+$/i.test(s)) throw bad('LinkedIn harus berupa tautan profil (mis. https://www.linkedin.com/in/namaanda)');
   return s;
 }
-const wajib = (v, label) => { if (!v) throw bad(`${label} wajib diisi`); return v; };
 const birthDate = (v) => { const x = str(v, 10); if (!x) return ''; if (!/^\d{4}-\d{2}-\d{2}$/.test(x) || isNaN(Date.parse(x)) || new Date(x).toISOString().slice(0, 10) !== x) throw bad('Tanggal lahir tidak valid'); if (x > todayStr() || +x.slice(0, 4) < 1930) throw bad('Tanggal lahir tidak valid'); return x; };
+/* semua isian wajib kecuali: seluruh section Pekerjaan, TikTok, dan foto seremoni. Mengembalikan daftar isian yang masih kosong. */
+function missing(d, name, hasPhoto) {
+  const m = []; const need = (v, l) => { if (!v || (Array.isArray(v) && !v.length)) m.push(l); };
+  need(hasPhoto, 'Foto formal'); need(name, 'Nama lengkap');
+  const i = d.identity; need(i.jenis_kelamin, 'Jenis kelamin'); need(i.whatsapp, 'Nomor WhatsApp'); need(i.tempat_lahir, 'Tempat lahir'); need(i.tanggal_lahir, 'Tanggal lahir'); need(i.angkatan_awal, 'Angkatan awal bergabung'); need(i.angkatan_aktif, 'Angkatan saat ini aktif');
+  const p = d.peran; need(p.organisasi, 'Organisasi'); need(p.department, 'Department'); need(p.posisi, 'Posisi');
+  if (p.organisasi === 'Ruang Pangan' && p.department && p.department !== 'Executive' && p.posisi && p.posisi !== 'Vice President') need(p.team, 'Team');
+  if (!d.education.length) m.push('Pendidikan');
+  d.education.forEach((e, k) => { const x = (l) => `Pendidikan ${k + 1}: ${l}`; need(e.jenjang, x('Jenjang'));
+    if (e.jenjang === 'SMA') { need(e.nama_sma, x('Nama SMA')); need(e.prov, x('Provinsi')); need(e.kab, x('Kota/Kabupaten')); need(e.kec, x('Kecamatan')); }
+    else if (e.jenjang) { need(e.universitas, x('Universitas')); if (e.universitas === 'Lainnya') need(e.universitas_lain, x('Nama universitas')); need(e.fakultas, x('Fakultas')); need(e.jurusan, x('Jurusan')); need(e.prodi, x('Program studi')); }
+    if (e.jenjang) { need(e.mulai, x('Tanggal mulai')); if (!e.saat_ini) need(e.selesai, x('Tanggal selesai')); } });
+  const addr = (a, l) => { a = a || {}; need(a.prov, `${l}: Provinsi`); need(a.kab, `${l}: Kota/Kabupaten`); need(a.kec, `${l}: Kecamatan`); need(a.kel, `${l}: Kelurahan`); need(a.kode_pos, `${l}: Kode pos`); need(a.alamat, `${l}: Alamat lengkap`); };
+  addr(d.address.ktp, 'Alamat KTP'); if (!d.address.same_as_ktp) addr(d.address.domisili, 'Alamat domisili');
+  need(d.social.email, 'Email'); need(d.social.linkedin, 'LinkedIn'); need(d.social.instagram, 'Instagram');
+  const em = d.emergency; need(em.nama, 'Nama kontak darurat'); need(em.hubungan, 'Hubungan kontak darurat'); need(em.whatsapp, 'WhatsApp kontak darurat');
+  const it = d.interests; need(it.hobi, 'Hobi'); if (it.hobi.includes('Lainnya')) need(it.hobi_lain, 'Hobi lainnya'); need(it.karir_impian, 'Karir impian'); need(it.motivasi, 'Kalimat motivasi'); need(it.kendaraan, 'Kendaraan pribadi');
+  return m;
+}
 function clean(b) {
   const id = b.identity || {}, ad = b.address || {}, so = b.social || {}, em = b.emergency || {}, it = b.interests || {};
   const full = str(b.full_name, 100); if (full && full.length < 2) throw bad('Nama lengkap terlalu pendek');
@@ -139,7 +163,7 @@ function clean(b) {
   const dom = same ? (ktp ? { ...ktp } : null) : address(ad.domisili, 'alamat domisili');
   return { full_name: full,
     data: {
-      identity: { jenis_kelamin: wajib(optEnum(id.jenis_kelamin, OPT.jenis_kelamin, 'Jenis kelamin'), 'Jenis kelamin'), tempat_lahir: wajib(str(id.tempat_lahir, 100), 'Tempat lahir'), tanggal_lahir: wajib(birthDate(id.tanggal_lahir), 'Tanggal lahir'), whatsapp: phone(id.whatsapp, 'Nomor WhatsApp'), angkatan_awal: optEnum(id.angkatan_awal, OPT.angkatan, 'Angkatan awal bergabung'), angkatan_aktif: optEnum(id.angkatan_aktif, OPT.angkatan, 'Angkatan saat ini aktif') },
+      identity: { jenis_kelamin: optEnum(id.jenis_kelamin, OPT.jenis_kelamin, 'Jenis kelamin'), tempat_lahir: str(id.tempat_lahir, 100), tanggal_lahir: birthDate(id.tanggal_lahir), whatsapp: phone(id.whatsapp, 'Nomor WhatsApp'), angkatan_awal: optEnum(id.angkatan_awal, OPT.angkatan, 'Angkatan awal bergabung'), angkatan_aktif: optEnum(id.angkatan_aktif, OPT.angkatan, 'Angkatan saat ini aktif') },
       peran: { organisasi: org, department: dept, team, posisi },
       education: education(b.education),
       jobs: jobs(b.jobs),
@@ -189,6 +213,9 @@ module.exports = function profileRouter() {
   r.get('/profile', async (req, res) => res.json(await view(req.user)));
   r.put('/profile', async (req, res) => {
     const { full_name, data } = clean(req.body || {}); const t = nowStr();
+    const cur = await q1('SELECT photo_formal FROM user_profiles WHERE user_id=?', req.user.id);
+    const miss = missing(data, full_name || req.user.name, !!cur?.photo_formal);
+    if (miss.length) throw bad(`Lengkapi isian wajib: ${miss.slice(0, 8).join(', ')}${miss.length > 8 ? ` dan ${miss.length - 8} isian lainnya` : ''}`);
     await run('INSERT INTO user_profiles(user_id,data,updated_at) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at', req.user.id, JSON.stringify(data), t);
     if (full_name && full_name !== req.user.name) await run('UPDATE users SET name=? WHERE id=?', full_name, req.user.id);
     await audit(req.user, 'UBAH', 'profil', req.user.username, null, req.ip);
