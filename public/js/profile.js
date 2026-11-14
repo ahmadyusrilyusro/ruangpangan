@@ -99,10 +99,10 @@ export default async function (el) {
     pDept.innerHTML = opts(depts, dept, org ? 'Pilih department…' : 'Pilih organisasi dulu…'); pDept.disabled = !org;
     const teams = org === 'Ruang Pangan' && dept ? O.teams[dept] : []; teamW.hidden = !teams.length;
     const team = teams.includes(cur.team ?? pTeam.value) ? (cur.team ?? pTeam.value) : ''; pTeam.innerHTML = opts(teams, team, 'Pilih team…');
-    const pos = org ? O.posisi[org] : []; const p0 = pos.includes(cur.posisi ?? pPos.value) ? (cur.posisi ?? pPos.value) : ''; pPos.innerHTML = opts(pos, p0, org ? 'Pilih posisi…' : 'Pilih organisasi dulu…'); pPos.disabled = !org;
+    const pos = org === 'Ruang Pangan' ? (dept ? O.posisi_rp[dept === 'Executive' ? 'Executive' : 'Lainnya'] : []) : org ? O.posisi[org] : []; const p0 = pos.includes(cur.posisi ?? pPos.value) ? (cur.posisi ?? pPos.value) : ''; pPos.innerHTML = opts(pos, p0, !org ? 'Pilih organisasi dulu…' : pos.length ? 'Pilih posisi…' : 'Pilih department dulu…'); pPos.disabled = !pos.length;
   };
   peranSync(peran0);
-  pOrg.addEventListener('change', () => peranSync({ department: '', team: '', posisi: '' })); pDept.addEventListener('change', () => peranSync({ department: pDept.value, team: '' }));
+  pOrg.addEventListener('change', () => peranSync({ department: '', team: '', posisi: '' })); pDept.addEventListener('change', () => peranSync({ department: pDept.value, team: '', posisi: '' }));
   form.querySelector('.pf-hobi').addEventListener('change', () => { form.querySelector('#pf-hobi-lain').hidden = !form.querySelector('.pf-hobi input[value="Lainnya"]').checked; });
   wireAddr(ktp); wireAddr(dom);
   const lock = (on) => dom.querySelectorAll('select,input,textarea').forEach((x) => (x.disabled = on));
