@@ -8,7 +8,7 @@ function composite({ base, title, sub, tabs }) {
     const show = async (t, push) => {
       const my = ++tok; el.querySelectorAll('#ctabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t.id));
       if (push) history.replaceState(null, '', `#/${base}/${t.id}`);
-      destroyCharts(); body.innerHTML = '<div class="skeleton">Memuat…</div>';
+      destroyCharts(); body.innerHTML = '<div class="skeleton">Memuat dampak…</div>';
       try { const mod = await t.load(); if (my !== tok) return; body.innerHTML = ''; await mod.default(body); }
       catch (e) { if (my === tok) body.innerHTML = `<div class="card empty"><b>Terjadi kesalahan</b>${esc(e.message)}</div>`; }
     };
