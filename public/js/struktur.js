@@ -1,6 +1,8 @@
 import { state, api, esc, icon, badge, empty, can } from './core.js';
 import { meta, openForm } from './directory.js';
 
+const AKSARA = { 'Governance & Strategy': 'ga', 'Public Relation': 'pa', 'Talent Management': 'ta', 'Social Impact': 'sa', 'Media and Creative': 'ma' }; // aksara Lampung = huruf awal nama department
+const deptIc = (div) => (AKSARA[div] ? `<span class="vp-ic aksara"><img src="/img/aksara/${AKSARA[div]}-ic.webp" alt="Aksara ${esc(div)}" width="36" height="36"></span>` : `<span class="vp-ic">${icon(VP_ICON[div] || 'users')}</span>`);
 const VP_ICON = { 'Governance & Strategy': 'shield', 'Talent Management': 'users', 'Social Impact': 'leaf', 'Public Relation': 'briefcase', 'Media and Creative': 'camera' };
 const by = (rows, k) => { const m = new Map(); for (const r of rows) { const key = r[k] || ''; if (!m.has(key)) m.set(key, []); m.get(key).push(r); } return m; };
 const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
@@ -57,7 +59,7 @@ export async function ruangPangan(el) {
     const order = [...vps.map((v) => v.division), ...divs.filter((d) => !vps.some((v) => v.division === d))];
     const dept = (div) => { const vp = vps.find((v) => v.division === div); const inDiv = list.filter((r) => r.division === div && r.position !== 'Vice President');
       const teams = [...by(inDiv, 'team').entries()]; const n = Math.max(1, teams.length);
-      return `<div class="dept" style="--n:${n}"><div class="dept-h"><span class="vp-ic">${icon(VP_ICON[div] || 'users')}</span><span>${esc(div)}</span></div><div class="dept-vp">${vp ? pc(vp, 'lead') : ''}</div>
+      return `<div class="dept" style="--n:${n}"><div class="dept-h">${deptIc(div)}<span>${esc(div)}</span></div><div class="dept-vp">${vp ? pc(vp, 'lead') : ''}</div>
         <div class="dept-teams">${teams.map(([team, mem], i) => { const lead = mem.filter((r) => r.position === 'Team Leader'); const rest = mem.filter((r) => r.position !== 'Team Leader');
           return `<div class="team"><div class="team-h"><span class="tn">${i + 1}</span><b>${esc(team || 'Tanpa tim')}</b></div><div class="tlist">${lead.map((l) => pc(l, 'lead')).join('')}${rest.map((r) => pc(r)).join('')}</div></div>`; }).join('')}</div></div>`; };
     return `<div class="card rbox"><div class="rinner"><div class="rhead"><div class="rtitle"><h3>Struktur Organisasi Ruang Pangan</h3><div class="rper">${esc(perLabel)}</div></div>
