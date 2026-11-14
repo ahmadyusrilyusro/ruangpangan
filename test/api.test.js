@@ -330,3 +330,15 @@ test('unggahan foto: dikompres di server, batas 5 MB per berkas', async () => {
   const pdf = await send('/api/upload', Buffer.from('%PDF-1.4 test'), 'application/pdf', 'receipt'); assert.equal(pdf.status, 201); assert.match(pdf.body.file, /\.pdf$/, 'PDF tidak diubah');
   assert.equal((await send('/api/upload', Buffer.from('<?php ?>'), 'image/jpeg', 'photo')).status, 400);
 });
+
+test('ikon aplikasi: manifest, apple-touch-icon, favicon, dan ikon maskable tersedia dengan ukuran benar', async () => {
+  const sharp = require('sharp');
+  const html = await (await fetch(base + '/login')).text();
+  for (const t of ['rel="manifest" href="/manifest.json"', 'rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"', 'href="/favicon.ico"', 'name="theme-color"']) assert.ok(html.includes(t), t);
+  const mr = await fetch(base + '/manifest.json'); assert.equal(mr.status, 200); const man = await mr.json();
+  assert.equal(man.name, 'Rangkulan'); assert.equal(man.display, 'standalone'); assert.equal(man.start_url, '/login');
+  const purposes = man.icons.map((i) => `${i.sizes}:${i.purpose}`).sort(); assert.deepEqual(purposes, ['192x192:any', '192x192:maskable', '512x512:any', '512x512:maskable']);
+  for (const i of man.icons) { const r = await fetch(base + i.src); assert.equal(r.status, 200, i.src); const m = await sharp(Buffer.from(await r.arrayBuffer())).metadata(); assert.equal(`${m.width}x${m.height}`, i.sizes, i.src); if (i.purpose === 'maskable') assert.equal(m.hasAlpha, false, 'maskable harus penuh (tanpa transparan)'); }
+  const at = await sharp(Buffer.from(await (await fetch(base + '/apple-touch-icon.png')).arrayBuffer())).metadata(); assert.equal(`${at.width}x${at.height}`, '180x180'); assert.equal(at.hasAlpha, false, 'iOS: tanpa transparan');
+  const ico = await fetch(base + '/favicon.ico'); assert.equal(ico.status, 200); assert.equal((await ico.arrayBuffer()).byteLength > 1000, true);
+});

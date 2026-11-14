@@ -21,7 +21,7 @@ const app = document.getElementById('app');
 const ROLE = { admin: 'Administrator', staff: 'Staf Operasional', viewer: 'Manajemen / Viewer' };
 
 async function loginView(msg = '') {
-  destroyCharts(); document.title = 'Login – Rangkulan'; setFavicon('/rangkulan-favicon.png');
+  destroyCharts(); document.title = 'Login – Rangkulan'; setFavicon('/favicon-32x32.png');
   if (location.pathname !== '/login') history.pushState(null, '', '/login' + location.hash);
   const sp = new URLSearchParams(location.search); if (sp.get('login_error')) { msg = sp.get('login_error'); history.replaceState(null, '', '/login' + location.hash); }
   const cfg = await fetch('/api/auth/config').then((r) => r.json()).catch(() => ({}));
@@ -105,7 +105,7 @@ async function route() {
   if (!state.user) return;
   const seg = location.hash.replace(/^#\//, '').split(/[/?]/); let id = seg[0] || 'dashboard'; let tab = seg[1] || null; if (ALIAS[id]) { [id, tab = tab] = ALIAS[id]; } let def = NAV.find((n) => n[0] === id) || NAV[0]; if (def[3] && def[3] !== state.user.role) def = NAV[0];
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === def[0]));
-  const pageTitle = def[4] || def[1]; document.getElementById('title').textContent = pageTitle; document.title = `${pageTitle} – Rangkulan`; setFavicon('/rangkulan-favicon.png');
+  const pageTitle = def[4] || def[1]; document.getElementById('title').textContent = pageTitle; document.title = `${pageTitle} – Rangkulan`; setFavicon('/favicon-32x32.png');
   const view = document.getElementById('view'); view.classList.toggle('wide', id === 'struktur'); const tok = ++navToken; destroyCharts();
   view.innerHTML = '<div class="skeleton">Memuat dampak…</div>';
   try { await lookups(true); const mod = await PAGES[def[0]](); if (tok !== navToken) return; view.innerHTML = ''; await mod.default(view, { tab }); }

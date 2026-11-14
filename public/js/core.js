@@ -62,7 +62,8 @@ const ICONS = {
 export const icon = (n) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 /* branding situs internal "Rangkulan" (landing page tetap memakai logo Ruang Pangan); logo dipakai persis seperti aslinya */
 export const rkLogo = (s = 40) => `<img src="/img/rangkulan-logo.png" width="${s}" height="${s}" alt="Rangkulan" class="rk-logo" style="width:${s}px;height:${s}px">`;
-export const setFavicon = (href) => { let l = document.querySelector('link[rel=icon]'); if (!l) { l = document.createElement('link'); l.rel = 'icon'; document.head.appendChild(l); } if (l.getAttribute('href') !== href) l.setAttribute('href', href); };
+/* mengganti favicon tab (landing = logo Ruang Pangan; situs internal = Rangkulan); tag cadangan di <head> dibuang agar tidak menimpa */
+export const setFavicon = (href) => { const ls = [...document.querySelectorAll('link[rel=icon]')]; let l = ls[0]; if (!l) { l = document.createElement('link'); l.rel = 'icon'; document.head.appendChild(l); } if (l.getAttribute('href') === href && ls.length === 1) return; ls.slice(1).forEach((x) => x.remove()); ['sizes', 'type'].forEach((k) => l.removeAttribute(k)); l.setAttribute('href', href); };
 export const logoSvg = (s = 40) => `<img src="/logo.png" width="${s}" height="${s}" alt="Ruang Pangan" class="logo-img" style="width:${s}px;height:${s}px">`;
 
 /* ---------- api ---------- */
