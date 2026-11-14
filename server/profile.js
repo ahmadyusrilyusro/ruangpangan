@@ -29,7 +29,7 @@ const OPT = {
   organisasi: ORGS, teams: RP_TEAMS, posisi: POSISI, posisi_rp: POSISI_RP,
   departments: { 'Ruang Pangan': Object.keys(RP_TEAMS), Yayasan: YAYASAN_DEPTS },
   angkatan: ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara', 'Aksanara'],
-  jenjang: ['D4', 'S1', 'S2'],
+  jenjang: ['SMA', 'D3', 'D4', 'S1', 'S2'],
   universitas: ['Universitas Lampung', 'Institut Teknologi Sumatera', 'Universitas Islam Negeri Raden Intan Lampung', 'Politeknik Negeri Lampung', 'IIB Darmajaya', 'Universitas Teknokrat Indonesia', 'Universitas Malahayati', 'Universitas Bandar Lampung', 'Lainnya'],
   hubungan: ['Ayah', 'Ibu', 'Saudara Kandung', 'Teman'],
   hobi: ['Membaca', 'Menulis', 'Memasak', 'Fotografi', 'Videografi', 'Desain Grafis', 'Musik', 'Menyanyi', 'Olahraga', 'Traveling', 'Berkebun', 'Menonton Film', 'Bermain Game', 'Berbicara di Depan Umum', 'Kegiatan Sosial', 'Kerajinan Tangan', 'Lainnya'],
@@ -53,6 +53,26 @@ function place(sel, level, parentCode, label) {
   if (code.length !== LEVEL_LEN[level] || !w.names.has(code)) throw bad(`${label} tidak valid`);
   if (parentCode && !code.startsWith(parentCode + '.') ) throw bad(`${label} tidak sesuai dengan pilihan wilayah sebelumnya`);
   return { kode: code, nama: w.names.get(code) };
+}
+/* Riwayat pendidikan: daftar (maks. 6). SMA = nama sekolah + provinsi/kota-kab/kecamatan; D3–S2 = universitas, fakultas, jurusan, prodi.
+   Format lama (objek tunggal) tetap diterima sebagai satu entri. */
+function eduEntry(e, n) {
+  if (!e || typeof e !== 'object') return null;
+  const jenjang = optEnum(e.jenjang, OPT.jenjang, `Jenjang pendidikan #${n}`);
+  if (jenjang === 'SMA') {
+    const prov = place(e.prov, 'prov', null, `Provinsi SMA #${n}`), kab = place(e.kab, 'kab', null, `Kota/Kabupaten SMA #${n}`);
+    if (kab && (!prov || !kab.kode.startsWith(prov.kode + '.'))) throw bad(`Kota/Kabupaten SMA #${n} tidak sesuai dengan provinsi`);
+    const kec = place(e.kec, 'kec', kab?.kode, `Kecamatan SMA #${n}`); if (kec && !kab) throw bad(`Pilih Kota/Kabupaten SMA #${n} terlebih dahulu`);
+    return { jenjang, nama_sma: str(e.nama_sma, 150), prov, kab, kec };
+  }
+  const univ = optEnum(e.universitas, OPT.universitas, `Universitas #${n}`);
+  if (!jenjang && !univ && !str(e.fakultas, 100) && !str(e.jurusan, 100) && !str(e.prodi, 100)) return null;
+  return { jenjang, universitas: univ, universitas_lain: univ === 'Lainnya' ? str(e.universitas_lain, 120) : '', fakultas: str(e.fakultas, 100), jurusan: str(e.jurusan, 100), prodi: str(e.prodi, 100) };
+}
+function education(v) {
+  const list = Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : [];
+  if (list.length > 6) throw bad('Maksimal 6 riwayat pendidikan');
+  return list.map((e, i) => eduEntry(e, i + 1)).filter(Boolean);
 }
 function address(a, who) {
   if (!a || typeof a !== 'object') return null;
@@ -87,9 +107,8 @@ function linkedin(v) {
   return s;
 }
 function clean(b) {
-  const id = b.identity || {}, ed = b.education || {}, ad = b.address || {}, so = b.social || {}, em = b.emergency || {}, it = b.interests || {};
+  const id = b.identity || {}, ad = b.address || {}, so = b.social || {}, em = b.emergency || {}, it = b.interests || {};
   const full = str(b.full_name, 100); if (full && full.length < 2) throw bad('Nama lengkap terlalu pendek');
-  const univ = optEnum(ed.universitas, OPT.universitas, 'Universitas');
   const pr = b.peran || {}; const org = optEnum(pr.organisasi, ORGS.map((o) => o.value), 'Organisasi');
   const dept = org ? optEnum(pr.department, OPT.departments[org], 'Department') : '';
   const posisi = org ? optEnum(pr.posisi, posisiFor(org, dept), 'Posisi') : '';
@@ -102,7 +121,7 @@ function clean(b) {
     data: {
       identity: { whatsapp: phone(id.whatsapp, 'Nomor WhatsApp'), angkatan_awal: optEnum(id.angkatan_awal, OPT.angkatan, 'Angkatan awal bergabung'), angkatan_aktif: optEnum(id.angkatan_aktif, OPT.angkatan, 'Angkatan saat ini aktif') },
       peran: { organisasi: org, department: dept, team, posisi },
-      education: { jenjang: optEnum(ed.jenjang, OPT.jenjang, 'Jenjang pendidikan'), universitas: univ, universitas_lain: univ === 'Lainnya' ? str(ed.universitas_lain, 120) : '', fakultas: str(ed.fakultas, 100), jurusan: str(ed.jurusan, 100), prodi: str(ed.prodi, 100) },
+      education: education(b.education),
       address: { ktp, same_as_ktp: same, domisili: dom },
       social: { email, linkedin: linkedin(so.linkedin), instagram: handle(so.instagram, 'Instagram', 'instagram.com', 30), tiktok: handle(so.tiktok, 'TikTok', 'tiktok.com', 24) },
       emergency: { nama: str(em.nama, 100), hubungan: optEnum(em.hubungan, OPT.hubungan, 'Hubungan kontak darurat'), whatsapp: phone(em.whatsapp, 'Nomor WhatsApp kontak darurat') },
