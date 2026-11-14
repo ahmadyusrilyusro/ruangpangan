@@ -20,10 +20,10 @@ const RP_TEAMS = {
 };
 const YAYASAN_DEPTS = ['Dewan Pengurus', 'Dewan Pembina', 'Dewan Pengawas'];
 const ORGS = [{ value: 'Yayasan', label: 'Yayasan Harmoni Dampak Lestari Indonesia' }, { value: 'Ruang Pangan', label: 'Ruang Pangan' }];
-/* Ruang Pangan: Executive → President/Vice President; department lain → Team Leader/Team Member */
-const POSISI_RP = { Executive: ['President', 'Vice President'], Lainnya: ['Team Member', 'Team Leader'] };
+/* Ruang Pangan: Executive → President; department lain → Team Member/Team Leader/Vice President (Vice President tidak punya team) */
+const POSISI_RP = { Executive: ['President'], Lainnya: ['Team Member', 'Team Leader', 'Vice President'] };
 const posisiFor = (org, dept) => (org === 'Ruang Pangan' ? POSISI_RP[dept === 'Executive' ? 'Executive' : 'Lainnya'] : POSISI[org] || []);
-const POSISI = { 'Ruang Pangan': [...POSISI_RP.Executive, ...POSISI_RP.Lainnya],
+const POSISI = { 'Ruang Pangan': ['Team Member', 'Team Leader', 'Vice President', 'President'],
   Yayasan: ['Ketua', 'Sekretaris', 'Bendahara', 'Wakil Ketua', 'Wakil Sekretaris', 'Wakil Bendahara', 'Anggota'] };
 const OPT = {
   organisasi: ORGS, teams: RP_TEAMS, posisi: POSISI, posisi_rp: POSISI_RP,
@@ -92,8 +92,8 @@ function clean(b) {
   const univ = optEnum(ed.universitas, OPT.universitas, 'Universitas');
   const pr = b.peran || {}; const org = optEnum(pr.organisasi, ORGS.map((o) => o.value), 'Organisasi');
   const dept = org ? optEnum(pr.department, OPT.departments[org], 'Department') : '';
-  const team = org === 'Ruang Pangan' && dept && RP_TEAMS[dept].length ? optEnum(pr.team, RP_TEAMS[dept], 'Team') : '';
   const posisi = org ? optEnum(pr.posisi, posisiFor(org, dept), 'Posisi') : '';
+  const team = org === 'Ruang Pangan' && dept && posisi !== 'Vice President' && RP_TEAMS[dept].length ? optEnum(pr.team, RP_TEAMS[dept], 'Team') : '';
   const hobi = Array.isArray(it.hobi) ? [...new Set(it.hobi.map((x) => str(x, 60)))] : []; for (const h of hobi) if (!OPT.hobi.includes(h)) throw bad('Pilihan hobi tidak valid');
   const email = str(so.email, 120); if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw bad('Format email tidak valid');
   const ktp = address(ad.ktp, 'alamat KTP'); const same = !!ad.same_as_ktp;
@@ -125,8 +125,8 @@ async function defaultsFor(user) {
     const posisi = m.position.replace(/ (Pembina|Pengawas|Pengurus)$/, ''); const wakil = /^Wakil Ketua/.test(m.position) ? 'Wakil Ketua' : posisi;
     return { ...none, organisasi: 'Yayasan', department: GROUP_DEPT[m.division] || '', posisi: POSISI.Yayasan.includes(wakil) ? wakil : '' };
   }
-  const dept = ['President', 'Vice President'].includes(m.position) ? 'Executive' : (m.division || '');
-  return { ...none, organisasi: 'Ruang Pangan', department: dept, team: RP_TEAMS[dept]?.includes(m.team) ? m.team : '', posisi: posisiFor('Ruang Pangan', dept).includes(m.position) ? m.position : '', angkatan_aktif: /^Aksanara/.test(m.period || '') ? 'Aksanara' : '' };
+  const dept = m.position === 'President' ? 'Executive' : (m.division || '');
+  return { ...none, organisasi: 'Ruang Pangan', department: dept, team: m.position !== 'Vice President' && RP_TEAMS[dept]?.includes(m.team) ? m.team : '', posisi: posisiFor('Ruang Pangan', dept).includes(m.position) ? m.position : '', angkatan_aktif: /^Aksanara/.test(m.period || '') ? 'Aksanara' : '' };
 }
 const view = async (user) => {
   const row = await q1('SELECT * FROM user_profiles WHERE user_id=?', user.id);

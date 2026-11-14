@@ -97,11 +97,13 @@ export default async function (el) {
   const peranSync = (cur = {}) => {
     const org = pOrg.value; const depts = org ? O.departments[org] : []; const dept = depts.includes(cur.department ?? pDept.value) ? (cur.department ?? pDept.value) : '';
     pDept.innerHTML = opts(depts, dept, org ? 'Pilih department…' : 'Pilih organisasi dulu…'); pDept.disabled = !org;
-    const teams = org === 'Ruang Pangan' && dept ? O.teams[dept] : []; teamW.hidden = !teams.length;
+    const pos = org === 'Ruang Pangan' ? (dept ? O.posisi_rp[dept === 'Executive' ? 'Executive' : 'Lainnya'] : []) : org ? O.posisi[org] : [];
+    const p0 = pos.includes(cur.posisi ?? pPos.value) ? (cur.posisi ?? pPos.value) : ''; pPos.innerHTML = opts(pos, p0, !org ? 'Pilih organisasi dulu…' : pos.length ? 'Pilih posisi…' : 'Pilih department dulu…'); pPos.disabled = !pos.length;
+    const teams = org === 'Ruang Pangan' && dept && p0 !== 'Vice President' ? O.teams[dept] : []; teamW.hidden = !teams.length;
     const team = teams.includes(cur.team ?? pTeam.value) ? (cur.team ?? pTeam.value) : ''; pTeam.innerHTML = opts(teams, team, 'Pilih team…');
-    const pos = org === 'Ruang Pangan' ? (dept ? O.posisi_rp[dept === 'Executive' ? 'Executive' : 'Lainnya'] : []) : org ? O.posisi[org] : []; const p0 = pos.includes(cur.posisi ?? pPos.value) ? (cur.posisi ?? pPos.value) : ''; pPos.innerHTML = opts(pos, p0, !org ? 'Pilih organisasi dulu…' : pos.length ? 'Pilih posisi…' : 'Pilih department dulu…'); pPos.disabled = !pos.length;
   };
   peranSync(peran0);
+  pPos.addEventListener('change', () => peranSync({ department: pDept.value, posisi: pPos.value }));
   pOrg.addEventListener('change', () => peranSync({ department: '', team: '', posisi: '' })); pDept.addEventListener('change', () => peranSync({ department: pDept.value, team: '', posisi: '' }));
   form.querySelector('.pf-hobi').addEventListener('change', () => { form.querySelector('#pf-hobi-lain').hidden = !form.querySelector('.pf-hobi input[value="Lainnya"]').checked; });
   wireAddr(ktp); wireAddr(dom);
@@ -123,7 +125,7 @@ export default async function (el) {
   };
   const progress = () => {
     const c = collect(); const addrDone = (a) => !!(a.kel && a.alamat);
-    const items = SECTIONS_DONE({ photos, i: c.identity, p: { ...c.peran, needTeam: c.peran.organisasi === 'Ruang Pangan' && !!c.peran.department && c.peran.department !== 'Executive' }, e: c.education, ktp: { kel: c.address.ktp.kel, alamat: c.address.ktp.alamat }, dom: { kel: c.address.domisili?.kel, alamat: c.address.domisili?.alamat }, same: c.address.same_as_ktp, s: c.social, em: c.emergency, hobi: c.interests.hobi, it: { karir: c.interests.karir_impian, motivasi: c.interests.motivasi, kendaraan: c.interests.kendaraan } });
+    const items = SECTIONS_DONE({ photos, i: c.identity, p: { ...c.peran, needTeam: c.peran.organisasi === 'Ruang Pangan' && !!c.peran.department && c.peran.department !== 'Executive' && c.peran.posisi !== 'Vice President' }, e: c.education, ktp: { kel: c.address.ktp.kel, alamat: c.address.ktp.alamat }, dom: { kel: c.address.domisili?.kel, alamat: c.address.domisili?.alamat }, same: c.address.same_as_ktp, s: c.social, em: c.emergency, hobi: c.interests.hobi, it: { karir: c.interests.karir_impian, motivasi: c.interests.motivasi, kendaraan: c.interests.kendaraan } });
     void addrDone; const n = items.filter((x) => x[1]).length, pct = Math.round((n / items.length) * 100);
     el.querySelector('#pf-bar').style.width = pct + '%'; el.querySelector('#pf-pct').textContent = `${pct}% (${n} dari ${items.length} bagian terisi)`;
   };
