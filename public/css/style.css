@@ -322,4 +322,6 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 
 .edu{border:1px solid var(--border,#e5e9e3);border-radius:12px;padding:14px;margin-bottom:12px;background:#fbfcfb}.edu-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:14px}
 
-.rk-logo{object-fit:contain;flex:none;display:block}.login .rk-logo{margin:0 auto}
+.rk-logo{object-fit:cover;flex:none;display:block;border-radius:22%}
+/* di atas latar hijau (sidebar): outline putih setara 24px pada kanvas 1024 (proporsional) */
+.sidebar .rk-logo{border:1.5px solid #fff;box-sizing:border-box}.login .rk-logo{margin:0 auto}
