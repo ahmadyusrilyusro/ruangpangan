@@ -61,7 +61,7 @@ export default async function (el) {
 
   el.innerHTML = `<div class="pagehead"><div><h2>Profil</h2><p>Lengkapi profil Anda. Foto formal dipakai sebagai foto profil, dan foto seremoni dipakai untuk keperluan ucapan.</p></div></div>
   <div class="card pf-top"><div class="pf-avatar" id="pf-av">${photos.formal ? `<img src="${photoUrl(photos.formal)}" alt="">` : esc(ini)}</div>
-    <div class="pf-who"><div class="pf-name" id="pf-name">${esc(d.account.name)}</div><div class="muted small">@${esc(d.account.username)} · ${esc({ admin: 'Administrator', staff: 'Staf Operasional', viewer: 'Manajemen / Viewer' }[d.account.role])}</div></div>
+    <div class="pf-who"><div class="pf-name" id="pf-name">${esc(d.account.name)}</div><div class="muted small" id="pf-sub">${esc(d.title || ({ admin: 'Administrator', staff: 'Staf Operasional', viewer: 'Manajemen / Viewer' }[d.account.role]))}</div></div>
     <div class="pf-prog"><div class="small muted">Kelengkapan profil</div><div class="pf-bar"><i id="pf-bar"></i></div><div class="small" id="pf-pct"></div></div></div>
   <div class="grid g2 pf-photos">${photoCard('formal', 'Foto Formal', 'Dipakai sebagai foto profil. Disarankan rasio 4:5, wajah terlihat jelas.')}${photoCard('ceremony', 'Foto Seremoni', 'Dipakai untuk keperluan ucapan (ulang tahun, penghargaan, dan sejenisnya).')}</div>
   <form id="pf" novalidate><div class="alert err" id="pf-err" hidden></div>
@@ -74,6 +74,7 @@ export default async function (el) {
     ${f('Posisi', '<select class="in" name="peran.posisi"></select>')}
     <div id="pf-team-w">${f('Team (Nama Tim)', '<select class="in" name="peran.team"></select>')}</div></div>`)}
   ${sec('Pendidikan', `<div id="pf-edus"></div><button type="button" class="btn ghost sm" id="pf-edu-add" style="margin-top:12px">${icon('plus')} Tambah pendidikan</button>`)}
+  ${sec('Pekerjaan (opsional)', `<p class="small muted" id="pf-jobs-empty" style="margin:0 0 10px">Belum ada riwayat pekerjaan. Bagian ini boleh dikosongkan.</p><div id="pf-jobs"></div><button type="button" class="btn ghost sm" id="pf-job-add" style="margin-top:12px">${icon('plus')} Tambah pekerjaan</button>`)}
   ${sec('Alamat', `${addrHtml('ktp', 'Alamat Asal atau Sesuai dengan KTP', val('address.ktp', null))}
     ${addrHtml('dom', 'Alamat Domisili', val('address.domisili', null), `<label class="chk" style="margin:0 0 12px"><input type="checkbox" id="pf-same" ${get(P, 'address.same_as_ktp', false) ? 'checked' : ''}> Sama dengan alamat KTP</label>`)}`)}
   ${sec('Social Media', `<div class="fgrid">${f('Email', inp('social.email', val('social.email'), { type: 'email', max: 120 }))}${f('LinkedIn', inp('social.linkedin', val('social.linkedin'), { ph: 'https://www.linkedin.com/in/namaanda', max: 250 }))}
@@ -127,12 +128,40 @@ export default async function (el) {
   }
   const edu0 = Array.isArray(P.education) ? P.education : (P.education && P.education.jenjang ? [P.education] : []);
   for (const e of edu0.length ? edu0 : [{}]) await addEdu(e);
+
+  /* riwayat pekerjaan (opsional): daftar entri, tombol + untuk menambah */
+  const jobBox = form.querySelector('#pf-jobs'); const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  const thisYear = new Date().getFullYear(); const YEARS = Array.from({ length: thisYear - 1969 }, (_, i) => String(thisYear - i));
+  const monthOpts = (sel) => opts(BULAN.map((n, i) => [String(i + 1).padStart(2, '0'), n]), sel, 'Bulan'); const yearOpts = (sel) => opts(YEARS, sel, 'Tahun');
+  const ymSel = (cls, v) => { const [y, m] = (v || '').split('-'); return `<div class="ymrow"><select class="in" data-f="${cls}-m">${monthOpts(m)}</select><select class="in" data-f="${cls}-y">${yearOpts(y)}</select></div>`; };
+  const jobHtml = (e) => `<div class="edu" data-job><div class="edu-h"><b data-n></b><button type="button" class="btn ghost sm" data-jdel>Hapus</button></div><div class="fgrid">
+    ${f('Jabatan / Posisi', `<input class="in" data-f="jabatan" value="${esc(e.jabatan || '')}" maxlength="100" placeholder="Contoh: UI/UX Designer, Staf Administrasi" autocomplete="off">`)}
+    ${f('Nama Perusahaan / Instansi', `<input class="in" data-f="perusahaan" value="${esc(e.perusahaan || '')}" maxlength="150" autocomplete="off">`)}
+    ${f('Tipe Pekerjaan', `<select class="in" data-f="tipe">${opts(O.tipe_kerja, e.tipe, 'Pilih tipe pekerjaan…')}</select>`, 'full')}
+    ${f('Tanggal Mulai', ymSel('mulai', e.mulai))}
+    <div data-selesai ${e.masih ? 'hidden' : ''}>${f('Tanggal Selesai', ymSel('selesai', e.selesai))}</div>
+    <div class="full"><label class="chk" style="margin:0"><input type="checkbox" data-f="masih" ${e.masih ? 'checked' : ''}> Masih bekerja di sini</label></div>
+    <div class="full fgrid" data-loc><div class="full"><label class="f" style="font-weight:600">Lokasi Perusahaan</label></div>${['prov', 'kab', 'kec'].map((lv) => f(LBL[lv], `<select class="in" data-lv="${lv}"><option value="">Pilih ${LBL[lv].toLowerCase()}…</option></select>`)).join('')}</div></div></div>`;
+  const jobNum = () => { const all = jobBox.querySelectorAll('[data-job]'); all.forEach((b, i) => { b.querySelector('[data-n]').textContent = `Pekerjaan ${i + 1}`; }); form.querySelector('#pf-jobs-empty').hidden = all.length > 0; };
+  async function addJob(e = {}) {
+    const wrap = document.createElement('div'); wrap.innerHTML = jobHtml(e); const box = wrap.firstElementChild; jobBox.appendChild(box);
+    const loc = box.querySelector('[data-loc]'); wireAddr(loc, 2); jobNum();
+    box.querySelector('[data-f=masih]').addEventListener('change', (ev) => { box.querySelector('[data-selesai]').hidden = ev.target.checked; if (ev.target.checked) box.querySelectorAll('[data-f^=selesai]').forEach((x) => (x.value = '')); });
+    box.querySelector('[data-jdel]').addEventListener('click', () => { box.remove(); jobNum(); });
+    await setLoc(loc, e);
+  }
+  for (const e of Array.isArray(P.jobs) ? P.jobs : []) await addJob(e);
+  form.querySelector('#pf-job-add').addEventListener('click', async () => { if (jobBox.children.length >= 10) return toast('Maksimal 10 riwayat pekerjaan', 'error'); await addJob({}); });
+  const readJobs = () => [...jobBox.querySelectorAll('[data-job]')].map((b) => { const v = (k) => b.querySelector(`[data-f=${k}]`)?.value.trim() ?? ''; const lv = (k) => { const x = b.querySelector(`[data-loc] [data-lv=${k}]`)?.value; return x ? { kode: x } : null; };
+    const dt = (c) => (v(c + '-y') && v(c + '-m') ? `${v(c + '-y')}-${v(c + '-m')}` : ''); const part = (c) => !!v(c + '-y') !== !!v(c + '-m'); const masih = b.querySelector('[data-f=masih]').checked;
+    return { jabatan: v('jabatan'), perusahaan: v('perusahaan'), tipe: v('tipe'), mulai: dt('mulai'), masih, selesai: masih ? '' : dt('selesai'), prov: lv('prov'), kab: lv('kab'), kec: lv('kec'), _partial: part('mulai') || (!masih && part('selesai')) }; });
   form.querySelector('#pf-edu-add').addEventListener('click', async () => { if (eduBox.children.length >= 6) return toast('Maksimal 6 riwayat pendidikan', 'error'); await addEdu({}); progress(); });
 
   const collect = () => {
     const g = (n) => form.querySelector(`[name="${n}"]`)?.value.trim() ?? '';
     return { full_name: g('full_name'), identity: { whatsapp: g('identity.whatsapp'), angkatan_awal: g('identity.angkatan_awal'), angkatan_aktif: g('identity.angkatan_aktif') },
       peran: { organisasi: g('peran.organisasi'), department: g('peran.department'), team: teamW.hidden ? '' : g('peran.team'), posisi: g('peran.posisi') },
+      jobs: readJobs().map(({ _partial, ...j }) => j),
       education: [...eduBox.querySelectorAll('[data-edu]')].map((b) => { const v = (k) => b.querySelector(`[data-f=${k}]`)?.value.trim() ?? ''; const lv = (k) => { const x = b.querySelector(`[data-sma] [data-lv=${k}]`)?.value; return x ? { kode: x } : null; };
         return v('jenjang') === 'SMA' ? { jenjang: 'SMA', nama_sma: v('nama_sma'), prov: lv('prov'), kab: lv('kab'), kec: lv('kec') } : { jenjang: v('jenjang'), universitas: v('universitas'), universitas_lain: v('universitas_lain'), fakultas: v('fakultas'), jurusan: v('jurusan'), prodi: v('prodi') }; }),
       address: { ktp: getAddr(ktp), same_as_ktp: same.checked, domisili: same.checked ? null : getAddr(dom) },
@@ -149,7 +178,7 @@ export default async function (el) {
 
   form.onsubmit = (e) => { e.preventDefault(); busy(el.querySelector('#pf-ok'), async () => {
     const err = el.querySelector('#pf-err'); err.hidden = true;
-    try { const r = await api('/profile', { method: 'PUT', body: collect() }); state.user.name = r.account.name; window.dispatchEvent(new CustomEvent('rp-title', { detail: r.title })); const nm = document.querySelector('#uc .who b'); if (nm) nm.textContent = r.account.name; el.querySelector('#pf-name').textContent = r.account.name;
+    try { if (readJobs().some((j) => j._partial)) throw new Error('Tanggal pekerjaan: pilih bulan dan tahun sekaligus (atau kosongkan keduanya)'); const r = await api('/profile', { method: 'PUT', body: collect() }); state.user.name = r.account.name; window.dispatchEvent(new CustomEvent('rp-title', { detail: r.title })); el.querySelector('#pf-sub').textContent = r.title || ({ admin: 'Administrator', staff: 'Staf Operasional', viewer: 'Manajemen / Viewer' }[r.account.role]); const nm = document.querySelector('#uc .who b'); if (nm) nm.textContent = r.account.name; el.querySelector('#pf-name').textContent = r.account.name;
       el.querySelector('#pf-saved').textContent = 'Tersimpan ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }); toast('Profil tersimpan'); }
     catch (x) { err.hidden = false; err.textContent = x.message; err.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   }); };

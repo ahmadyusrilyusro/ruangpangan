@@ -342,3 +342,16 @@ test('ikon aplikasi: manifest, apple-touch-icon, favicon, dan ikon maskable ters
   const at = await sharp(Buffer.from(await (await fetch(base + '/apple-touch-icon.png')).arrayBuffer())).metadata(); assert.equal(`${at.width}x${at.height}`, '180x180'); assert.equal(at.hasAlpha, false, 'iOS: tanpa transparan');
   const ico = await fetch(base + '/favicon.ico'); assert.equal(ico.status, 200); assert.equal((await ico.arrayBuffer()).byteLength > 1000, true);
 });
+
+test('profil: riwayat pekerjaan (opsional), tanggal bulan-tahun, masih bekerja, lokasi berantai', async () => {
+  await call('POST', '/api/auth/login', { username: 'alyaadiandrajati', password: 'bertumbuh' });
+  const prov = (await call('GET', '/api/wilayah')).body.find((x) => x.nama === 'Lampung'); const kab = (await call('GET', '/api/wilayah?parent=18')).body.find((x) => x.nama === 'Kota Bandar Lampung'); const kec = (await call('GET', '/api/wilayah?parent=' + kab.kode)).body[0];
+  const put = (jobs) => call('PUT', '/api/profile', { jobs }); const J = { jabatan: 'UI/UX Designer', perusahaan: 'PT Contoh', tipe: 'Penuh Waktu', mulai: '2022-03', selesai: '2023-12', masih: false, prov, kab, kec };
+  const ok = await put([J, { ...J, jabatan: 'Staf Admin', tipe: 'Magang', masih: true, selesai: '2024-01', mulai: '2020-01' }]); assert.equal(ok.status, 200);
+  const jobs = ok.body.profile.jobs; assert.equal(jobs.length, 2); assert.equal(jobs[0].kab.nama, 'Kota Bandar Lampung'); assert.equal(jobs[1].selesai, '', 'masih bekerja → tanggal selesai dikosongkan'); assert.equal(jobs[1].masih, true);
+  assert.equal((await put([])).body.profile.jobs.length, 0, 'opsional: boleh kosong');
+  assert.equal((await put([{ ...J, tipe: 'Seumur Hidup' }])).status, 400); assert.equal((await put([{ ...J, mulai: '2023-13' }])).status, 400); assert.equal((await put([{ ...J, mulai: '2024-05', selesai: '2024-01' }])).status, 400, 'selesai sebelum mulai');
+  assert.equal((await put([{ ...J, mulai: '2099-01', selesai: '' }])).status, 400, 'masa depan'); assert.equal((await put([{ ...J, kab: { kode: '11.01' } }])).status, 400);
+  assert.equal((await put(Array(11).fill(J))).status, 400, 'maks 10'); assert.equal((await put([{}])).body.profile.jobs.length, 0, 'entri kosong dibuang');
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+});

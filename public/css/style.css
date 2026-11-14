@@ -325,3 +325,4 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 .rk-logo{object-fit:cover;flex:none;display:block;border-radius:22%}
 /* di atas latar hijau (sidebar): outline putih setara 24px pada kanvas 1024 (proporsional) */
 .sidebar .rk-logo{border:1.5px solid #fff;box-sizing:border-box}.login .rk-logo{margin:0 auto}
+.ymrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}

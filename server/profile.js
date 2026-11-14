@@ -5,7 +5,7 @@ const path = require('path');
 const crypto = require('crypto');
 const express = require('express');
 const multer = require('multer');
-const { q, q1, run, nowStr, audit, UPLOAD_DIR } = require('./db');
+const { q, q1, run, nowStr, todayStr, audit, UPLOAD_DIR } = require('./db');
 const { HttpError, bad, str } = require('./logic');
 const storage = require('./storage');
 const IMG = require('./images');
@@ -35,6 +35,7 @@ const OPT = {
   hubungan: ['Ayah', 'Ibu', 'Saudara Kandung', 'Teman'],
   hobi: ['Membaca', 'Menulis', 'Memasak', 'Fotografi', 'Videografi', 'Desain Grafis', 'Musik', 'Menyanyi', 'Olahraga', 'Traveling', 'Berkebun', 'Menonton Film', 'Bermain Game', 'Berbicara di Depan Umum', 'Kegiatan Sosial', 'Kerajinan Tangan', 'Lainnya'],
   kendaraan: ['Ya', 'Tidak'],
+  tipe_kerja: ['Penuh Waktu', 'Paruh Waktu', 'Lepas (Freelance)', 'Kontrak', 'Magang'],
 };
 
 /* ---------- wilayah (Kepmendagri No 300.2.2-2138/2025, lisensi MIT) ---------- */
@@ -74,6 +75,21 @@ function education(v) {
   const list = Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : [];
   if (list.length > 6) throw bad('Maksimal 6 riwayat pendidikan');
   return list.map((e, i) => eduEntry(e, i + 1)).filter(Boolean);
+}
+/* Riwayat pekerjaan (opsional): daftar maks. 10. Tanggal berupa 'YYYY-MM'. Bila masih bekerja, tanggal selesai dikosongkan. */
+const ym = (v, label) => { const x = str(v, 7); if (!x) return ''; if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(x) || +x.slice(0, 4) < 1960) throw bad(`${label} tidak valid`); if (x > todayStr().slice(0, 7)) throw bad(`${label} tidak boleh di masa depan`); return x; };
+function jobs(v) {
+  const list = Array.isArray(v) ? v : []; if (list.length > 10) throw bad('Maksimal 10 riwayat pekerjaan');
+  return list.map((e, i) => {
+    if (!e || typeof e !== 'object') return null; const n = i + 1;
+    const prov = place(e.prov, 'prov', null, `Provinsi pekerjaan #${n}`), kab = place(e.kab, 'kab', null, `Kota/Kabupaten pekerjaan #${n}`);
+    if (kab && (!prov || !kab.kode.startsWith(prov.kode + '.'))) throw bad(`Kota/Kabupaten pekerjaan #${n} tidak sesuai dengan provinsi`);
+    const kec = place(e.kec, 'kec', kab?.kode, `Kecamatan pekerjaan #${n}`); if (kec && !kab) throw bad(`Pilih Kota/Kabupaten pekerjaan #${n} terlebih dahulu`);
+    const masih = !!e.masih; const mulai = ym(e.mulai, `Tanggal mulai pekerjaan #${n}`); const selesai = masih ? '' : ym(e.selesai, `Tanggal selesai pekerjaan #${n}`);
+    if (mulai && selesai && selesai < mulai) throw bad(`Tanggal selesai pekerjaan #${n} tidak boleh sebelum tanggal mulai`);
+    const o = { jabatan: str(e.jabatan, 100), perusahaan: str(e.perusahaan, 150), tipe: optEnum(e.tipe, OPT.tipe_kerja, `Tipe pekerjaan #${n}`), mulai, masih, selesai, prov, kab, kec };
+    return o.jabatan || o.perusahaan || o.tipe || o.mulai || prov ? o : null;
+  }).filter(Boolean);
 }
 function address(a, who) {
   if (!a || typeof a !== 'object') return null;
@@ -123,6 +139,7 @@ function clean(b) {
       identity: { whatsapp: phone(id.whatsapp, 'Nomor WhatsApp'), angkatan_awal: optEnum(id.angkatan_awal, OPT.angkatan, 'Angkatan awal bergabung'), angkatan_aktif: optEnum(id.angkatan_aktif, OPT.angkatan, 'Angkatan saat ini aktif') },
       peran: { organisasi: org, department: dept, team, posisi },
       education: education(b.education),
+      jobs: jobs(b.jobs),
       address: { ktp, same_as_ktp: same, domisili: dom },
       social: { email, linkedin: linkedin(so.linkedin), instagram: handle(so.instagram, 'Instagram', 'instagram.com', 30), tiktok: handle(so.tiktok, 'TikTok', 'tiktok.com', 24) },
       emergency: { nama: str(em.nama, 100), hubungan: optEnum(em.hubungan, OPT.hubungan, 'Hubungan kontak darurat'), whatsapp: phone(em.whatsapp, 'Nomor WhatsApp kontak darurat') },
