@@ -40,13 +40,13 @@ const getAddr = (root) => ({ ...Object.fromEntries(LV.map((lv) => { const v = ro
 /* ----- foto: kompres di browser sebelum diunggah ----- */
 
 const SECTIONS_DONE = (v) => [
-  ['Foto formal', !!v.photos.formal],
+  ['Foto formal', !!v.photos.formal], ['Foto seremoni (opsional)', !!v.photos.ceremony],
   ['Jenis kelamin', !!v.i.jenis_kelamin], ['Tempat lahir', !!v.i.tempat_lahir], ['Tanggal lahir', !!v.i.tanggal_lahir], ['WhatsApp', !!v.i.whatsapp], ['Angkatan awal', !!v.i.angkatan_awal], ['Angkatan aktif', !!v.i.angkatan_aktif],
   ['Organisasi', !!v.p.organisasi], ['Department', !!v.p.department], ['Team', !!v.p.team || !v.p.needTeam], ['Posisi', !!v.p.posisi],
   ['Pendidikan', v.e.length > 0 && v.e.every((x) => !!(x.mulai && (x.saat_ini || x.selesai)) && (x.jenjang === 'SMA' ? !!(x.nama_sma && x.kec) : !!(x.jenjang && x.universitas && x.fakultas && x.jurusan && x.prodi)))],
   ['Alamat KTP', !!(v.ktp.kel && v.ktp.alamat)], ['Alamat domisili', !!(v.same ? v.ktp.kel && v.ktp.alamat : v.dom.kel && v.dom.alamat)],
-  ['Email', !!v.s.email], ['LinkedIn', !!v.s.linkedin], ['Instagram', !!v.s.instagram],
-  ['Kontak darurat', !!(v.em.nama && v.em.hubungan && v.em.whatsapp)], ['Hobi', v.hobi.length > 0], ['Kendaraan pribadi', !!v.it.kendaraan], ['Karir impian', !!v.it.karir], ['Kalimat motivasi', !!v.it.motivasi],
+  ['Email', !!v.s.email], ['LinkedIn', !!v.s.linkedin], ['Instagram', !!v.s.instagram], ['TikTok (opsional)', !!v.s.tiktok],
+  ['Kontak darurat', !!(v.em.nama && v.em.hubungan && v.em.whatsapp)], ['Hobi', v.hobi.length > 0], ['Kendaraan pribadi', !!v.it.kendaraan], ['Pekerjaan (opsional)', v.jobs.length > 0 && v.jobs.every((j) => !!(j.jabatan && j.perusahaan && j.tipe && j.mulai && (j.masih || j.selesai) && j.kec))], ['Karir impian', !!v.it.karir], ['Kalimat motivasi', !!v.it.motivasi],
 ];
 
 export default async function (el) {
@@ -178,7 +178,7 @@ export default async function (el) {
   };
   const progress = () => {
     const c = collect(); const addrDone = (a) => !!(a.kel && a.alamat);
-    const items = SECTIONS_DONE({ photos, i: c.identity, p: { ...c.peran, needTeam: c.peran.organisasi === 'Ruang Pangan' && !!c.peran.posisi && c.peran.department !== 'Executive' && c.peran.posisi !== 'Vice President' }, e: c.education, ktp: { kel: c.address.ktp.kel, alamat: c.address.ktp.alamat }, dom: { kel: c.address.domisili?.kel, alamat: c.address.domisili?.alamat }, same: c.address.same_as_ktp, s: c.social, em: c.emergency, hobi: c.interests.hobi, it: { karir: c.interests.karir_impian, motivasi: c.interests.motivasi, kendaraan: c.interests.kendaraan } });
+    const items = SECTIONS_DONE({ photos, i: c.identity, p: { ...c.peran, needTeam: c.peran.organisasi === 'Ruang Pangan' && !!c.peran.posisi && c.peran.department !== 'Executive' && c.peran.posisi !== 'Vice President' }, e: c.education, ktp: { kel: c.address.ktp.kel, alamat: c.address.ktp.alamat }, dom: { kel: c.address.domisili?.kel, alamat: c.address.domisili?.alamat }, same: c.address.same_as_ktp, jobs: c.jobs, s: c.social, em: c.emergency, hobi: c.interests.hobi, it: { karir: c.interests.karir_impian, motivasi: c.interests.motivasi, kendaraan: c.interests.kendaraan } });
     void addrDone; const n = items.filter((x) => x[1]).length, pct = Math.round((n / items.length) * 100);
     el.querySelector('#pf-bar').style.width = pct + '%'; el.querySelector('#pf-pct').textContent = `${pct}% (${n} dari ${items.length} bagian terisi)`;
   };
