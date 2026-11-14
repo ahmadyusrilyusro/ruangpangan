@@ -93,7 +93,7 @@ function clean(b) {
   const pr = b.peran || {}; const org = optEnum(pr.organisasi, ORGS.map((o) => o.value), 'Organisasi');
   const dept = org ? optEnum(pr.department, OPT.departments[org], 'Department') : '';
   const posisi = org ? optEnum(pr.posisi, posisiFor(org, dept), 'Posisi') : '';
-  const team = org === 'Ruang Pangan' && dept && posisi !== 'Vice President' && RP_TEAMS[dept].length ? optEnum(pr.team, RP_TEAMS[dept], 'Team') : '';
+  const team = org === 'Ruang Pangan' && dept && posisi && posisi !== 'Vice President' && RP_TEAMS[dept].length ? optEnum(pr.team, RP_TEAMS[dept], 'Team') : '';
   const hobi = Array.isArray(it.hobi) ? [...new Set(it.hobi.map((x) => str(x, 60)))] : []; for (const h of hobi) if (!OPT.hobi.includes(h)) throw bad('Pilihan hobi tidak valid');
   const email = str(so.email, 120); if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw bad('Format email tidak valid');
   const ktp = address(ad.ktp, 'alamat KTP'); const same = !!ad.same_as_ktp;
