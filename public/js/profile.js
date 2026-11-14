@@ -44,22 +44,23 @@ async function compress(file, max = 1000) {
 
 const SECTIONS_DONE = (v) => [
   ['Foto formal', !!v.photos.formal], ['Foto seremoni', !!v.photos.ceremony],
-  ['WhatsApp', !!v.i.whatsapp], ['Peran', !!v.i.role], ['Team', !!v.i.team], ['Department', !!v.i.department],
+  ['WhatsApp', !!v.i.whatsapp], ['Angkatan awal', !!v.i.angkatan_awal], ['Angkatan aktif', !!v.i.angkatan_aktif],
+  ['Organisasi', !!v.p.organisasi], ['Department', !!v.p.department], ['Team', !!v.p.team || !v.p.needTeam], ['Posisi', !!v.p.posisi],
   ['Jenjang', !!v.e.jenjang], ['Universitas', !!v.e.universitas], ['Fakultas', !!v.e.fakultas], ['Jurusan', !!v.e.jurusan], ['Program studi', !!v.e.prodi],
   ['Alamat KTP', !!(v.ktp.kel && v.ktp.alamat)], ['Alamat domisili', !!(v.same ? v.ktp.kel && v.ktp.alamat : v.dom.kel && v.dom.alamat)],
   ['Email', !!v.s.email], ['LinkedIn', !!v.s.linkedin], ['Instagram', !!v.s.instagram], ['TikTok', !!v.s.tiktok],
-  ['Kontak darurat', !!(v.em.hubungan && v.em.whatsapp)], ['Hobi', v.hobi.length > 0], ['Karir impian', !!v.it.karir], ['Kalimat motivasi', !!v.it.motivasi],
+  ['Kontak darurat', !!(v.em.nama && v.em.hubungan && v.em.whatsapp)], ['Hobi', v.hobi.length > 0], ['Kendaraan pribadi', !!v.it.kendaraan], ['Karir impian', !!v.it.karir], ['Kalimat motivasi', !!v.it.motivasi],
 ];
 
 export default async function (el) {
   const d = await api('/profile'); const O = d.options; const P = d.profile || {}; const D = d.defaults; const photos = { ...d.photos };
   const val = (path, dflt = '') => get(P, path, dflt) || dflt;
-  const struct = await api('/dir/struktur?all=1&org=Ruang%20Pangan').then((x) => x.rows).catch(() => []);
-  const teams = [...new Set(struct.map((r) => r.team).filter(Boolean))].sort(); const depts = [...new Set(struct.map((r) => r.division).filter(Boolean))].sort();
+  const peran0 = P.peran || { organisasi: D.organisasi, department: D.department, team: D.team, posisi: D.posisi };
+  const orgLabel = (o) => (O.organisasi.find((x) => x.value === o) || {}).label || '';
   const ini = (d.account.name || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   const photoCard = (kind, title, hint) => `<div class="card pf-photo" data-kind="${kind}"><h3>${esc(title)}</h3><div class="pf-prev" data-prev>${photos[kind] ? `<img src="${photoUrl(photos[kind])}" alt="${esc(title)}">` : `<div class="pf-empty">${icon('image')}<span>Belum ada foto</span></div>`}</div>
     <div class="small muted" style="margin:8px 0 12px">${esc(hint)}</div><div class="acts" style="justify-content:flex-start"><label class="btn ghost sm" style="cursor:pointer">${icon('upload')} Unggah foto<input type="file" accept="image/jpeg,image/png,image/webp" hidden data-file></label><button type="button" class="btn ghost sm" data-del ${photos[kind] ? '' : 'hidden'}>Hapus</button></div></div>`;
-  const sec = (letter, title, body) => `<section class="card pf-sec"><h3><span class="pf-l">${letter}</span>${esc(title)}</h3>${body}</section>`;
+  const sec = (title, body) => `<section class="card pf-sec"><h3>${esc(title)}</h3>${body}</section>`;
 
   el.innerHTML = `<div class="pagehead"><div><h2>Profil</h2><p>Lengkapi profil Anda. Foto formal dipakai sebagai foto profil, dan foto seremoni dipakai untuk keperluan ucapan.</p></div></div>
   <div class="card pf-top"><div class="pf-avatar" id="pf-av">${photos.formal ? `<img src="${photoUrl(photos.formal)}" alt="">` : esc(ini)}</div>
@@ -67,26 +68,42 @@ export default async function (el) {
     <div class="pf-prog"><div class="small muted">Kelengkapan profil</div><div class="pf-bar"><i id="pf-bar"></i></div><div class="small" id="pf-pct"></div></div></div>
   <div class="grid g2 pf-photos">${photoCard('formal', 'Foto Formal', 'Dipakai sebagai foto profil. Disarankan rasio 4:5, wajah terlihat jelas.')}${photoCard('ceremony', 'Foto Seremoni', 'Dipakai untuk keperluan ucapan (ulang tahun, penghargaan, dan sejenisnya).')}</div>
   <form id="pf" novalidate><div class="alert err" id="pf-err" hidden></div>
-  ${sec('a', 'Identitas Ruang Pangan', `<div class="fgrid">${f('Nama Lengkap', inp('full_name', val('full_name', '') || d.account.name, { max: 100 }))}${f('Nomor ID', `<input class="in" value="${esc(d.account.member_no || '')}" placeholder="Belum terdaftar" readonly aria-readonly="true">`, '', d.account.member_no ? 'Ditetapkan pengurus, tidak dapat diubah.' : 'Nomor ID belum ditetapkan. Hubungi admin.')}
-    ${f('Nomor WhatsApp', inp('identity.whatsapp', val('identity.whatsapp'), { type: 'tel', ph: '0812xxxxxxxx', max: 20 }), '', 'Format Indonesia, mis. 0812 3456 7890')}
-    ${f('Peran', `<select class="in" name="identity.role">${opts(O.roles, val('identity.role') || D.role, 'Pilih peran…')}</select>`)}
-    ${f('Team (Nama Tim)', inp('identity.team', val('identity.team') || D.team, { list: 'dl-team', max: 100 }))}${f('Department (Nama Department)', inp('identity.department', val('identity.department') || D.department, { list: 'dl-dept', max: 100 }), '', 'Dulunya disebut Divisi')}</div>
-    <datalist id="dl-team">${teams.map((t) => `<option value="${esc(t)}">`).join('')}</datalist><datalist id="dl-dept">${depts.map((t) => `<option value="${esc(t)}">`).join('')}</datalist>`)}
-  ${sec('b', 'Pendidikan', `<div class="fgrid">${f('Jenjang Pendidikan', `<select class="in" name="education.jenjang">${opts(O.jenjang, val('education.jenjang'), 'Pilih jenjang…')}</select>`)}
+  ${sec('Identitas', `<div class="fgrid">${f('Nama Lengkap', inp('full_name', val('full_name', '') || d.account.name, { max: 100 }))}${f('Nomor ID', `<input class="in" value="${esc(d.account.member_no || '')}" placeholder="Belum terdaftar" readonly aria-readonly="true">`, '', d.account.member_no ? 'Ditetapkan pengurus, tidak dapat diubah.' : 'Nomor ID belum ditetapkan. Hubungi admin.')}
+    ${f('Nomor WhatsApp', inp('identity.whatsapp', val('identity.whatsapp'), { type: 'tel', ph: '0812xxxxxxxx', max: 20 }), '', 'Format Indonesia, mis. 0812 3456 7890')}<div></div>
+    ${f('Angkatan Awal Bergabung', `<select class="in" name="identity.angkatan_awal">${opts(O.angkatan, val('identity.angkatan_awal'), 'Pilih angkatan…')}</select>`)}
+    ${f('Angkatan Saat Ini Aktif', `<select class="in" name="identity.angkatan_aktif">${opts(O.angkatan, val('identity.angkatan_aktif') || D.angkatan_aktif, 'Pilih angkatan…')}</select>`)}</div>`)}
+  ${sec('Peran', `<div class="fgrid">${f('Organisasi', `<select class="in" name="peran.organisasi">${opts(O.organisasi.map((x) => [x.value, x.label]), peran0.organisasi, 'Pilih organisasi…')}</select>`)}
+    ${f('Department', '<select class="in" name="peran.department"></select>', '', 'Dulunya disebut Divisi')}
+    <div id="pf-team-w">${f('Team (Nama Tim)', '<select class="in" name="peran.team"></select>')}</div>
+    ${f('Posisi', '<select class="in" name="peran.posisi"></select>')}</div>`)}
+  ${sec('Pendidikan', `<div class="fgrid">${f('Jenjang Pendidikan', `<select class="in" name="education.jenjang">${opts(O.jenjang, val('education.jenjang'), 'Pilih jenjang…')}</select>`)}
     ${f('Universitas', `<select class="in" name="education.universitas" id="pf-univ">${opts(O.universitas, val('education.universitas'), 'Pilih universitas…')}</select>`)}
     <div class="full" id="pf-univ-lain" ${val('education.universitas') === 'Lainnya' ? '' : 'hidden'}>${f('Nama Universitas (Lainnya)', inp('education.universitas_lain', val('education.universitas_lain'), { max: 120 }))}</div>
     ${f('Fakultas', inp('education.fakultas', val('education.fakultas'), { max: 100 }))}${f('Jurusan', inp('education.jurusan', val('education.jurusan'), { max: 100 }))}${f('Program Studi', inp('education.prodi', val('education.prodi'), { max: 100 }), 'full')}</div>`)}
-  ${sec('c', 'Alamat', `${addrHtml('ktp', '1. Alamat Asal atau Sesuai dengan KTP', val('address.ktp', null))}
-    ${addrHtml('dom', '2. Alamat Domisili', val('address.domisili', null), `<label class="chk" style="margin:0 0 12px"><input type="checkbox" id="pf-same" ${get(P, 'address.same_as_ktp', false) ? 'checked' : ''}> Sama dengan alamat KTP</label>`)}`)}
-  ${sec('d', 'Social Media', `<div class="fgrid">${f('Email', inp('social.email', val('social.email'), { type: 'email', max: 120 }))}${f('LinkedIn', inp('social.linkedin', val('social.linkedin'), { ph: 'https://www.linkedin.com/in/namaanda', max: 250 }))}
+  ${sec('Alamat', `${addrHtml('ktp', 'Alamat Asal atau Sesuai dengan KTP', val('address.ktp', null))}
+    ${addrHtml('dom', 'Alamat Domisili', val('address.domisili', null), `<label class="chk" style="margin:0 0 12px"><input type="checkbox" id="pf-same" ${get(P, 'address.same_as_ktp', false) ? 'checked' : ''}> Sama dengan alamat KTP</label>`)}`)}
+  ${sec('Social Media', `<div class="fgrid">${f('Email', inp('social.email', val('social.email'), { type: 'email', max: 120 }))}${f('LinkedIn', inp('social.linkedin', val('social.linkedin'), { ph: 'https://www.linkedin.com/in/namaanda', max: 250 }))}
     ${f('Instagram', inp('social.instagram', val('social.instagram') ? '@' + val('social.instagram') : '', { ph: '@namaanda', max: 80 }))}${f('TikTok', inp('social.tiktok', val('social.tiktok') ? '@' + val('social.tiktok') : '', { ph: '@namaanda', max: 80 }))}</div>`)}
-  ${sec('e', 'Kontak Darurat', `<div class="fgrid">${f('Hubungan', `<select class="in" name="emergency.hubungan">${opts(O.hubungan, val('emergency.hubungan'), 'Pilih hubungan…')}</select>`)}${f('Nomor WhatsApp', inp('emergency.whatsapp', val('emergency.whatsapp'), { type: 'tel', ph: '0812xxxxxxxx', max: 20 }))}</div>`)}
-  ${sec('f', 'Minat', `<label class="f">Hobi</label><div class="chips pf-hobi">${O.hobi.map((h) => `<label class="chip-c"><input type="checkbox" value="${esc(h)}" ${(P.interests?.hobi || []).includes(h) ? 'checked' : ''}><span>${esc(h)}</span></label>`).join('')}</div>
-    <div class="fgrid" style="margin-top:16px">${f('Karir Impian', inp('interests.karir_impian', val('interests.karir_impian'), { max: 100 }))}${f('Kalimat Motivasi', `<textarea class="in" name="interests.motivasi" maxlength="200" placeholder="Maksimal 200 karakter">${esc(val('interests.motivasi'))}</textarea>`, 'full')}</div>`)}
+  ${sec('Kontak Darurat', `<div class="fgrid">${f('Nama Kontak', inp('emergency.nama', val('emergency.nama'), { max: 100 }))}${f('Hubungan', `<select class="in" name="emergency.hubungan">${opts(O.hubungan, val('emergency.hubungan'), 'Pilih hubungan…')}</select>`)}${f('Nomor WhatsApp', inp('emergency.whatsapp', val('emergency.whatsapp'), { type: 'tel', ph: '0812xxxxxxxx', max: 20 }))}</div>`)}
+  ${sec('Minat', `<label class="f">Hobi</label><div class="chips pf-hobi">${O.hobi.map((h) => `<label class="chip-c"><input type="checkbox" value="${esc(h)}" ${(P.interests?.hobi || []).includes(h) ? 'checked' : ''}><span>${esc(h)}</span></label>`).join('')}</div>
+    <div id="pf-hobi-lain" style="margin-top:12px" ${(P.interests?.hobi || []).includes('Lainnya') ? '' : 'hidden'}>${f('Hobi Lainnya (isi sendiri)', inp('interests.hobi_lain', val('interests.hobi_lain'), { max: 100, ph: 'Tulis hobi Anda' }))}</div>
+    <div class="fgrid" style="margin-top:16px">${f('Apakah Memiliki Kendaraan Pribadi?', `<div class="chips pf-kend">${O.kendaraan.map((k) => `<label class="chip-c"><input type="radio" name="interests.kendaraan" value="${k}" ${val('interests.kendaraan') === k ? 'checked' : ''}><span>${k}</span></label>`).join('')}</div>`, 'full')}${f('Karir Impian', inp('interests.karir_impian', val('interests.karir_impian'), { max: 100 }))}${f('Kalimat Motivasi', `<textarea class="in" name="interests.motivasi" maxlength="200" placeholder="Maksimal 200 karakter">${esc(val('interests.motivasi'))}</textarea>`, 'full')}</div>`)}
   <div class="pf-save"><span class="small muted" id="pf-saved">${d.updated_at ? 'Terakhir disimpan ' + esc(d.updated_at.slice(8, 10) + '/' + d.updated_at.slice(5, 7) + '/' + d.updated_at.slice(0, 4) + ' ' + d.updated_at.slice(11, 16)) : 'Belum pernah disimpan'}</span><button class="btn" id="pf-ok" type="submit">Simpan Profil</button></div></form>
   <section class="card pf-sec" style="margin-top:20px"><h3><span class="pf-l">${icon('shield')}</span>Keamanan: Ganti Kata Sandi</h3><div class="alert err" id="pw-err" hidden></div><div class="fgrid">${f('Kata sandi saat ini', '<input class="in" type="password" id="cp0" autocomplete="current-password">', 'full')}${f('Kata sandi baru (min. 8 karakter)', '<input class="in" type="password" id="cp1" autocomplete="new-password">', 'full')}${f('Ulangi kata sandi baru', '<input class="in" type="password" id="cp2" autocomplete="new-password">', 'full')}</div><button class="btn mt" id="pw-ok" type="button">Simpan Kata Sandi</button></section>`;
 
   const form = el.querySelector('#pf'); const ktp = form.querySelector('[data-addr=ktp]'), dom = form.querySelector('[data-addr=dom]'); const same = form.querySelector('#pf-same');
+  /* Peran: pilihan department/team/posisi mengikuti organisasi */
+  const pOrg = form.querySelector('[name="peran.organisasi"]'), pDept = form.querySelector('[name="peran.department"]'), pTeam = form.querySelector('[name="peran.team"]'), pPos = form.querySelector('[name="peran.posisi"]'), teamW = form.querySelector('#pf-team-w');
+  const peranSync = (cur = {}) => {
+    const org = pOrg.value; const depts = org ? O.departments[org] : []; const dept = depts.includes(cur.department ?? pDept.value) ? (cur.department ?? pDept.value) : '';
+    pDept.innerHTML = opts(depts, dept, org ? 'Pilih department…' : 'Pilih organisasi dulu…'); pDept.disabled = !org;
+    const teams = org === 'Ruang Pangan' && dept ? O.teams[dept] : []; teamW.hidden = !teams.length;
+    const team = teams.includes(cur.team ?? pTeam.value) ? (cur.team ?? pTeam.value) : ''; pTeam.innerHTML = opts(teams, team, 'Pilih team…');
+    const pos = org ? O.posisi[org] : []; const p0 = pos.includes(cur.posisi ?? pPos.value) ? (cur.posisi ?? pPos.value) : ''; pPos.innerHTML = opts(pos, p0, org ? 'Pilih posisi…' : 'Pilih organisasi dulu…'); pPos.disabled = !org;
+  };
+  peranSync(peran0);
+  pOrg.addEventListener('change', () => peranSync({ department: '', team: '', posisi: '' })); pDept.addEventListener('change', () => peranSync({ department: pDept.value, team: '' }));
+  form.querySelector('.pf-hobi').addEventListener('change', () => { form.querySelector('#pf-hobi-lain').hidden = !form.querySelector('.pf-hobi input[value="Lainnya"]').checked; });
   wireAddr(ktp); wireAddr(dom);
   const lock = (on) => dom.querySelectorAll('select,input,textarea').forEach((x) => (x.disabled = on));
   const sync = async () => { if (!same.checked) return; await setAddr(dom, getAddr(ktp)); lock(true); };
@@ -97,15 +114,16 @@ export default async function (el) {
 
   const collect = () => {
     const g = (n) => form.querySelector(`[name="${n}"]`)?.value.trim() ?? '';
-    return { full_name: g('full_name'), identity: { member_id: g('identity.member_id'), whatsapp: g('identity.whatsapp'), role: g('identity.role'), team: g('identity.team'), department: g('identity.department') },
+    return { full_name: g('full_name'), identity: { whatsapp: g('identity.whatsapp'), angkatan_awal: g('identity.angkatan_awal'), angkatan_aktif: g('identity.angkatan_aktif') },
+      peran: { organisasi: g('peran.organisasi'), department: g('peran.department'), team: teamW.hidden ? '' : g('peran.team'), posisi: g('peran.posisi') },
       education: { jenjang: g('education.jenjang'), universitas: g('education.universitas'), universitas_lain: g('education.universitas_lain'), fakultas: g('education.fakultas'), jurusan: g('education.jurusan'), prodi: g('education.prodi') },
       address: { ktp: getAddr(ktp), same_as_ktp: same.checked, domisili: same.checked ? null : getAddr(dom) },
-      social: { email: g('social.email'), linkedin: g('social.linkedin'), instagram: g('social.instagram'), tiktok: g('social.tiktok') }, emergency: { hubungan: g('emergency.hubungan'), whatsapp: g('emergency.whatsapp') },
-      interests: { hobi: [...form.querySelectorAll('.pf-hobi input:checked')].map((x) => x.value), karir_impian: g('interests.karir_impian'), motivasi: g('interests.motivasi') } };
+      social: { email: g('social.email'), linkedin: g('social.linkedin'), instagram: g('social.instagram'), tiktok: g('social.tiktok') }, emergency: { nama: g('emergency.nama'), hubungan: g('emergency.hubungan'), whatsapp: g('emergency.whatsapp') },
+      interests: { hobi: [...form.querySelectorAll('.pf-hobi input:checked')].map((x) => x.value), hobi_lain: g('interests.hobi_lain'), kendaraan: form.querySelector('[name="interests.kendaraan"]:checked')?.value || '', karir_impian: g('interests.karir_impian'), motivasi: g('interests.motivasi') } };
   };
   const progress = () => {
     const c = collect(); const addrDone = (a) => !!(a.kel && a.alamat);
-    const items = SECTIONS_DONE({ photos, i: c.identity, e: c.education, ktp: { kel: c.address.ktp.kel, alamat: c.address.ktp.alamat }, dom: { kel: c.address.domisili?.kel, alamat: c.address.domisili?.alamat }, same: c.address.same_as_ktp, s: c.social, em: c.emergency, hobi: c.interests.hobi, it: { karir: c.interests.karir_impian, motivasi: c.interests.motivasi } });
+    const items = SECTIONS_DONE({ photos, i: c.identity, p: { ...c.peran, needTeam: c.peran.organisasi === 'Ruang Pangan' && !!c.peran.department && c.peran.department !== 'Executive' }, e: c.education, ktp: { kel: c.address.ktp.kel, alamat: c.address.ktp.alamat }, dom: { kel: c.address.domisili?.kel, alamat: c.address.domisili?.alamat }, same: c.address.same_as_ktp, s: c.social, em: c.emergency, hobi: c.interests.hobi, it: { karir: c.interests.karir_impian, motivasi: c.interests.motivasi, kendaraan: c.interests.kendaraan } });
     void addrDone; const n = items.filter((x) => x[1]).length, pct = Math.round((n / items.length) * 100);
     el.querySelector('#pf-bar').style.width = pct + '%'; el.querySelector('#pf-pct').textContent = `${pct}% (${n} dari ${items.length} bagian terisi)`;
   };

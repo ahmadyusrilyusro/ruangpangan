@@ -9,12 +9,28 @@ const { q, q1, run, nowStr, audit, UPLOAD_DIR } = require('./db');
 const { HttpError, bad, str } = require('./logic');
 const storage = require('./storage');
 
+/* struktur Ruang Pangan (Aksanara 2026/2027): department → team */
+const RP_TEAMS = {
+  'Governance & Strategy': ['Secretary & Compliance', 'Treasury & Organizational Management'],
+  'Talent Management': ['Talent Analytic & Acquisition', 'Talent Quality', 'Talent Experience'],
+  'Social Impact': ['Food Sustainability & Campaign', 'Food Rescue and Food Drive'],
+  'Public Relation': ['Business Development', 'Outreach Relations and Partnership'],
+  'Media and Creative': ['Social Media Specialist', 'Design Creative'],
+  Executive: [],
+};
+const YAYASAN_DEPTS = ['Dewan Pengurus', 'Dewan Pembina', 'Dewan Pengawas'];
+const ORGS = [{ value: 'Yayasan', label: 'Yayasan Harmoni Dampak Lestari Indonesia' }, { value: 'Ruang Pangan', label: 'Ruang Pangan' }];
+const POSISI = { 'Ruang Pangan': ['Team Member', 'Team Leader', 'Vice President', 'President'],
+  Yayasan: ['Ketua', 'Sekretaris', 'Bendahara', 'Wakil Ketua', 'Wakil Sekretaris', 'Wakil Bendahara', 'Anggota'] };
 const OPT = {
-  roles: ['Team Member', 'Team Leader', 'Vice President', 'President'],
+  organisasi: ORGS, teams: RP_TEAMS, posisi: POSISI,
+  departments: { 'Ruang Pangan': Object.keys(RP_TEAMS), Yayasan: YAYASAN_DEPTS },
+  angkatan: ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara', 'Aksanara'],
   jenjang: ['D4', 'S1', 'S2'],
-  universitas: ['Universitas Lampung', 'Institut Teknologi Sumatera', 'Universitas Islam Negeri Raden Intan Lampung', 'Politeknik Negeri Lampung', 'Lainnya'],
+  universitas: ['Universitas Lampung', 'Institut Teknologi Sumatera', 'Universitas Islam Negeri Raden Intan Lampung', 'Politeknik Negeri Lampung', 'IIB Darmajaya', 'Universitas Teknokrat Indonesia', 'Universitas Malahayati', 'Universitas Bandar Lampung', 'Lainnya'],
   hubungan: ['Ayah', 'Ibu', 'Saudara Kandung', 'Teman'],
-  hobi: ['Membaca', 'Menulis', 'Memasak', 'Fotografi', 'Videografi', 'Desain Grafis', 'Musik', 'Menyanyi', 'Olahraga', 'Traveling', 'Berkebun', 'Menonton Film', 'Bermain Game', 'Berbicara di Depan Umum', 'Kegiatan Sosial', 'Kerajinan Tangan'],
+  hobi: ['Membaca', 'Menulis', 'Memasak', 'Fotografi', 'Videografi', 'Desain Grafis', 'Musik', 'Menyanyi', 'Olahraga', 'Traveling', 'Berkebun', 'Menonton Film', 'Bermain Game', 'Berbicara di Depan Umum', 'Kegiatan Sosial', 'Kerajinan Tangan', 'Lainnya'],
+  kendaraan: ['Ya', 'Tidak'],
 };
 
 /* ---------- wilayah (Kepmendagri No 300.2.2-2138/2025, lisensi MIT) ---------- */
@@ -71,18 +87,23 @@ function clean(b) {
   const id = b.identity || {}, ed = b.education || {}, ad = b.address || {}, so = b.social || {}, em = b.emergency || {}, it = b.interests || {};
   const full = str(b.full_name, 100); if (full && full.length < 2) throw bad('Nama lengkap terlalu pendek');
   const univ = optEnum(ed.universitas, OPT.universitas, 'Universitas');
+  const pr = b.peran || {}; const org = optEnum(pr.organisasi, ORGS.map((o) => o.value), 'Organisasi');
+  const dept = org ? optEnum(pr.department, OPT.departments[org], 'Department') : '';
+  const team = org === 'Ruang Pangan' && dept && RP_TEAMS[dept].length ? optEnum(pr.team, RP_TEAMS[dept], 'Team') : '';
+  const posisi = org ? optEnum(pr.posisi, POSISI[org], 'Posisi') : '';
   const hobi = Array.isArray(it.hobi) ? [...new Set(it.hobi.map((x) => str(x, 60)))] : []; for (const h of hobi) if (!OPT.hobi.includes(h)) throw bad('Pilihan hobi tidak valid');
   const email = str(so.email, 120); if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw bad('Format email tidak valid');
   const ktp = address(ad.ktp, 'alamat KTP'); const same = !!ad.same_as_ktp;
   const dom = same ? (ktp ? { ...ktp } : null) : address(ad.domisili, 'alamat domisili');
   return { full_name: full,
     data: {
-      identity: { whatsapp: phone(id.whatsapp, 'Nomor WhatsApp'), role: optEnum(id.role, OPT.roles, 'Peran'), team: str(id.team, 100), department: str(id.department, 100) },
+      identity: { whatsapp: phone(id.whatsapp, 'Nomor WhatsApp'), angkatan_awal: optEnum(id.angkatan_awal, OPT.angkatan, 'Angkatan awal bergabung'), angkatan_aktif: optEnum(id.angkatan_aktif, OPT.angkatan, 'Angkatan saat ini aktif') },
+      peran: { organisasi: org, department: dept, team, posisi },
       education: { jenjang: optEnum(ed.jenjang, OPT.jenjang, 'Jenjang pendidikan'), universitas: univ, universitas_lain: univ === 'Lainnya' ? str(ed.universitas_lain, 120) : '', fakultas: str(ed.fakultas, 100), jurusan: str(ed.jurusan, 100), prodi: str(ed.prodi, 100) },
       address: { ktp, same_as_ktp: same, domisili: dom },
       social: { email, linkedin: linkedin(so.linkedin), instagram: handle(so.instagram, 'Instagram', 'instagram.com', 30), tiktok: handle(so.tiktok, 'TikTok', 'tiktok.com', 24) },
-      emergency: { hubungan: optEnum(em.hubungan, OPT.hubungan, 'Hubungan kontak darurat'), whatsapp: phone(em.whatsapp, 'Nomor WhatsApp kontak darurat') },
-      interests: { hobi, karir_impian: str(it.karir_impian, 100), motivasi: str(it.motivasi, 200) },
+      emergency: { nama: str(em.nama, 100), hubungan: optEnum(em.hubungan, OPT.hubungan, 'Hubungan kontak darurat'), whatsapp: phone(em.whatsapp, 'Nomor WhatsApp kontak darurat') },
+      interests: { hobi, hobi_lain: hobi.includes('Lainnya') ? str(it.hobi_lain, 100) : '', karir_impian: str(it.karir_impian, 100), motivasi: str(it.motivasi, 200), kendaraan: optEnum(it.kendaraan, OPT.kendaraan, 'Kendaraan pribadi') },
     } };
 }
 
@@ -92,10 +113,17 @@ const sniff = (b) => (b[0] === 0xff && b[1] === 0xd8 ? 'jpg' : b.slice(0, 8).equ
 const COL = { formal: 'photo_formal', ceremony: 'photo_ceremony' };
 const rmFile = (f) => { if (f && /^[a-f0-9-]{36}\.(jpg|png|webp)$/.test(f)) storage.remove(f); };
 
+const GROUP_DEPT = { Pembina: 'Dewan Pembina', Pengawas: 'Dewan Pengawas', Pengurus: 'Dewan Pengurus' };
 async function defaultsFor(user) {
   const m = await q1("SELECT * FROM org_members WHERE lower(name)=lower(?) AND status='Aktif' ORDER BY (org='Ruang Pangan' AND period LIKE 'Aksanara%') DESC, id LIMIT 1", user.name);
-  if (!m) return { full_name: user.name, role: '', team: '', department: '' };
-  return { full_name: user.name, role: OPT.roles.includes(m.position) ? m.position : '', team: m.team || '', department: m.org === 'Ruang Pangan' ? (m.division || '') : '' };
+  const none = { full_name: user.name, organisasi: '', department: '', team: '', posisi: '', angkatan_aktif: '' };
+  if (!m) return none;
+  if (m.org === 'Yayasan') {
+    const posisi = m.position.replace(/ (Pembina|Pengawas|Pengurus)$/, ''); const wakil = /^Wakil Ketua/.test(m.position) ? 'Wakil Ketua' : posisi;
+    return { ...none, organisasi: 'Yayasan', department: GROUP_DEPT[m.division] || '', posisi: POSISI.Yayasan.includes(wakil) ? wakil : '' };
+  }
+  const dept = m.division || (m.position === 'President' ? 'Executive' : '');
+  return { ...none, organisasi: 'Ruang Pangan', department: dept, team: RP_TEAMS[dept]?.includes(m.team) ? m.team : '', posisi: POSISI['Ruang Pangan'].includes(m.position) ? m.position : '', angkatan_aktif: /^Aksanara/.test(m.period || '') ? 'Aksanara' : '' };
 }
 const view = async (user) => {
   const row = await q1('SELECT * FROM user_profiles WHERE user_id=?', user.id);
