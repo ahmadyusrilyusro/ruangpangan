@@ -103,7 +103,7 @@ test('login Google: hanya email terdaftar, state/nonce/PKCE divalidasi', async (
     global.fetch = (u, o) => (String(u).includes('googleapis.com') ? Promise.resolve({ ok: true, json: async () => ({ id_token: idt }) }) : realFetch(u, o));
     try { return await fetch(`${base}/api/auth/google/callback?code=abc&state=${tamper.badState ? 'x' : saved.state}`, { redirect: 'manual', headers: { cookie: oc } }); } finally { global.fetch = realFetch; }
   };
-  let r = await run('staf.g@gmail.com'); assert.equal(r.headers.get('location'), '/#/dashboard'); assert.match(r.headers.get('set-cookie') || '', /rp_token=/);
+  let r = await run('staf.g@gmail.com'); assert.equal(r.headers.get('location'), '/#/home'); assert.match(r.headers.get('set-cookie') || '', /rp_token=/);
   r = await run('orang.asing@gmail.com'); assert.match(r.headers.get('location'), /login_error=.*belum%20terdaftar/);
   r = await run('staf.g@gmail.com', false); assert.match(r.headers.get('location'), /login_error/);
   r = await run('staf.g@gmail.com', true, { aud: 'lain' }); assert.match(r.headers.get('location'), /login_error/);
@@ -245,7 +245,7 @@ test('profil anggota: wilayah berantai, validasi, normalisasi, foto, dan pemakai
   assert.equal((await call('GET', '/api/wilayah?parent=99.99')).status, 404); assert.equal((await call('GET', '/api/wilayah?parent=abc')).status, 400);
   const g = (await call('GET', '/api/profile')).body; assert.equal(g.account.member_no, 'HDLRP2362', 'Nomor ID given dari registri'); assert.equal(g.profile, null); assert.deepEqual([g.defaults.organisasi, g.defaults.department, g.defaults.posisi, g.defaults.angkatan_aktif], ['Ruang Pangan', 'Executive', 'President', 'Aksanara']); assert.ok(g.options.universitas.includes('Universitas Malahayati') && g.options.universitas.includes('IIB Darmajaya')); assert.equal(g.defaults.full_name, 'Alya Adi Andrajati'); assert.ok(g.options.universitas.includes('Institut Teknologi Sumatera'));
   const A = { prov: lampung, kab: bdl, kec: kec[0], kel: kel[0], kode_pos: '35145', alamat: 'Jl. Contoh No. 1' };
-  const body = { full_name: 'Alya Adi Andrajati', identity: { member_id: 'HACK-1', whatsapp: '0812 3456 7890', angkatan_awal: 'Bhavana', angkatan_aktif: 'Aksanara' }, peran: { organisasi: 'Ruang Pangan', department: 'Executive', team: 'Talent Quality', posisi: 'President' }, education: [{ jenjang: 'SMA', nama_sma: 'SMAN 2 Bandar Lampung', prov: lampung, kab: bdl, kec: kec[0] }, { jenjang: 'S1', universitas: 'Lainnya', universitas_lain: 'Universitas X', fakultas: 'Teknik', jurusan: 'Informatika', prodi: 'Teknik Informatika' }],
+  const body = { full_name: 'Alya Adi Andrajati', identity: { ...{ jenis_kelamin: 'Perempuan', tempat_lahir: 'Bandar Lampung', tanggal_lahir: '2001-05-17' }, member_id: 'HACK-1', whatsapp: '0812 3456 7890', angkatan_awal: 'Bhavana', angkatan_aktif: 'Aksanara' }, peran: { organisasi: 'Ruang Pangan', department: 'Executive', team: 'Talent Quality', posisi: 'President' }, education: [{ jenjang: 'SMA', nama_sma: 'SMAN 2 Bandar Lampung', prov: lampung, kab: bdl, kec: kec[0] }, { jenjang: 'S1', universitas: 'Lainnya', universitas_lain: 'Universitas X', fakultas: 'Teknik', jurusan: 'Informatika', prodi: 'Teknik Informatika' }],
     address: { ktp: A, same_as_ktp: true }, social: { email: 'alya@example.com', linkedin: 'linkedin.com/in/alya', instagram: '@alya.ruangpangan', tiktok: 'https://www.tiktok.com/@alya_rp' }, emergency: { nama: 'Ibu Alya', hubungan: 'Ibu', whatsapp: '+6281399999999' }, interests: { hobi: ['Membaca', 'Lainnya'], hobi_lain: 'Panjat tebing', kendaraan: 'Ya', karir_impian: 'Social entrepreneur', motivasi: 'Berbagi itu menyenangkan' } };
   const put = (b) => call('PUT', '/api/profile', b);
   const ok = await put(body); assert.equal(ok.status, 200); const p = ok.body.profile;
@@ -267,6 +267,8 @@ test('profil anggota: wilayah berantai, validasi, normalisasi, foto, dan pemakai
   assert.equal(await st({ address: { ktp: { ...A, kab: { kode: '11.01' } } } }), 400, 'kab bukan milik provinsi');
   assert.equal(await st({ address: { ktp: { ...A, kel: { kode: '11.01.01.2001' } } } }), 400, 'kelurahan tidak sesuai kecamatan');
   assert.equal(await st({ address: { ktp: { ...A, kode_pos: '123' } } }), 400); assert.equal(await st({ identity: { ...body.identity, whatsapp: '12345' } }), 400); assert.equal(await st({ identity: { ...body.identity, angkatan_awal: 'Zeta' } }), 400);
+  for (const [k, v] of [['jenis_kelamin', ''], ['tempat_lahir', ''], ['tanggal_lahir', ''], ['jenis_kelamin', 'Lainnya'], ['tanggal_lahir', '2099-01-01'], ['tanggal_lahir', '2001-02-30'], ['tanggal_lahir', '1900-01-01']]) assert.equal(await st({ identity: { ...body.identity, [k]: v } }), 400, `wajib/valid: ${k}=${v}`);
+  assert.equal(p.identity.jenis_kelamin, 'Perempuan'); assert.equal(p.identity.tanggal_lahir, '2001-05-17');
   assert.equal(await st({ education: [{ jenjang: 'S3' }] }), 400); assert.equal(await st({ education: [{ jenjang: 'SMA', prov: lampung, kab: kab.find((x) => x.nama === 'Kota Metro'), kec: kec[0] }] }), 400, 'kecamatan SMA harus di bawah kab yang dipilih'); assert.equal(await st({ education: Array(7).fill({ jenjang: 'D3', universitas: 'Universitas Malahayati' }) }), 400, 'maks 6'); assert.equal(await st({ education: { jenjang: 'D3', universitas: 'Universitas Malahayati', fakultas: 'x', jurusan: 'y', prodi: 'z' } }), 200, 'format lama (objek) tetap diterima'); assert.equal(await st({ social: { ...body.social, email: 'x' } }), 400); assert.equal(await st({ social: { ...body.social, linkedin: 'https://evil.example.com/x' } }), 400);
   assert.equal(await st({ interests: { ...body.interests, hobi: ['Menembak'] } }), 400); assert.equal(await st({ emergency: { hubungan: 'Tetangga' } }), 400);
   // foto
@@ -308,9 +310,9 @@ test('foto profil tampil di struktur lewat Nomor ID (meski nama akun diperbarui)
   const fd = new FormData(); fd.append('file', new Blob([png], { type: 'image/png' }), 'f.png');
   const up = await fetch(`${base}/api/profile/photo/formal`, { method: 'POST', body: fd, headers: { cookie } }); assert.equal(up.status, 201); const file = (await up.json()).file;
   let v = (await call('GET', '/api/profile')).body; assert.equal(v.title, 'Ketua Dewan Pengurus', 'sebutan dari struktur: Ketua Pengurus → Ketua Dewan Pengurus');
-  assert.equal((await call('PUT', '/api/profile', { full_name: 'Ahmad Yusril Yusro', peran: { organisasi: 'Yayasan', department: 'Dewan Pembina', posisi: 'Anggota' } })).body.title, 'Anggota Dewan Pembina');
+  assert.equal((await call('PUT', '/api/profile', { full_name: 'Ahmad Yusril Yusro', identity: { jenis_kelamin: 'Laki-Laki', tempat_lahir: 'Metro', tanggal_lahir: '1999-01-02' }, peran: { organisasi: 'Yayasan', department: 'Dewan Pembina', posisi: 'Anggota' } })).body.title, 'Anggota Dewan Pembina');
   const rows = (await call('GET', '/api/dir/struktur?all=1&org=Yayasan')).body.rows; const r = rows.find((x) => x.name === 'Ahmad Yusril'); assert.equal(r.profile_photo, file, 'tertaut via Nomor ID walau nama akun berubah');
-  assert.equal((await call('PUT', '/api/profile', { full_name: 'Ahmad Yusril Yusro', peran: { organisasi: 'Ruang Pangan', department: 'Social Impact', team: 'Food Rescue and Food Drive', posisi: 'Team Leader' } })).body.title, 'Team Leader', 'Ruang Pangan: tanpa nama department');
+  assert.equal((await call('PUT', '/api/profile', { full_name: 'Ahmad Yusril Yusro', identity: { jenis_kelamin: 'Laki-Laki', tempat_lahir: 'Metro', tanggal_lahir: '1999-01-02' }, peran: { organisasi: 'Ruang Pangan', department: 'Social Impact', team: 'Food Rescue and Food Drive', posisi: 'Team Leader' } })).body.title, 'Team Leader', 'Ruang Pangan: tanpa nama department');
   await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
   assert.equal((await call('GET', '/api/users')).body.rows.find((u) => u.username === 'ahmadyusril').photo, file);
 });
@@ -346,7 +348,7 @@ test('ikon aplikasi: manifest, apple-touch-icon, favicon, dan ikon maskable ters
 test('profil: riwayat pekerjaan (opsional), tanggal bulan-tahun, masih bekerja, lokasi berantai', async () => {
   await call('POST', '/api/auth/login', { username: 'alyaadiandrajati', password: 'bertumbuh' });
   const prov = (await call('GET', '/api/wilayah')).body.find((x) => x.nama === 'Lampung'); const kab = (await call('GET', '/api/wilayah?parent=18')).body.find((x) => x.nama === 'Kota Bandar Lampung'); const kec = (await call('GET', '/api/wilayah?parent=' + kab.kode)).body[0];
-  const put = (jobs) => call('PUT', '/api/profile', { jobs }); const J = { jabatan: 'UI/UX Designer', perusahaan: 'PT Contoh', tipe: 'Penuh Waktu', mulai: '2022-03', selesai: '2023-12', masih: false, prov, kab, kec };
+  const put = (jobs) => call('PUT', '/api/profile', { identity: { jenis_kelamin: 'Perempuan', tempat_lahir: 'Bandar Lampung', tanggal_lahir: '2001-05-17' }, jobs }); const J = { jabatan: 'UI/UX Designer', perusahaan: 'PT Contoh', tipe: 'Penuh Waktu', mulai: '2022-03', selesai: '2023-12', masih: false, prov, kab, kec };
   const ok = await put([J, { ...J, jabatan: 'Staf Admin', tipe: 'Magang', masih: true, selesai: '2024-01', mulai: '2020-01' }]); assert.equal(ok.status, 200);
   const jobs = ok.body.profile.jobs; assert.equal(jobs.length, 2); assert.equal(jobs[0].kab.nama, 'Kota Bandar Lampung'); assert.equal(jobs[1].selesai, '', 'masih bekerja → tanggal selesai dikosongkan'); assert.equal(jobs[1].masih, true);
   assert.equal((await put([])).body.profile.jobs.length, 0, 'opsional: boleh kosong');

@@ -2,7 +2,7 @@ import { landing } from './landing.js';
 import { eyeify, state, api, esc, icon, logoSvg, rkLogo, setFavicon, toast, modal, busy, destroyCharts, can, field, lookups } from './core.js';
 
 const SECTIONS = [
-  { title: '', items: [['dashboard', 'Home Page', 'grid', null, 'Homepage']] },
+  { title: '', items: [['home', 'Homepage', 'home'], ['dashboard', 'Dashboard', 'grid']] },
   { title: 'Berdampak', items: [['terima', 'Terima & Distribusi', 'download'], ['stok', 'Manajemen Stok', 'box'], ['project', 'Direktori Project', 'folder'], ['mitra', 'Direktori Mitra', 'briefcase'], ['penerima', 'Direktori Penerima Manfaat', 'users']] },
   { title: 'Bertumbuh', items: [['struktur', 'Struktur Organisasi', 'sitemap'], ['prosedur', 'Direktori Prosedur', 'file'], ['event', 'Direktori Event', 'flag'], ['alumni', 'Direktori Alumni', 'award']] },
 ];
@@ -12,7 +12,7 @@ const NAV = [...SECTIONS.flatMap((s) => s.items), ...HIDDEN];
 const ALIAS = { penerimaan: ['terima', 'penerimaan'], distribusi: ['terima', 'distribusi'], laporan: ['terima', 'laporan'], makanan: ['stok', 'makanan'], jadwal: ['event', 'jadwal'], pengaturan: ['profile'] };
 const dir = (key, sub) => () => import('./directory.js').then((m) => ({ default: m.default(key, sub) }));
 const comp = (k) => () => import('./composite.js').then((m) => ({ default: m[k] }));
-const PAGES = { dashboard: () => import('./dashboard.js'), terima: comp('terima'), stok: () => import('./stock.js'),
+const PAGES = { home: () => import('./home.js'), dashboard: () => import('./dashboard.js'), terima: comp('terima'), stok: () => import('./stock.js'),
   mitra: () => import('./master.js').then((m) => ({ default: m.partners })), penerima: () => import('./master.js').then((m) => ({ default: m.beneficiaries })),
   profile: () => import('./profile.js'), settings: () => import('./settings.js'),
   project: dir('project', 'Daftar project dan program yang dijalankan. Project baru otomatis menambah capaian di Dashboard.'), struktur: comp('struktur'), event: comp('event'),
@@ -50,7 +50,7 @@ function entry() { // belum login: '/' = landing publik, '/login' = kotak login;
 async function start() {
   try { const me = await api('/auth/me'); Object.assign(state, { user: me.user, settings: me.settings, C: me.constants }); }
   catch { return entry(); }
-  if (location.pathname !== '/') history.replaceState(null, '', '/' + (location.hash || '#/dashboard'));
+  if (location.pathname !== '/') history.replaceState(null, '', '/' + (location.hash || '#/home'));
   layout(); route(); api('/profile').then((p) => { setAvatar(p.photos.formal); setWho(p.title); }).catch(() => setWho(''));
   if (state.user.must_change_password) forcePassword();
 }
@@ -103,7 +103,7 @@ window.addEventListener('rp-avatar', (e) => setAvatar(e.detail));
 let navToken = 0;
 async function route() {
   if (!state.user) return;
-  const seg = location.hash.replace(/^#\//, '').split(/[/?]/); let id = seg[0] || 'dashboard'; let tab = seg[1] || null; if (ALIAS[id]) { [id, tab = tab] = ALIAS[id]; } let def = NAV.find((n) => n[0] === id) || NAV[0]; if (def[3] && def[3] !== state.user.role) def = NAV[0];
+  const seg = location.hash.replace(/^#\//, '').split(/[/?]/); let id = seg[0] || 'home'; let tab = seg[1] || null; if (ALIAS[id]) { [id, tab = tab] = ALIAS[id]; } let def = NAV.find((n) => n[0] === id) || NAV[0]; if (def[3] && def[3] !== state.user.role) def = NAV[0];
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === def[0]));
   const pageTitle = def[4] || def[1]; document.getElementById('title').textContent = pageTitle; document.title = `${pageTitle} – Rangkulan`; setFavicon('/favicon-32x32.png');
   const view = document.getElementById('view'); view.classList.toggle('wide', id === 'struktur'); const tok = ++navToken; destroyCharts();

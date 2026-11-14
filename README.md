@@ -44,14 +44,15 @@ Pada database baru, sistem otomatis membuat akun untuk seluruh anggota **Struktu
 ## Landing page publik & login
 
 - `/` — **landing page** untuk non-anggota (branding): bar atas logo + pintasan (Selayang Pandang, Program, Menjadi Mitra, Publikasi dan Penelitian, Berdampak untuk Sesama) + tombol *Login*; isi: Dampak Ruang Pangan, Selayang Pandang, Program, Menjadi Mitra (termasuk Mitra Kolaborasi), Publikasi dan Penelitian, Berdampak untuk Sesama (Kitabisa + QRIS). Data dari endpoint publik `/api/public/landing` (hanya rekap capaian; mitra tampil hanya bila ditandai "Tampilkan di landing page" pada Direktori Mitra).
-- `/login` — kotak login. Anggota yang sudah login langsung masuk ke aplikasi (`/#/dashboard`).
+- `/login` — kotak login. Anggota yang sudah login langsung masuk ke aplikasi (`/#/home`).
 - Logo mitra utama di `public/img/mitra/` (daftar urutan di `public/js/landing.js`, konstanta `MITRA`; deretan bergeser otomatis ke kiri, berhenti saat disorot kursor; tombol kiri mundur melihat logo yang sudah lewat, tombol kanan mempercepat). Gambar QRIS di `public/img/qris-ruang-pangan.png` dipotong dari slide; ganti dengan berkas QRIS asli bila ada.
 
 Tipografi landing page memakai skala **rasio emas (φ = 1,618)**: 16 → 25,9 → 41,9 → 67,8 → 109,7 px (variabel `--fs-0 … --fs-4` di `public/css/landing.css`); komponen padat memakai setengah langkah (× 1,272). Di layar ≤ 800 px basis menjadi 14 px dan seluruh skala ikut mengecil.
 
 ## Modul (sidebar)
 
-- **Home Page** (menu tunggal, tanpa judul section; judul halaman "Homepage"): filter (periode, program, mitra, penerima manfaat) dan grafik utama (sementara data ilustrasi). Banner capaian dan Selayang Pandang hanya tampil di landing page publik (`/`).
+- **Homepage** (sambutan setelah login): sapaan "Selamat Datang, [Nama]!", ringkasan project dan event terdekat, serta pintasan ke menu utama.
+- **Dashboard** (menu di bawah Homepage; dulu bernama Home Page): filter (periode, program, mitra, penerima manfaat) dan grafik utama (sementara data ilustrasi). Banner capaian dan Selayang Pandang hanya tampil di landing page publik (`/`).
 - **Berdampak:** Terima & Distribusi (tab Penerimaan Surplus · Distribusi Surplus · Rekap & Laporan dengan ekspor `.xlsx`/`.pdf`/`.csv`) · Manajemen Stok (tab Stok per Batch · Riwayat Pergerakan · Data Makanan) · Direktori Project · Direktori Mitra · Direktori Penerima Manfaat.
 - **Bertumbuh:** Struktur Organisasi (tab Yayasan Harmoni Dampak Lestari Indonesia · Ruang Pangan [filter kepengurusan; satu kotak per orang dengan foto, nama, jabatan President/Vice President/Team Leader/Team Member]; data awal dari bagan resmi) · Direktori Prosedur · Direktori Event (tab Event · Jadwal Kegiatan) · Direktori Alumni.
 - **Profil dan Pengaturan:** Profil (akun, kata sandi) · Pengaturan (pengguna, aplikasi, capaian historis, jejak audit; khusus admin).

@@ -35,6 +35,7 @@ const OPT = {
   hubungan: ['Ayah', 'Ibu', 'Saudara Kandung', 'Teman'],
   hobi: ['Membaca', 'Menulis', 'Memasak', 'Fotografi', 'Videografi', 'Desain Grafis', 'Musik', 'Menyanyi', 'Olahraga', 'Traveling', 'Berkebun', 'Menonton Film', 'Bermain Game', 'Berbicara di Depan Umum', 'Kegiatan Sosial', 'Kerajinan Tangan', 'Lainnya'],
   kendaraan: ['Ya', 'Tidak'],
+  jenis_kelamin: ['Laki-Laki', 'Perempuan'],
   tipe_kerja: ['Penuh Waktu', 'Paruh Waktu', 'Lepas (Freelance)', 'Kontrak', 'Magang'],
 };
 
@@ -123,6 +124,8 @@ function linkedin(v) {
   if (!/^https:\/\/([a-z]{2,3}\.)?linkedin\.com\/\S+$/i.test(s)) throw bad('LinkedIn harus berupa tautan profil (mis. https://www.linkedin.com/in/namaanda)');
   return s;
 }
+const wajib = (v, label) => { if (!v) throw bad(`${label} wajib diisi`); return v; };
+const birthDate = (v) => { const x = str(v, 10); if (!x) return ''; if (!/^\d{4}-\d{2}-\d{2}$/.test(x) || isNaN(Date.parse(x)) || new Date(x).toISOString().slice(0, 10) !== x) throw bad('Tanggal lahir tidak valid'); if (x > todayStr() || +x.slice(0, 4) < 1930) throw bad('Tanggal lahir tidak valid'); return x; };
 function clean(b) {
   const id = b.identity || {}, ad = b.address || {}, so = b.social || {}, em = b.emergency || {}, it = b.interests || {};
   const full = str(b.full_name, 100); if (full && full.length < 2) throw bad('Nama lengkap terlalu pendek');
@@ -136,7 +139,7 @@ function clean(b) {
   const dom = same ? (ktp ? { ...ktp } : null) : address(ad.domisili, 'alamat domisili');
   return { full_name: full,
     data: {
-      identity: { whatsapp: phone(id.whatsapp, 'Nomor WhatsApp'), angkatan_awal: optEnum(id.angkatan_awal, OPT.angkatan, 'Angkatan awal bergabung'), angkatan_aktif: optEnum(id.angkatan_aktif, OPT.angkatan, 'Angkatan saat ini aktif') },
+      identity: { jenis_kelamin: wajib(optEnum(id.jenis_kelamin, OPT.jenis_kelamin, 'Jenis kelamin'), 'Jenis kelamin'), tempat_lahir: wajib(str(id.tempat_lahir, 100), 'Tempat lahir'), tanggal_lahir: wajib(birthDate(id.tanggal_lahir), 'Tanggal lahir'), whatsapp: phone(id.whatsapp, 'Nomor WhatsApp'), angkatan_awal: optEnum(id.angkatan_awal, OPT.angkatan, 'Angkatan awal bergabung'), angkatan_aktif: optEnum(id.angkatan_aktif, OPT.angkatan, 'Angkatan saat ini aktif') },
       peran: { organisasi: org, department: dept, team, posisi },
       education: education(b.education),
       jobs: jobs(b.jobs),

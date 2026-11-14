@@ -48,7 +48,7 @@ module.exports = function googleRouter({ secret, startSession }) {
       if (!u) { await audit({ username: c.email }, 'LOGIN_GOOGLE_DITOLAK', 'user', c.email, 'Email belum terdaftar', req.ip); return fail(res, `Email ${c.email} belum terdaftar. Hubungi administrator.`); }
       await audit(u, 'LOGIN_GOOGLE', 'user', u.username, null, req.ip);
       res.append('Set-Cookie', 'rp_oauth=; HttpOnly; SameSite=Lax; Path=/api/auth; Max-Age=0');
-      startSession(req, res, u); res.redirect('/#/dashboard');
+      startSession(req, res, u); res.redirect('/#/home');
     } catch (e) { console.error('Google login error:', e.message); fail(res, 'Login Google gagal, coba lagi'); }
   });
   return r;
