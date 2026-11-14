@@ -25,8 +25,8 @@ async function loginView(msg = '') {
   if (location.pathname !== '/login') history.pushState(null, '', '/login' + location.hash);
   const sp = new URLSearchParams(location.search); if (sp.get('login_error')) { msg = sp.get('login_error'); history.replaceState(null, '', '/login' + location.hash); }
   const cfg = await fetch('/api/auth/config').then((r) => r.json()).catch(() => ({}));
-  app.innerHTML = `<div class="login"><form class="card" id="lf" autocomplete="on"><div class="brand">${rkLogo(120, 'hijau')}<div><b>RANGKULAN</b><span>Bertumbuh dan Berdampak</span></div></div>
-    <h2 style="font-size:18px;margin-bottom:4px">Masuk ke Rangkulan</h2><p class="muted small" style="margin:0 0 18px">Sistem internal Yayasan Harmoni Dampak Lestari Indonesia dan Ruang Pangan.</p>
+  app.innerHTML = `<div class="login"><form class="card" id="lf" autocomplete="on"><div class="brand">${rkLogo(120)}<div><b>RANGKULAN</b><span>Bertumbuh dan Berdampak</span></div></div>
+    <h2 style="font-size:18px;margin-bottom:4px">Masuk ke Rangkulan</h2><p class="muted small" style="margin:0 0 18px">Sistem Internal Yayasan Harmoni Dampak Lestari Indonesia</p>
     ${msg ? `<div class="alert err" role="alert">${esc(msg)}</div>` : ''}<div id="le" class="alert err" hidden></div>
     ${field('Username', '<input class="in" name="username" autocomplete="username" required autofocus>', { req: true })}<div style="height:12px"></div>
     ${field('Kata sandi', '<input class="in" type="password" name="password" autocomplete="current-password" required>', { req: true })}
