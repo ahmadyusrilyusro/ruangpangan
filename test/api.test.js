@@ -299,3 +299,18 @@ test('Nomor ID anggota: registri resmi, pencocokan nama, admin dapat menetapkan 
   const keep = await call('PUT', '/api/users/' + dela.id, { name: dela.name, role: dela.role, active: true, email: '' }); assert.equal(keep.status, 200);
   assert.equal((await call('GET', '/api/users')).body.rows.find((u) => u.id === dela.id).member_no, 'HDLRP2212', 'tidak terhapus bila tidak dikirim');
 });
+
+test('foto profil tampil di struktur lewat Nomor ID (meski nama akun diperbarui) + sebutan posisi', async () => {
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const us = (await call('GET', '/api/users')).body.rows; const yus = us.find((u) => u.username === 'ahmadyusril'); assert.equal(yus.member_no, 'HDLRP2005');
+  await call('POST', '/api/auth/login', { username: 'ahmadyusril', password: 'bertumbuh' });
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const fd = new FormData(); fd.append('file', new Blob([png], { type: 'image/png' }), 'f.png');
+  const up = await fetch(`${base}/api/profile/photo/formal`, { method: 'POST', body: fd, headers: { cookie } }); assert.equal(up.status, 201); const file = (await up.json()).file;
+  let v = (await call('GET', '/api/profile')).body; assert.equal(v.title, 'Ketua Dewan Pengurus', 'sebutan dari struktur: Ketua Pengurus → Ketua Dewan Pengurus');
+  assert.equal((await call('PUT', '/api/profile', { full_name: 'Ahmad Yusril Yusro', peran: { organisasi: 'Yayasan', department: 'Dewan Pembina', posisi: 'Anggota' } })).body.title, 'Anggota Dewan Pembina');
+  const rows = (await call('GET', '/api/dir/struktur?all=1&org=Yayasan')).body.rows; const r = rows.find((x) => x.name === 'Ahmad Yusril'); assert.equal(r.profile_photo, file, 'tertaut via Nomor ID walau nama akun berubah');
+  assert.equal((await call('PUT', '/api/profile', { full_name: 'Ahmad Yusril Yusro', peran: { organisasi: 'Ruang Pangan', department: 'Social Impact', team: 'Food Rescue and Food Drive', posisi: 'Team Leader' } })).body.title, 'Team Leader', 'Ruang Pangan: tanpa nama department');
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  assert.equal((await call('GET', '/api/users')).body.rows.find((u) => u.username === 'ahmadyusril').photo, file);
+});

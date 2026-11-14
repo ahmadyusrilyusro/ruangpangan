@@ -27,7 +27,7 @@ function users(el) {
     });
   };
   el.innerHTML = `<div class="toolbar"><div class="sp"></div><button class="btn" id="au">${icon('plus')} Tambah Pengguna</button></div><div id="ul"></div>`;
-  const lp = listPage(el.querySelector('#ul'), { endpoint: '/users', search: false, limit: 100, columns: [{ label: 'Nama', render: (r) => `<b>${esc(r.name)}</b><div class="small muted">${esc(r.username)}${r.member_no ? ' · ' + esc(r.member_no) : ''}${r.email ? ' · ' + esc(r.email) : ''}</div>` }, { label: 'Peran', render: (r) => ROLE[r.role] }, { label: 'Status', render: (r) => badge(r.active ? 'Aktif' : 'Nonaktif') }, { label: 'Dibuat', render: (r) => fmtDT(r.created_at) },
+  const lp = listPage(el.querySelector('#ul'), { endpoint: '/users', search: false, limit: 100, columns: [{ label: 'Nama', render: (r) => `<div style="display:flex;align-items:center;gap:10px"><span class="avatar" style="width:34px;height:34px;flex:none;overflow:hidden">${r.photo ? `<img src="/uploads/${encodeURIComponent(r.photo)}" alt="" loading="lazy">` : esc(r.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase())}</span><div><b>${esc(r.name)}</b><div class="small muted">${esc(r.username)}${r.member_no ? ' · ' + esc(r.member_no) : ''}${r.email ? ' · ' + esc(r.email) : ''}</div></div></div>` }, { label: 'Peran', render: (r) => ROLE[r.role] }, { label: 'Status', render: (r) => badge(r.active ? 'Aktif' : 'Nonaktif') }, { label: 'Dibuat', render: (r) => fmtDT(r.created_at) },
     { label: '', render: () => `<div class="acts"><button class="ib" data-act="edit" aria-label="Ubah">${icon('edit')}</button></div>` }], onAction: (a, r, reload) => form(r, reload) });
   el.querySelector('#au').onclick = () => form(null, lp.reload);
 }

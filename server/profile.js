@@ -128,10 +128,16 @@ async function defaultsFor(user) {
   const dept = m.position === 'President' ? 'Executive' : (m.division || '');
   return { ...none, organisasi: 'Ruang Pangan', department: dept, team: m.position !== 'Vice President' && RP_TEAMS[dept]?.includes(m.team) ? m.team : '', posisi: posisiFor('Ruang Pangan', dept).includes(m.position) ? m.position : '', angkatan_aktif: /^Aksanara/.test(m.period || '') ? 'Aksanara' : '' };
 }
+/* Sebutan posisi: Yayasan → "Ketua Dewan Pengurus"; Ruang Pangan → hanya posisi (tanpa nama department) */
+const titleOf = (p) => (!p || !p.organisasi || !p.posisi ? '' : p.organisasi === 'Yayasan' ? `${p.posisi} ${p.department || ''}`.trim() : p.posisi);
+async function titleFor(user, row) {
+  const saved = row ? JSON.parse(row.data).peran : null;
+  return titleOf(saved && saved.posisi ? saved : await defaultsFor(user));
+}
 const view = async (user) => {
   const row = await q1('SELECT * FROM user_profiles WHERE user_id=?', user.id);
   return { account: { id: user.id, username: user.username, name: user.name, role: user.role, member_no: user.member_no || null }, profile: row ? JSON.parse(row.data) : null, photos: { formal: row?.photo_formal || null, ceremony: row?.photo_ceremony || null },
-    updated_at: row?.updated_at || null, defaults: await defaultsFor(user), options: OPT };
+    title: await titleFor(user, row), updated_at: row?.updated_at || null, defaults: await defaultsFor(user), options: OPT };
 };
 
 module.exports = function profileRouter() {

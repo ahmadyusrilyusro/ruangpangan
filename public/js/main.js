@@ -51,7 +51,7 @@ async function start() {
   try { const me = await api('/auth/me'); Object.assign(state, { user: me.user, settings: me.settings, C: me.constants }); }
   catch { return entry(); }
   if (location.pathname !== '/') history.replaceState(null, '', '/' + (location.hash || '#/dashboard'));
-  layout(); route(); api('/profile').then((p) => setAvatar(p.photos.formal)).catch(() => {});
+  layout(); route(); api('/profile').then((p) => { setAvatar(p.photos.formal); setWho(p.title); }).catch(() => setWho(''));
   if (state.user.must_change_password) forcePassword();
 }
 function forcePassword() {
@@ -73,8 +73,8 @@ function layout() {
     <div class="side-foot">Yayasan Harmoni Dampak Lestari Indonesia</div></aside><div class="scrim" id="scrim"></div>
     <div class="main"><header class="topbar"><button class="iconbtn burger" id="burger" aria-label="Menu">${icon('menu')}</button><h1 id="title"></h1>
       <div class="menu-wrap"><button class="iconbtn" id="bell" aria-label="Notifikasi">${icon('bell')}<span class="dot" id="bellc" hidden></span></button><div class="menu" id="bellm" style="min-width:300px"></div></div>
-      <div class="menu-wrap"><button class="userchip" id="uc"><span class="avatar" id="av">${esc(ini)}</span><span class="who"><b>${esc(u.name)}</b><span>${ROLE[u.role]}</span></span></button>
-        <div class="menu" id="um"><div class="mh">${esc(u.username)} · ${ROLE[u.role]}</div><a href="#/profile">${icon('user')} Profil</a>${u.role === 'admin' ? `<a href="#/settings">${icon('sliders')} Pengaturan</a>` : ''}<button class="mi" id="lo">${icon('logout')} Keluar</button></div></div></header>
+      <div class="menu-wrap"><button class="userchip" id="uc"><span class="avatar" id="av">${esc(ini)}</span><span class="who"><b>${esc(u.name)}</b><span id="who-t">&nbsp;</span></span></button>
+        <div class="menu" id="um"><div class="mh" id="mh">${esc(u.username)}</div><a href="#/profile">${icon('user')} Profil</a>${u.role === 'admin' ? `<a href="#/settings">${icon('sliders')} Pengaturan</a>` : ''}<button class="mi" id="lo">${icon('logout')} Keluar</button></div></div></header>
       <main class="content" id="view" tabindex="-1"></main></div></div>`;
   const sb = document.getElementById('sb'), sc = document.getElementById('scrim');
   const tog = (o) => { sb.classList.toggle('open', o); sc.classList.toggle('open', o); };
@@ -94,6 +94,9 @@ async function notifs() {
 }
 
 /* foto profil formal sebagai avatar di pojok kanan atas */
+/* posisi (mis. "Ketua Dewan Pengurus", "Team Leader") ditampilkan di chip pengguna; bila belum ada, tampil peran akun */
+function setWho(title) { const t = document.getElementById('who-t'); if (!t || !state.user) return; t.textContent = title || ROLE[state.user.role]; const m = document.getElementById('mh'); if (m) m.textContent = `${state.user.username} · ${title || ROLE[state.user.role]}`; }
+window.addEventListener('rp-title', (e) => setWho(e.detail));
 function setAvatar(f) { const a = document.getElementById('av'); if (!a || !state.user) return; const ini = state.user.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase(); a.innerHTML = f ? `<img src="/uploads/${f}" alt="">` : esc(ini); }
 window.addEventListener('rp-avatar', (e) => setAvatar(e.detail));
 

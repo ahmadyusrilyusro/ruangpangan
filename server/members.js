@@ -38,5 +38,8 @@ onInit(async () => {
     const m = matchName(u.name); if (!m || taken.has(m.id)) continue;
     taken.add(m.id); await run('UPDATE users SET member_no=? WHERE id=?', m.id, u.id);
   }
+  /* struktur organisasi ↔ akun: foto profil ditautkan lewat Nomor ID (bukan hanya kesamaan nama, karena nama di profil dapat diperbarui) */
+  await run('ALTER TABLE org_members ADD COLUMN IF NOT EXISTS member_no TEXT');
+  for (const o of await q('SELECT id,name FROM org_members WHERE member_no IS NULL')) { const m = matchName(o.name); if (m) await run('UPDATE org_members SET member_no=? WHERE id=?', m.id, o.id); }
 });
 module.exports = { matchName, norm, REGISTRY, FORMAT: /^HDLRP\d{4}$/ };

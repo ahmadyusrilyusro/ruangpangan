@@ -386,7 +386,7 @@ api.put('/settings', ADMIN, async (req, res) => {
   if (b.hist_period !== undefined) await setSetting('hist_period', str(b.hist_period, 80)); if (b.hist_title !== undefined) await setSetting('hist_title', str(b.hist_title, 80));
   await audit(req.user, 'UBAH', 'pengaturan', 'aplikasi', null, ip(req)); res.json(await getSettings());
 });
-api.get('/users', ADMIN, async (req, res) => res.json({ rows: await q('SELECT id,username,email,name,role,active,member_no,created_at FROM users ORDER BY name') }));
+api.get('/users', ADMIN, async (req, res) => res.json({ rows: await q('SELECT u.id,u.username,u.email,u.name,u.role,u.active,u.member_no,u.created_at,(SELECT photo_formal FROM user_profiles WHERE user_id=u.id) photo FROM users u ORDER BY u.name') }));
 const userEmail = async (v, id = 0) => {
   const e = str(v, 120).toLowerCase(); if (!e) return null;
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw bad('Format email tidak valid');

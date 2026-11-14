@@ -147,8 +147,9 @@ async function clean(m, body, id = 0) {
   }
   return o;
 }
+const linkMember = async (id, name) => { const hit = require('./members').matchName(name); await run('UPDATE org_members SET member_no=? WHERE id=?', hit ? hit.id : null, id); };
 const like = (s) => '%' + String(s).replace(/[\\%_]/g, (c) => '\\' + c) + '%';
-const profilePhotoSel = "(SELECT up.photo_formal FROM user_profiles up JOIN users us ON us.id=up.user_id WHERE lower(us.name)=lower(t.name) AND us.active=1 LIMIT 1) AS profile_photo";
+const profilePhotoSel = "(SELECT up.photo_formal FROM user_profiles up JOIN users us ON us.id=up.user_id WHERE us.active=1 AND up.photo_formal IS NOT NULL AND ((t.member_no IS NOT NULL AND us.member_no=t.member_no) OR lower(us.name)=lower(t.name)) ORDER BY (us.member_no=t.member_no) DESC NULLS LAST LIMIT 1) AS profile_photo";
 const refSel = (m) => (m.table === 'org_members' ? [profilePhotoSel] : []).concat(m.fields.filter((f) => f.t === 'ref').map((f) => { const [tb, lb] = REF_TABLE[f.ref.mod]; return `(SELECT ${lb} FROM ${tb} WHERE id=t.${f.k}) AS ${f.k}_label`; }));
 
 module.exports = function directories({ auth, idem }) {
@@ -184,6 +185,7 @@ module.exports = function directories({ auth, idem }) {
     const out = await tx(async () => {
       const code = await nextCode(m.code);
       const id = Number((await run(`INSERT INTO ${m.table}(code,${keys.join(',')},created_by,created_at,updated_at) VALUES(?,${keys.map(() => '?').join(',')},?,?,?)`, code, ...keys.map((k) => d[k]), req.user.id, t, t)).lastInsertRowid);
+      if (m.table === 'org_members') await linkMember(id, d.name);
       await audit(req.user, 'BUAT', m.label.toLowerCase(), code, d[keys[0]], req.ip); return { id, code };
     });
     res.status(201).json(out);
@@ -192,6 +194,7 @@ module.exports = function directories({ auth, idem }) {
     const m = mod(req); writer(req, m); const cur = await q1(`SELECT * FROM ${m.table} WHERE id=?`, req.params.id); if (!cur) throw new HttpError(404, 'Data tidak ditemukan');
     const d = await clean(m, req.body, cur.id); const keys = m.fields.map((f) => f.k);
     await run(`UPDATE ${m.table} SET ${keys.map((k) => k + '=?').join(',')}, updated_at=? WHERE id=?`, ...keys.map((k) => d[k]), nowStr(), cur.id);
+    if (m.table === 'org_members') await linkMember(cur.id, d.name);
     await audit(req.user, 'UBAH', m.label.toLowerCase(), cur.code, d[keys[0]], req.ip); res.json({ id: cur.id, code: cur.code });
   });
   return r;
