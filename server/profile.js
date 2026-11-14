@@ -8,6 +8,7 @@ const multer = require('multer');
 const { q, q1, run, nowStr, audit, UPLOAD_DIR } = require('./db');
 const { HttpError, bad, str } = require('./logic');
 const storage = require('./storage');
+const IMG = require('./images');
 
 /* struktur Ruang Pangan (Aksanara 2026/2027): department → team */
 const RP_TEAMS = {
@@ -130,8 +131,7 @@ function clean(b) {
 }
 
 /* ---------- foto ---------- */
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 3 * 1024 * 1024, files: 1 } });
-const sniff = (b) => (b[0] === 0xff && b[1] === 0xd8 ? 'jpg' : b.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? 'png' : b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WEBP' ? 'webp' : null);
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: IMG.MAX_BYTES, files: 1 } });
 const COL = { formal: 'photo_formal', ceremony: 'photo_ceremony' };
 const rmFile = (f) => { if (f && /^[a-f0-9-]{36}\.(jpg|png|webp)$/.test(f)) storage.remove(f); };
 
@@ -174,9 +174,9 @@ module.exports = function profileRouter() {
     await audit(req.user, 'UBAH', 'profil', req.user.username, null, req.ip);
     res.json(await view(await q1('SELECT * FROM users WHERE id=?', req.user.id)));
   });
-  r.post('/profile/photo/:kind', async (req, res, next) => { if (!COL[req.params.kind]) return next(new HttpError(404, 'Jenis foto tidak dikenal')); upload.single('file')(req, res, (e) => (e ? next(e.code === 'LIMIT_FILE_SIZE' ? bad('Ukuran foto maksimal 3 MB') : bad('Unggah gagal')) : next())); }, async (req, res) => {
-    if (!req.file) throw bad('Foto tidak ditemukan'); const ext = sniff(req.file.buffer); if (!ext) throw bad('Format foto harus JPG, PNG, atau WEBP');
-    const name = crypto.randomUUID() + '.' + ext; await storage.put(name, req.file.buffer);
+  r.post('/profile/photo/:kind', async (req, res, next) => { if (!COL[req.params.kind]) return next(new HttpError(404, 'Jenis foto tidak dikenal')); upload.single('file')(req, res, (e) => (e ? next(e.code === 'LIMIT_FILE_SIZE' ? bad('Ukuran foto maksimal 7 MB') : bad('Unggah gagal')) : next())); }, async (req, res) => {
+    if (!req.file) throw bad('Foto tidak ditemukan'); const ext = IMG.sniff(req.file.buffer); if (!ext || ext === 'pdf') throw bad('Format foto harus JPG, PNG, atau WEBP');
+    const c = await IMG.compress(req.file.buffer, ext === 'gif' ? 'png' : ext, req.params.kind === 'formal' ? 1000 : 1400); const name = crypto.randomUUID() + '.' + c.ext; await storage.put(name, c.buffer);
     const col = COL[req.params.kind]; const old = (await q1(`SELECT ${col} f FROM user_profiles WHERE user_id=?`, req.user.id))?.f; const t = nowStr();
     await run(`INSERT INTO user_profiles(user_id,data,${col},updated_at) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET ${col}=excluded.${col}, updated_at=excluded.updated_at`, req.user.id, '{}', name, t);
     rmFile(old); await audit(req.user, 'UNGGAH', 'foto profil', req.params.kind, null, req.ip); res.status(201).json({ file: name });

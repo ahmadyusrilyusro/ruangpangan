@@ -1,4 +1,4 @@
-import { state, api, esc, icon, toast, busy, opts, eyeify, photoUrl, confirmBox } from './core.js';
+import { state, api, esc, icon, toast, busy, opts, eyeify, photoUrl, confirmBox, compressImage as compress, MAX_UPLOAD } from './core.js';
 
 const get = (o, path, d = '') => path.split('.').reduce((a, k) => (a == null ? a : a[k]), o) ?? d;
 const LV = ['prov', 'kab', 'kec', 'kel']; const LBL = { prov: 'Provinsi', kab: 'Kota / Kabupaten', kec: 'Kecamatan', kel: 'Kelurahan' };
@@ -38,15 +38,6 @@ async function setLoc(root, a) {
 const getAddr = (root) => ({ ...Object.fromEntries(LV.map((lv) => { const v = root.querySelector(`[data-lv=${lv}]`).value; return [lv, v ? { kode: v } : null]; })), kode_pos: root.querySelector('[data-f=kode_pos]').value.trim(), alamat: root.querySelector('[data-f=alamat]').value.trim() });
 
 /* ----- foto: kompres di browser sebelum diunggah ----- */
-async function compress(file, max = 1000) {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Berkas bukan gambar yang valid')); i.src = url; });
-    const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
-    return await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.86));
-  } finally { URL.revokeObjectURL(url); }
-}
 
 const SECTIONS_DONE = (v) => [
   ['Foto formal', !!v.photos.formal], ['Foto seremoni', !!v.photos.ceremony],
@@ -170,6 +161,7 @@ export default async function (el) {
       if (kind === 'formal') { el.querySelector('#pf-av').innerHTML = photos.formal ? `<img src="${photoUrl(photos.formal)}?t=${Date.now()}" alt="">` : esc(ini); window.dispatchEvent(new CustomEvent('rp-avatar', { detail: photos.formal })); } progress(); };
     card.querySelector('[data-file]').addEventListener('change', async (e) => {
       const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+      if (file.size > MAX_UPLOAD) return toast('Ukuran foto maksimal 7 MB', 'error');
       prev.style.opacity = .5;
       try { const blob = await compress(file, kind === 'formal' ? 900 : 1400); const fd = new FormData(); fd.append('file', blob, 'foto.jpg');
         const r = await fetch(`/api/profile/photo/${kind}`, { method: 'POST', body: fd, credentials: 'same-origin' }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Unggah gagal');

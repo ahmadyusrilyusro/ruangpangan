@@ -48,10 +48,10 @@ function driveUrl(v) {
   return u;
 }
 const FILE_RE = /^[a-f0-9-]{36}\.(jpg|png|webp|gif|pdf)$/;
-function files(v, label = 'Foto', max = 5) {
+async function files(v, label = 'Foto', max = 5) {
   const arr = Array.isArray(v) ? v : [];
   if (arr.length > max) throw bad(`${label} maksimal ${max} berkas`);
-  for (const f of arr) if (!FILE_RE.test(f) || !fs.existsSync(path.join(UPLOAD_DIR, f))) throw bad(`Berkas ${label.toLowerCase()} tidak ditemukan, unggah ulang`);
+  for (const f of arr) if (!FILE_RE.test(f) || !(await require('./storage').exists(f))) throw bad(`Berkas ${label.toLowerCase()} tidak ditemukan, unggah ulang`);
   return JSON.stringify(arr);
 }
 
@@ -95,7 +95,7 @@ async function parseIncomingHeader(d) {
   const partner = await q1('SELECT * FROM partners WHERE id=?', d.partner_id);
   if (!partner) throw bad('Mitra tidak ditemukan');
   return { partner, received_at: dateTime(d.received_at, 'Waktu penerimaan'), staff: req(d.staff, 'Petugas penerima', 100),
-    photos: files(d.photos), drive_url: driveUrl(d.drive_url), notes: str(d.notes, 1000) };
+    photos: await files(d.photos), drive_url: driveUrl(d.drive_url), notes: str(d.notes, 1000) };
 }
 async function createIncoming(d, user) {
   const h = await parseIncomingHeader(d);
@@ -185,7 +185,7 @@ async function parseDistHeader(d) {
   if (!ben) throw bad('Penerima manfaat tidak ditemukan');
   return { ben, dist_at: dateTime(d.dist_at, 'Waktu distribusi'), location: req(d.location, 'Lokasi distribusi', 200),
     method: oneOf(str(d.method), C.METHODS, 'Metode distribusi'), people: Math.round(num(d.people_count, 'Jumlah individu penerima', { min: 0 })),
-    portions: d.portions === '' || d.portions == null ? null : Math.round(num(d.portions, 'Jumlah porsi', { min: 0 })), staff: req(d.staff, 'Petugas penanggung jawab', 100), photos: files(d.photos), receipt: files(d.receipt, 'Bukti terima', 3), drive_url: driveUrl(d.drive_url), notes: str(d.notes, 1000) };
+    portions: d.portions === '' || d.portions == null ? null : Math.round(num(d.portions, 'Jumlah porsi', { min: 0 })), staff: req(d.staff, 'Petugas penanggung jawab', 100), photos: await files(d.photos), receipt: await files(d.receipt, 'Bukti terima', 3), drive_url: driveUrl(d.drive_url), notes: str(d.notes, 1000) };
 }
 async function createDistribution(d, user) {
   const h = await parseDistHeader(d);

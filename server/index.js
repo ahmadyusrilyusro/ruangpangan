@@ -9,6 +9,7 @@ const jwt = require('jsonwebtoken');
 const { ready, onInit, q, q1, run, tx, nextCode, nowStr, todayStr, addDays, getSettings, setSetting, audit, DATA_DIR, UPLOAD_DIR } = require('./db');
 const L = require('./logic');
 const storage = require('./storage');
+const IMG = require('./images');
 const { C, HttpError, bad, str, req: need, oneOf, num, dateOnly, statusSql, REM, r3 } = L;
 const R = require('./reports');
 const { sendDoc } = require('./export');
@@ -210,13 +211,12 @@ api.put('/foods/:id', ADMIN, async (req, res) => {
 });
 
 /* ---------- uploads ---------- */
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
-const sniff = (b) => (b[0] === 0xff && b[1] === 0xd8 ? 'jpg' : b.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? 'png' : b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WEBP' ? 'webp' : b.slice(0, 3).toString() === 'GIF' ? 'gif' : b.slice(0, 4).toString() === '%PDF' ? 'pdf' : null);
-api.post('/upload', WRITE, async (req, res, next) => upload.single('file')(req, res, (e) => (e ? next(e.code === 'LIMIT_FILE_SIZE' ? bad('Ukuran berkas maksimal 5 MB') : bad('Unggah gagal')) : next())), async (req, res) => {
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: IMG.MAX_BYTES, files: 1 } });
+api.post('/upload', WRITE, async (req, res, next) => upload.single('file')(req, res, (e) => (e ? next(e.code === 'LIMIT_FILE_SIZE' ? bad('Ukuran berkas maksimal 7 MB') : bad('Unggah gagal')) : next())), async (req, res) => {
   if (!req.file) throw bad('Berkas tidak ditemukan');
-  const ext = sniff(req.file.buffer); if (!ext) throw bad('Format berkas harus JPG, PNG, WEBP, GIF, atau PDF');
+  const ext0 = IMG.sniff(req.file.buffer); if (!ext0) throw bad('Format berkas harus JPG, PNG, WEBP, GIF, atau PDF'); const ext = ext0;
   if (ext === 'pdf' && req.body.kind !== 'receipt') throw bad('PDF hanya diperbolehkan untuk bukti terima');
-  const name = crypto.randomUUID() + '.' + ext; await storage.put(name, req.file.buffer);
+  const c = await IMG.compress(req.file.buffer, ext, 1600); const name = crypto.randomUUID() + '.' + c.ext; await storage.put(name, c.buffer);
   await audit(req.user, 'UNGGAH', 'berkas', name, null, ip(req)); res.status(201).json({ file: name });
 });
 app.get('/uploads/:file', auth, async (req, res) => {

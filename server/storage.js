@@ -20,6 +20,10 @@ async function put(name, buffer) {
 async function remove(name) {
   try { if (BLOB) await blob().del(key(name)); else await fs.promises.rm(path.join(UPLOAD_DIR, name), { force: true }); } catch (_) { /* abaikan */ }
 }
+async function exists(name) {
+  if (BLOB) { try { await blob().head(key(name)); return true; } catch (_) { return false; } }
+  return fs.existsSync(path.join(UPLOAD_DIR, name));
+}
 /* mengalirkan berkas ke respons; false bila tidak ada */
 async function send(res, name) {
   const type = MIME[name.split('.').pop()] || 'application/octet-stream';
@@ -32,4 +36,4 @@ async function send(res, name) {
   const f = path.join(UPLOAD_DIR, name); if (!fs.existsSync(f)) return false;
   res.set(hdr); fs.createReadStream(f).pipe(res); return true;
 }
-module.exports = { put, remove, send, BLOB };
+module.exports = { put, remove, send, exists, BLOB };
