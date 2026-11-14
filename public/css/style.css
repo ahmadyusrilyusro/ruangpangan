@@ -161,7 +161,7 @@ dialog::backdrop{background:rgba(24,36,31,.5)}
 
 .logo-img{background:#fff;border-radius:12px;padding:3px;object-fit:contain;flex:none}
 .login .brand{flex-direction:column;align-items:center;text-align:center;gap:6px}.login .logo-img{background:none;padding:0}
-.login .brand b{display:none}.login .brand{padding-bottom:6px}
+.login .brand b{display:block;font-size:22px;letter-spacing:2px}.login .brand{padding-bottom:20px}
 .or{display:flex;align-items:center;gap:10px;margin:18px 0 14px;color:var(--muted);font-size:12px}.or::before,.or::after{content:'';flex:1;height:1px;background:var(--border)}.gbtn{width:100%;justify-content:center}
 
 .hist{border-color:#d9e4df}.hgrid{display:grid;grid-template-columns:3fr 5fr;gap:22px;margin-top:14px}.hgt{font-weight:700;font-size:16px;margin-bottom:10px}
@@ -321,3 +321,5 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 .pf-save{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:12px;background:rgba(247,248,245,.94);backdrop-filter:blur(6px);border-top:1px solid var(--border);padding:12px 4px;margin-top:4px;z-index:5}
 
 .edu{border:1px solid var(--border,#e5e9e3);border-radius:12px;padding:14px;margin-bottom:12px;background:#fbfcfb}.edu-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:14px}
+
+.rk-logo{object-fit:contain;flex:none;display:block}.login .rk-logo{margin:0 auto}

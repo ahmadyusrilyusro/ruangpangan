@@ -1,5 +1,5 @@
 import { landing } from './landing.js';
-import { eyeify, state, api, esc, icon, logoSvg, toast, modal, busy, destroyCharts, can, field, lookups } from './core.js';
+import { eyeify, state, api, esc, icon, logoSvg, rkLogo, setFavicon, toast, modal, busy, destroyCharts, can, field, lookups } from './core.js';
 
 const SECTIONS = [
   { title: '', items: [['dashboard', 'Home Page', 'grid', null, 'Homepage']] },
@@ -21,12 +21,12 @@ const app = document.getElementById('app');
 const ROLE = { admin: 'Administrator', staff: 'Staf Operasional', viewer: 'Manajemen / Viewer' };
 
 async function loginView(msg = '') {
-  destroyCharts(); document.title = 'Login – Ruang Pangan';
+  destroyCharts(); document.title = 'Login – Rangkulan'; setFavicon('/rangkulan-favicon.png');
   if (location.pathname !== '/login') history.pushState(null, '', '/login' + location.hash);
   const sp = new URLSearchParams(location.search); if (sp.get('login_error')) { msg = sp.get('login_error'); history.replaceState(null, '', '/login' + location.hash); }
   const cfg = await fetch('/api/auth/config').then((r) => r.json()).catch(() => ({}));
-  app.innerHTML = `<div class="login"><form class="card" id="lf" autocomplete="on"><div class="brand">${logoSvg(140)}<div><b>RUANG PANGAN</b><span>Bertumbuh dan Berdampak</span></div></div>
-    <h2 style="font-size:18px;margin-bottom:4px">Masuk</h2><p class="muted small" style="margin:0 0 18px">Sistem pencatatan operasional internal Ruang Pangan.</p>
+  app.innerHTML = `<div class="login"><form class="card" id="lf" autocomplete="on"><div class="brand">${rkLogo(120, 'hijau')}<div><b>RANGKULAN</b><span>Bertumbuh dan Berdampak</span></div></div>
+    <h2 style="font-size:18px;margin-bottom:4px">Masuk ke Rangkulan</h2><p class="muted small" style="margin:0 0 18px">Sistem internal Yayasan Harmoni Dampak Lestari Indonesia dan Ruang Pangan.</p>
     ${msg ? `<div class="alert err" role="alert">${esc(msg)}</div>` : ''}<div id="le" class="alert err" hidden></div>
     ${field('Username', '<input class="in" name="username" autocomplete="username" required autofocus>', { req: true })}<div style="height:12px"></div>
     ${field('Kata sandi', '<input class="in" type="password" name="password" autocomplete="current-password" required>', { req: true })}
@@ -68,7 +68,7 @@ function forcePassword() {
 
 function layout() {
   const u = state.user; const ini = u.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
-  app.innerHTML = `<div class="shell"><aside class="sidebar" id="sb"><div class="brand">${logoSvg(46)}<div><b>RUANG PANGAN</b><span>Bertumbuh dan Berdampak</span></div></div>
+  app.innerHTML = `<div class="shell"><aside class="sidebar" id="sb"><div class="brand">${rkLogo(46)}<div><b>RANGKULAN</b><span>Bertumbuh dan Berdampak</span></div></div>
     <nav class="nav" aria-label="Navigasi utama">${SECTIONS.map((sec) => { const link = ([id, l, ic, role]) => (role && role !== u.role ? '' : `<a href="#/${id}" data-nav="${id}">${icon(ic)}<span>${l}</span></a>`); return `${sec.title ? `<div class="nav-sec">${esc(sec.title)}</div>` : ''}${sec.items.map(link).join('')}${sec.sub ? `<div class="nav-sub">${esc(sec.sub.title)}</div>${sec.sub.items.map(link).join('')}` : ''}`; }).join('')}</nav>
     <div class="side-foot">Yayasan Harmoni Dampak Lestari Indonesia</div></aside><div class="scrim" id="scrim"></div>
     <div class="main"><header class="topbar"><button class="iconbtn burger" id="burger" aria-label="Menu">${icon('menu')}</button><h1 id="title"></h1>
@@ -105,7 +105,7 @@ async function route() {
   if (!state.user) return;
   const seg = location.hash.replace(/^#\//, '').split(/[/?]/); let id = seg[0] || 'dashboard'; let tab = seg[1] || null; if (ALIAS[id]) { [id, tab = tab] = ALIAS[id]; } let def = NAV.find((n) => n[0] === id) || NAV[0]; if (def[3] && def[3] !== state.user.role) def = NAV[0];
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === def[0]));
-  const pageTitle = def[4] || def[1]; document.getElementById('title').textContent = pageTitle; document.title = `${pageTitle} – Ruang Pangan`;
+  const pageTitle = def[4] || def[1]; document.getElementById('title').textContent = pageTitle; document.title = `${pageTitle} – Rangkulan`; setFavicon('/rangkulan-favicon.png');
   const view = document.getElementById('view'); view.classList.toggle('wide', id === 'struktur'); const tok = ++navToken; destroyCharts();
   view.innerHTML = '<div class="skeleton">Memuat…</div>';
   try { await lookups(true); const mod = await PAGES[def[0]](); if (tok !== navToken) return; view.innerHTML = ''; await mod.default(view, { tab }); }

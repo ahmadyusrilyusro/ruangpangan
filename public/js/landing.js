@@ -1,4 +1,4 @@
-import { esc, icon, logoSvg, initCounters } from './core.js';
+import { esc, icon, logoSvg, initCounters, setFavicon } from './core.js';
 import { hero, about } from './content.js';
 
 const PROGRAMS = [
@@ -24,7 +24,7 @@ const label = (t) => `<div class="lp-k">${esc(t)}</div>`;
 export async function landing(app, { onLogin }) {
   const d = await fetch('/api/public/landing').then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const h = d?.hist || {}; const partners = d?.partners || [];
-  document.title = 'Ruang Pangan – Bertumbuh dan Berdampak';
+  document.title = 'Ruang Pangan – Bertumbuh dan Berdampak'; setFavicon('/favicon.png');
   const chips = partners.length ? partners.map((p) => `<div class="lp-chip" title="${esc(p.name)}">${p.logo_url ? `<img src="${esc(p.logo_url)}" alt="${esc(p.name)}" loading="lazy" referrerpolicy="no-referrer">` : ''}<span>${esc(p.name)}</span></div>`).join('') : '';
   app.innerHTML = `<div class="lp">
     <header class="lp-nav"><div class="lp-nav-in"><a class="lp-brand" href="/" data-top aria-label="Ruang Pangan">${logoSvg(44)}</a>

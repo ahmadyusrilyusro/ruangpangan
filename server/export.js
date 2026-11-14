@@ -45,7 +45,7 @@ async function toXLSX(doc) {
   const hdr = (row, fill = GREEN) => row.eachCell((c) => { c.font = { name: 'Poppins', bold: true, color: { argb: 'FFFFFFFF' }, size: 10 }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + fill.slice(1) } }; c.alignment = { vertical: 'middle', wrapText: true }; });
   const ws = wb.addWorksheet('Ringkasan', { views: [{ showGridLines: false }] });
   ws.columns = [{ width: 58 }, { width: 28 }];
-  ws.addRow([s.org_name.toUpperCase() + ' — Bertumbuh dan Berdampak']); hdr(ws.lastRow); ws.mergeCells('A1:B1'); ws.lastRow.height = 26;
+  ws.addRow(['RANGKULAN — Bertumbuh dan Berdampak']); hdr(ws.lastRow); ws.mergeCells('A1:B1'); ws.lastRow.height = 26;
   const t = ws.addRow([doc.title]); t.font = { name: 'Poppins', bold: true, size: 14, color: { argb: 'FF' + GREEN.slice(1) } };
   ws.addRow([periodText(doc)]).font = { name: 'Poppins', size: 10, color: { argb: 'FF' + MUTED.slice(1) } };
   ws.addRow([`Dibuat: ${fDateTime(nowStr())} WIB`]).font = { name: 'Poppins', size: 10, color: { argb: 'FF' + MUTED.slice(1) } };
@@ -73,7 +73,7 @@ async function toXLSX(doc) {
 
 /* ---------- PDF ---------- */
 const F = (n) => path.join(__dirname, 'fonts', `poppins-latin-${n}-normal.woff`);
-const LOGO = path.join(__dirname, 'assets', 'logo.png');
+const LOGO = path.join(__dirname, 'assets', 'logo-rangkulan.png');
 function logo(d, x, y, size) {
   d.roundedRect(x, y, size, size, 6).fill('#FFFFFF'); d.image(LOGO, x + 2, y + 2, { width: size - 4 });
 }
@@ -86,7 +86,7 @@ async function toPDF(doc) {
   const W = pdf.page.width, M = 36, CW = W - M * 2, bottom = () => pdf.page.height - 48;
   const header = () => {
     pdf.rect(0, 0, W, 64).fill(GREEN); logo(pdf, M, 12, 40);
-    pdf.fillColor('#fff').font('B').fontSize(15).text(s.org_name.toUpperCase(), M + 52, 15, { lineBreak: false });
+    pdf.fillColor('#fff').font('B').fontSize(15).text('RANGKULAN', M + 52, 15, { lineBreak: false });
     pdf.font('R').fontSize(8.5).text('Bertumbuh dan Berdampak', M + 52, 35, { lineBreak: false });
     pdf.fillColor(GOLD).font('M').fontSize(8.5).text(s.report_footer, W - M - 300, 28, { width: 300, align: 'right', lineBreak: false });
     pdf.y = 80;

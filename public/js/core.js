@@ -60,6 +60,9 @@ const ICONS = {
   percent: '<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
 };
 export const icon = (n) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+/* branding situs internal "Rangkulan" (landing page tetap memakai logo Ruang Pangan). putih = untuk latar hijau; hijau = untuk latar terang */
+export const rkLogo = (s = 40, v = 'putih') => `<img src="/img/rangkulan-${v}.png" width="${s}" height="${s}" alt="Rangkulan" class="rk-logo" style="width:${s}px;height:${s}px">`;
+export const setFavicon = (href) => { let l = document.querySelector('link[rel=icon]'); if (!l) { l = document.createElement('link'); l.rel = 'icon'; document.head.appendChild(l); } if (l.getAttribute('href') !== href) l.setAttribute('href', href); };
 export const logoSvg = (s = 40) => `<img src="/logo.png" width="${s}" height="${s}" alt="Ruang Pangan" class="logo-img" style="width:${s}px;height:${s}px">`;
 
 /* ---------- api ---------- */
