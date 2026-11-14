@@ -161,7 +161,7 @@ export default async function (el) {
       if (kind === 'formal') { el.querySelector('#pf-av').innerHTML = photos.formal ? `<img src="${photoUrl(photos.formal)}?t=${Date.now()}" alt="">` : esc(ini); window.dispatchEvent(new CustomEvent('rp-avatar', { detail: photos.formal })); } progress(); };
     card.querySelector('[data-file]').addEventListener('change', async (e) => {
       const file = e.target.files[0]; e.target.value = ''; if (!file) return;
-      if (file.size > MAX_UPLOAD) return toast('Ukuran foto maksimal 7 MB', 'error');
+      if (file.size > MAX_UPLOAD) return toast('Ukuran foto maksimal 5 MB', 'error');
       prev.style.opacity = .5;
       try { const blob = await compress(file, kind === 'formal' ? 900 : 1400); const fd = new FormData(); fd.append('file', blob, 'foto.jpg');
         const r = await fetch(`/api/profile/photo/${kind}`, { method: 'POST', body: fd, credentials: 'same-origin' }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Unggah gagal');

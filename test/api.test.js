@@ -315,17 +315,17 @@ test('foto profil tampil di struktur lewat Nomor ID (meski nama akun diperbarui)
   assert.equal((await call('GET', '/api/users')).body.rows.find((u) => u.username === 'ahmadyusril').photo, file);
 });
 
-test('unggahan foto: dikompres di server, batas 7 MB per berkas', async () => {
+test('unggahan foto: dikompres di server, batas 5 MB per berkas', async () => {
   const sharp = require('sharp'); const fs2 = require('fs');
   await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
   const noise = Buffer.alloc(3000 * 2000 * 3); for (let i = 0; i < noise.length; i++) noise[i] = (i * 7919 + (i >> 5) * 31) & 255;
-  const big = await sharp(noise, { raw: { width: 3000, height: 2000, channels: 3 } }).jpeg({ quality: 95 }).toBuffer(); assert.ok(big.length > 1.5e6 && big.length < 7 * 1024 * 1024, 'jpg uji ' + big.length);
+  const big = await sharp(noise, { raw: { width: 3000, height: 2000, channels: 3 } }).jpeg({ quality: 70 }).toBuffer(); assert.ok(big.length > 1.5e6 && big.length < 5 * 1024 * 1024, 'jpg uji ' + big.length);
   const send = async (path, buf, type, kind) => { const fd = new FormData(); if (kind) fd.append('kind', kind); fd.append('file', new Blob([buf], { type }), 'f'); const r = await fetch(base + path, { method: 'POST', body: fd, headers: { cookie } }); return { status: r.status, body: await r.json() }; };
   const r = await send('/api/upload', big, 'image/jpeg', 'photo'); assert.equal(r.status, 201); assert.match(r.body.file, /\.webp$/);
   const saved = fs2.readFileSync(require('path').join(process.env.DATA_DIR, 'uploads', r.body.file)); const meta = await sharp(saved).metadata();
   assert.ok(saved.length < big.length / 3, `terkompres: ${big.length} → ${saved.length}`); assert.ok(Math.max(meta.width, meta.height) <= 1600, 'dimensi dibatasi 1600px'); assert.equal(meta.format, 'webp');
   const pf = await send('/api/profile/photo/formal', big, 'image/jpeg'); assert.equal(pf.status, 201); const m2 = await sharp(fs2.readFileSync(require('path').join(process.env.DATA_DIR, 'uploads', pf.body.file))).metadata(); assert.ok(Math.max(m2.width, m2.height) <= 1000, 'foto formal maks 1000px');
-  const huge = Buffer.concat([big, Buffer.alloc(8 * 1024 * 1024)]); const rej = await send('/api/upload', huge, 'image/jpeg', 'photo'); assert.equal(rej.status, 400); assert.match(rej.body.error, /7 MB/);
+  const huge = Buffer.concat([big, Buffer.alloc(6 * 1024 * 1024)]); const rej = await send('/api/upload', huge, 'image/jpeg', 'photo'); assert.equal(rej.status, 400); assert.match(rej.body.error, /5 MB/);
   assert.equal((await send('/api/profile/photo/formal', huge, 'image/jpeg')).status, 400);
   const pdf = await send('/api/upload', Buffer.from('%PDF-1.4 test'), 'application/pdf', 'receipt'); assert.equal(pdf.status, 201); assert.match(pdf.body.file, /\.pdf$/, 'PDF tidak diubah');
   assert.equal((await send('/api/upload', Buffer.from('<?php ?>'), 'image/jpeg', 'photo')).status, 400);

@@ -73,7 +73,7 @@ export async function api(url, { method = 'GET', body, key } = {}) {
   if (!r.ok) throw new Error(data.error || 'Terjadi kesalahan');
   return data;
 }
-export const MAX_UPLOAD = 7 * 1024 * 1024; // batas per foto (sebelum dikompres)
+export const MAX_UPLOAD = 5 * 1024 * 1024; // batas per foto (sebelum dikompres)
 /* kompres di browser agar unggahan kecil (batas body fungsi serverless ±4,5 MB); server tetap mengompres ulang menjadi WebP */
 export async function compressImage(file, max = 1600) {
   const url = URL.createObjectURL(file);
@@ -85,7 +85,7 @@ export async function compressImage(file, max = 1600) {
   } finally { URL.revokeObjectURL(url); }
 }
 export async function upload(file, kind = 'photo') {
-  if (file.size > MAX_UPLOAD) throw new Error('Ukuran berkas maksimal 7 MB');
+  if (file.size > MAX_UPLOAD) throw new Error('Ukuran berkas maksimal 5 MB');
   if (/^image\/(jpeg|png|webp)$/.test(file.type)) { try { file = await compressImage(file); } catch (_) { /* biarkan server yang menolak */ } }
   const fd = new FormData(); fd.append('kind', kind); fd.append('file', file, file.name || 'foto.jpg');
   const r = await fetch('/api/upload', { method: 'POST', body: fd, credentials: 'same-origin' });
@@ -145,7 +145,7 @@ export const gallery = (files) => (files?.length ? `<div class="thumbs">${files.
 export function photoPicker(el, { initial = [], max = 5, kind = 'photo', label = 'Unggah foto' } = {}) {
   let files = [...initial]; let uploading = 0;
   const accept = kind === 'receipt' ? 'image/jpeg,image/png,image/webp,image/gif,application/pdf' : 'image/jpeg,image/png,image/webp,image/gif';
-  el.innerHTML = `<div class="thumbs"></div><label class="drop" style="margin-top:8px">${icon('image')} <span>${esc(label)} (maks. ${max}, 7 MB)</span><input type="file" accept="${accept}" capture="environment" hidden multiple></label><div class="small" style="color:var(--error)" data-err></div>`;
+  el.innerHTML = `<div class="thumbs"></div><label class="drop" style="margin-top:8px">${icon('image')} <span>${esc(label)} (maks. ${max}, 5 MB)</span><input type="file" accept="${accept}" capture="environment" hidden multiple></label><div class="small" style="color:var(--error)" data-err></div>`;
   const list = el.querySelector('.thumbs'), inp = el.querySelector('input'), err = el.querySelector('[data-err]');
   const draw = () => { list.innerHTML = files.map((f, i) => `<div class="thumb">${f.endsWith('.pdf') ? 'PDF' : `<img src="${photoUrl(f)}" alt="">`}<button type="button" data-i="${i}" aria-label="Hapus">×</button></div>`).join('') + (uploading ? '<div class="thumb">…</div>' : ''); };
   list.addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (b) { files.splice(+b.dataset.i, 1); draw(); } });
