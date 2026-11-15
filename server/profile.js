@@ -30,7 +30,7 @@ const POSISI = { 'Ruang Pangan': ['Team Member', 'Team Leader', 'Vice President'
 const OPT = {
   organisasi: ORGS, teams: RP_TEAMS, posisi: POSISI, posisi_rp: POSISI_RP,
   departments: { 'Ruang Pangan': Object.keys(RP_TEAMS), Yayasan: YAYASAN_DEPTS },
-  angkatan: ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara', 'Aksanara'],
+  kepengurusan: ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara', 'Aksanara'], // urut dari yang paling awal
   jenjang: ['SMA', 'D3', 'D4', 'S1', 'S2'],
   universitas: ['Universitas Lampung', 'Institut Teknologi Sumatera', 'Universitas Islam Negeri Raden Intan Lampung', 'Politeknik Negeri Lampung', 'IIB Darmajaya', 'Universitas Teknokrat Indonesia', 'Universitas Malahayati', 'Universitas Bandar Lampung', 'Lainnya'],
   hubungan: ['Ayah', 'Ibu', 'Saudara Kandung', 'Teman'],
@@ -133,13 +133,43 @@ function linkedin(v) {
   return s;
 }
 const birthDate = (v) => { const x = str(v, 10); if (!x) return ''; if (!/^\d{4}-\d{2}-\d{2}$/.test(x) || isNaN(Date.parse(x)) || new Date(x).toISOString().slice(0, 10) !== x) throw bad('Tanggal lahir tidak valid'); if (x > todayStr() || +x.slice(0, 4) < 1930) throw bad('Tanggal lahir tidak valid'); return x; };
+function peranEntry(e, nama) {
+  const org = optEnum(e.organisasi, ORGS.map((o) => o.value), `Organisasi ${nama}`);
+  const dept = org ? optEnum(e.department, OPT.departments[org], `Department ${nama}`) : '';
+  const posisi = org ? optEnum(e.posisi, posisiFor(org, dept), `Posisi ${nama}`) : '';
+  const team = org === 'Ruang Pangan' && dept && posisi && posisi !== 'Vice President' && RP_TEAMS[dept].length ? optEnum(e.team, RP_TEAMS[dept], `Team ${nama}`) : '';
+  return { organisasi: org, department: dept, team, posisi };
+}
+function kepengurusan(list, awal, aktif) {
+  if (list.length > 7) throw bad('Kepengurusan tidak valid'); const seen = new Set(); const out = [];
+  for (const e of list) {
+    if (!e || typeof e !== 'object') continue; const nama = optEnum(e.nama, KP, 'Kepengurusan'); if (!nama) continue;
+    if (seen.has(nama)) throw bad(`Kepengurusan ${nama} terisi lebih dari sekali`); seen.add(nama);
+    if (awal && aktif && !kpRange(awal, aktif).includes(nama)) throw bad(`Kepengurusan ${nama} di luar rentang ${awal} – ${aktif}`);
+    out.push({ nama, ...peranEntry(e, nama) });
+  }
+  return out.sort((a, b) => KP.indexOf(a.nama) - KP.indexOf(b.nama));
+}
+/* Kepengurusan: tiap periode dari "awal bergabung" sampai "saat ini aktif" wajib punya peran sendiri (organisasi, department, posisi, team).
+   Data lama (angkatan_*, satu objek peran) dinaikkan ke bentuk baru saat dibaca. */
+const KP = OPT.kepengurusan;
+const kpRange = (awal, aktif) => (KP.includes(awal) && KP.includes(aktif) && KP.indexOf(awal) <= KP.indexOf(aktif) ? KP.slice(KP.indexOf(awal), KP.indexOf(aktif) + 1) : []);
+const needsTeam = (e) => e.organisasi === 'Ruang Pangan' && !!e.department && !!e.posisi && e.posisi !== 'Vice President' && (RP_TEAMS[e.department] || []).length > 0;
+function upgrade(d) {
+  d = d || {}; const id = { ...(d.identity || {}) };
+  id.kepengurusan_awal = id.kepengurusan_awal || id.angkatan_awal || ''; id.kepengurusan_aktif = id.kepengurusan_aktif || id.angkatan_aktif || ''; delete id.angkatan_awal; delete id.angkatan_aktif;
+  const kep = Array.isArray(d.kepengurusan) ? d.kepengurusan : (d.peran && d.peran.posisi && id.kepengurusan_aktif ? [{ nama: id.kepengurusan_aktif, ...d.peran }] : []);
+  return { ...d, identity: id, kepengurusan: kep };
+}
 /* semua isian wajib kecuali: seluruh section Pekerjaan dan TikTok. Mengembalikan daftar isian yang masih kosong. */
 function missing(d, name, hasPhoto, hasCeremony) {
   const m = []; const need = (v, l) => { if (!v || (Array.isArray(v) && !v.length)) m.push(l); };
   need(hasPhoto, 'Foto formal'); need(hasCeremony, 'Foto seremoni'); need(name, 'Nama lengkap');
-  const i = d.identity; need(i.jenis_kelamin, 'Jenis kelamin'); need(i.agama, 'Agama'); need(i.whatsapp, 'Nomor WhatsApp'); need(i.tempat_lahir, 'Tempat lahir'); need(i.tanggal_lahir, 'Tanggal lahir'); need(i.angkatan_awal, 'Angkatan awal bergabung'); need(i.angkatan_aktif, 'Angkatan saat ini aktif');
-  const p = d.peran; need(p.organisasi, 'Organisasi'); need(p.department, 'Department'); need(p.posisi, 'Posisi');
-  if (p.organisasi === 'Ruang Pangan' && p.department && p.department !== 'Executive' && p.posisi && p.posisi !== 'Vice President') need(p.team, 'Team');
+  const i = d.identity; need(i.jenis_kelamin, 'Jenis kelamin'); need(i.agama, 'Agama'); need(i.whatsapp, 'Nomor WhatsApp'); need(i.tempat_lahir, 'Tempat lahir'); need(i.tanggal_lahir, 'Tanggal lahir'); need(i.kepengurusan_awal, 'Kepengurusan awal bergabung'); need(i.kepengurusan_aktif, 'Kepengurusan saat ini aktif');
+  for (const nm of kpRange(i.kepengurusan_awal, i.kepengurusan_aktif)) { // setiap kepengurusan dalam rentang wajib terisi
+    const e = (d.kepengurusan || []).find((x) => x.nama === nm) || {}; const x = (l) => `Kepengurusan ${nm}: ${l}`;
+    need(e.organisasi, x('Organisasi')); need(e.department, x('Department')); need(e.posisi, x('Posisi')); if (needsTeam(e)) need(e.team, x('Team'));
+  }
   if (!d.education.length) m.push('Pendidikan');
   d.education.forEach((e, k) => { const x = (l) => `Pendidikan ${k + 1}: ${l}`; need(e.jenjang, x('Jenjang'));
     if (e.jenjang === 'SMA') { need(e.nama_sma, x('Nama SMA')); need(e.prov, x('Provinsi')); need(e.kab, x('Kota/Kabupaten')); need(e.kec, x('Kecamatan')); }
@@ -155,18 +185,19 @@ function missing(d, name, hasPhoto, hasCeremony) {
 function clean(b) {
   const id = b.identity || {}, ad = b.address || {}, so = b.social || {}, em = b.emergency || {}, it = b.interests || {};
   const full = str(b.full_name, 100); if (full && full.length < 2) throw bad('Nama lengkap terlalu pendek');
-  const pr = b.peran || {}; const org = optEnum(pr.organisasi, ORGS.map((o) => o.value), 'Organisasi');
-  const dept = org ? optEnum(pr.department, OPT.departments[org], 'Department') : '';
-  const posisi = org ? optEnum(pr.posisi, posisiFor(org, dept), 'Posisi') : '';
-  const team = org === 'Ruang Pangan' && dept && posisi && posisi !== 'Vice President' && RP_TEAMS[dept].length ? optEnum(pr.team, RP_TEAMS[dept], 'Team') : '';
+  const awal = optEnum(id.kepengurusan_awal ?? id.angkatan_awal, KP, 'Kepengurusan awal bergabung'), aktif = optEnum(id.kepengurusan_aktif ?? id.angkatan_aktif, KP, 'Kepengurusan saat ini aktif');
+  if (awal && aktif && KP.indexOf(awal) > KP.indexOf(aktif)) throw bad('Kepengurusan saat ini aktif tidak boleh sebelum kepengurusan awal bergabung');
+  const kep = kepengurusan(Array.isArray(b.kepengurusan) ? b.kepengurusan : (b.peran && typeof b.peran === 'object' && aktif ? [{ nama: aktif, ...b.peran }] : []), awal, aktif);
+  const peranAktif = kep.find((e) => e.nama === aktif) || { organisasi: '', department: '', team: '', posisi: '' };
   const hobi = Array.isArray(it.hobi) ? [...new Set(it.hobi.map((x) => str(x, 60)))] : []; for (const h of hobi) if (!OPT.hobi.includes(h)) throw bad('Pilihan hobi tidak valid');
   const email = str(so.email, 120); if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw bad('Format email tidak valid');
   const ktp = address(ad.ktp, 'alamat KTP'); const same = !!ad.same_as_ktp;
   const dom = same ? (ktp ? { ...ktp } : null) : address(ad.domisili, 'alamat domisili');
   return { full_name: full,
     data: {
-      identity: { jenis_kelamin: optEnum(id.jenis_kelamin, OPT.jenis_kelamin, 'Jenis kelamin'), agama: optEnum(id.agama, OPT.agama, 'Agama'), tempat_lahir: str(id.tempat_lahir, 100), tanggal_lahir: birthDate(id.tanggal_lahir), whatsapp: phone(id.whatsapp, 'Nomor WhatsApp'), angkatan_awal: optEnum(id.angkatan_awal, OPT.angkatan, 'Angkatan awal bergabung'), angkatan_aktif: optEnum(id.angkatan_aktif, OPT.angkatan, 'Angkatan saat ini aktif') },
-      peran: { organisasi: org, department: dept, team, posisi },
+      identity: { jenis_kelamin: optEnum(id.jenis_kelamin, OPT.jenis_kelamin, 'Jenis kelamin'), agama: optEnum(id.agama, OPT.agama, 'Agama'), tempat_lahir: str(id.tempat_lahir, 100), tanggal_lahir: birthDate(id.tanggal_lahir), whatsapp: phone(id.whatsapp, 'Nomor WhatsApp'), kepengurusan_awal: awal, kepengurusan_aktif: aktif },
+      kepengurusan: kep,
+      peran: { organisasi: peranAktif.organisasi, department: peranAktif.department, team: peranAktif.team, posisi: peranAktif.posisi }, // peran kepengurusan aktif (dipakai untuk sebutan posisi)
       education: education(b.education),
       jobs: jobs(b.jobs),
       address: { ktp, same_as_ktp: same, domisili: dom },
@@ -184,34 +215,34 @@ const rmFile = (f) => { if (f && /^[a-f0-9-]{36}\.(jpg|png|webp)$/.test(f)) stor
 const GROUP_DEPT = { Pembina: 'Dewan Pembina', Pengawas: 'Dewan Pengawas', Pengurus: 'Dewan Pengurus' };
 async function defaultsFor(user) {
   const m = await q1("SELECT * FROM org_members WHERE lower(name)=lower(?) AND status='Aktif' ORDER BY (org='Ruang Pangan' AND period LIKE 'Aksanara%') DESC, id LIMIT 1", user.name);
-  const none = { full_name: user.name, organisasi: '', department: '', team: '', posisi: '', angkatan_aktif: '' };
+  const none = { full_name: user.name, organisasi: '', department: '', team: '', posisi: '', kepengurusan_aktif: '' };
   if (!m) return none;
   if (m.org === 'Yayasan') {
     const posisi = m.position.replace(/ (Pembina|Pengawas|Pengurus)$/, ''); const wakil = /^Wakil Ketua/.test(m.position) ? 'Wakil Ketua' : posisi;
     return { ...none, organisasi: 'Yayasan', department: GROUP_DEPT[m.division] || '', posisi: POSISI.Yayasan.includes(wakil) ? wakil : '' };
   }
   const dept = m.position === 'President' ? 'Executive' : (m.division || '');
-  return { ...none, organisasi: 'Ruang Pangan', department: dept, team: m.position !== 'Vice President' && RP_TEAMS[dept]?.includes(m.team) ? m.team : '', posisi: posisiFor('Ruang Pangan', dept).includes(m.position) ? m.position : '', angkatan_aktif: /^Aksanara/.test(m.period || '') ? 'Aksanara' : '' };
+  return { ...none, organisasi: 'Ruang Pangan', department: dept, team: m.position !== 'Vice President' && RP_TEAMS[dept]?.includes(m.team) ? m.team : '', posisi: posisiFor('Ruang Pangan', dept).includes(m.position) ? m.position : '', kepengurusan_aktif: /^Aksanara/.test(m.period || '') ? 'Aksanara' : '' };
 }
 /* Sebutan posisi: Yayasan → "Ketua Dewan Pengurus"; Ruang Pangan → hanya posisi (tanpa nama department) */
 const titleOf = (p) => (!p || !p.organisasi || !p.posisi ? '' : p.organisasi === 'Yayasan' ? `${p.posisi} ${p.department || ''}`.trim() : p.posisi);
 async function titleFor(user, row) {
-  const saved = row ? JSON.parse(row.data).peran : null;
+  const sd = row ? upgrade(JSON.parse(row.data)) : null; const saved = sd ? (sd.kepengurusan.find((e) => e.nama === sd.identity.kepengurusan_aktif) || sd.peran) : null;
   return titleOf(saved && saved.posisi ? saved : await defaultsFor(user));
 }
 const view = async (user) => {
   const row = await q1('SELECT * FROM user_profiles WHERE user_id=?', user.id);
-  return { account: { id: user.id, username: user.username, name: user.name, role: user.role, member_no: user.member_no || null }, profile: row ? JSON.parse(row.data) : null, photos: { formal: row?.photo_formal || null, ceremony: row?.photo_ceremony || null },
+  return { account: { id: user.id, username: user.username, name: user.name, role: user.role, member_no: user.member_no || null }, profile: row ? upgrade(JSON.parse(row.data)) : null, photos: { formal: row?.photo_formal || null, ceremony: row?.photo_ceremony || null },
     title: await titleFor(user, row), updated_at: row?.updated_at || null, defaults: await defaultsFor(user), options: OPT };
 };
 
 /* ---------- pemantauan kelengkapan profil (admin) ---------- */
 /* data lama/kosong dinormalkan ke bentuk yang dipakai missing() */
 const normData = (raw) => {
-  let d = {}; try { d = raw ? JSON.parse(raw) : {}; } catch (_) { d = {}; }
+  let d = {}; try { d = raw ? JSON.parse(raw) : {}; } catch (_) { d = {}; } d = upgrade(d);
   const edu = Array.isArray(d.education) ? d.education : d.education && typeof d.education === 'object' && d.education.jenjang ? [d.education] : [];
   const it = d.interests || {};
-  return { identity: d.identity || {}, peran: d.peran || {}, education: edu, jobs: Array.isArray(d.jobs) ? d.jobs : [], address: d.address || {}, social: d.social || {}, emergency: d.emergency || {}, interests: { ...it, hobi: Array.isArray(it.hobi) ? it.hobi : [] } };
+  return { identity: d.identity || {}, peran: d.peran || {}, kepengurusan: d.kepengurusan, education: edu, jobs: Array.isArray(d.jobs) ? d.jobs : [], address: d.address || {}, social: d.social || {}, emergency: d.emergency || {}, interests: { ...it, hobi: Array.isArray(it.hobi) ? it.hobi : [] } };
 };
 async function progressRows() {
   const us = await q("SELECT u.id,u.username,u.name,u.role,u.member_no,p.data,p.photo_formal,p.photo_ceremony,p.updated_at FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.active=1 AND u.username<>'admin' ORDER BY u.name");

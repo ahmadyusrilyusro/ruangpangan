@@ -105,3 +105,4 @@ test/    api.test.js
 ## Profil dan pemantauan
 - **Profil**: semua isian wajib kecuali TikTok dan section Pekerjaan (foto formal dan foto seremoni sama-sama wajib). Bar kelengkapan hanya menghitung isian wajib.
 - **Pemantauan kelengkapan** (admin): Pengaturan → *Kelengkapan Profil*; daftar status (Lengkap / Belum lengkap / Belum mulai), isian wajib yang masih kosong, filter, dan ekspor Excel/CSV (`GET /api/profile-progress`).
+- **Kepengurusan** (dulu "angkatan"): Identitas memuat Nomor ID serta Kepengurusan Awal Bergabung dan Saat Ini Aktif (urut Perdana, Bhavana, Naladhipa, Mahavira, Ghamakarta, Saivara, Aksanara). Section Peran otomatis membuat satu subsection "Kepengurusan <nama>" untuk setiap kepengurusan dari awal sampai aktif; tiap subsection wajib diisi (organisasi, department, posisi, team sesuai aturan). Sebutan posisi memakai kepengurusan aktif. Data lama dinaikkan otomatis saat dibaca.
