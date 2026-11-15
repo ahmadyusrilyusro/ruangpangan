@@ -59,10 +59,10 @@ export default async function (el) {
     <div class="small muted" style="margin:8px 0 12px">${esc(hint)}</div><div class="acts" style="justify-content:flex-start"><label class="btn ghost sm" style="cursor:pointer">${icon('upload')} Unggah foto<input type="file" accept="image/jpeg,image/png,image/webp" hidden data-file></label><button type="button" class="btn ghost sm" data-del ${photos[kind] ? '' : 'hidden'}>Hapus</button></div></div>`;
   const sec = (title, body) => `<section class="card pf-sec"><h3>${esc(title)}</h3>${body}</section>`;
 
-  el.innerHTML = `<div class="pagehead"><div><h2>Profil</h2><p>Lengkapi profil Anda. Foto formal dipakai sebagai foto profil, dan foto seremoni dipakai untuk keperluan ucapan. Isian bertanda <span style="color:var(--error)">*</span> wajib diisi; TikTok dan riwayat pekerjaan boleh diisi nanti. Setelah kelengkapan 100%, tombol Bagikan akan membuka ID Card Digital Anda.</p></div></div>
+  el.innerHTML = `<div class="pagehead"><div><h2>Profil</h2><p>Lengkapi profil Anda. Foto formal dipakai sebagai foto profil, dan foto seremoni dipakai untuk keperluan ucapan. Isian bertanda <span style="color:var(--error)">*</span> wajib diisi; TikTok dan riwayat pekerjaan boleh diisi nanti.</p></div></div>
   <div class="card pf-top"><div class="pf-avatar" id="pf-av">${photos.formal ? `<img src="${photoUrl(photos.formal)}" alt="">` : esc(ini)}</div>
     <div class="pf-who"><div class="pf-name" id="pf-name">${esc(d.account.name)}</div><div class="muted small" id="pf-sub">${esc(d.title || ({ admin: 'Administrator', staff: 'Staf Operasional', viewer: 'Manajemen / Viewer' }[d.account.role]))}</div></div>
-    <div class="pf-prog"><div class="small muted">Kelengkapan profil</div><div class="pf-bar"><i id="pf-bar"></i></div><div class="small" id="pf-pct"></div><button type="button" class="btn sm" id="pf-share" hidden style="margin-top:10px">${icon('upload')} Bagikan ID Card</button></div></div>
+    <div class="pf-prog"><div class="small muted">Kelengkapan profil</div><div class="pf-bar"><i id="pf-bar"></i></div><div class="small" id="pf-pct"></div></div></div>
   <div class="grid g2 pf-photos">${photoCard('formal', 'Foto Formal *', 'Dipakai sebagai foto profil. Disarankan rasio 4:5, wajah terlihat jelas.')}${photoCard('ceremony', 'Foto Seremoni *', 'Dipakai untuk keperluan ucapan (ulang tahun, penghargaan, dan sejenisnya).')}</div>
   <form id="pf" novalidate><div class="alert err" id="pf-err" hidden></div>
   ${sec('Identitas', `<div class="fgrid">${f('Nama Lengkap *', inp('full_name', val('full_name', '') || d.account.name, { max: 100 }))}
@@ -182,16 +182,10 @@ export default async function (el) {
     const c = collect(); const addrDone = (a) => !!(a.kel && a.alamat);
     const items = SECTIONS_DONE({ photos, i: c.identity, p: { ...c.peran, needTeam: c.peran.organisasi === 'Ruang Pangan' && !!c.peran.posisi && c.peran.department !== 'Executive' && c.peran.posisi !== 'Vice President' }, e: c.education, ktp: { kel: c.address.ktp.kel, alamat: c.address.ktp.alamat }, dom: { kel: c.address.domisili?.kel, alamat: c.address.domisili?.alamat }, same: c.address.same_as_ktp, jobs: c.jobs, s: c.social, em: c.emergency, hobi: c.interests.hobi, it: { karir: c.interests.karir_impian, motivasi: c.interests.motivasi, kendaraan: c.interests.kendaraan } });
     void addrDone; const n = items.filter((x) => x[1]).length, pct = Math.round((n / items.length) * 100);
-    el.querySelector('#pf-share').hidden = pct < 100; el.querySelector('#pf-bar').style.width = pct + '%'; el.querySelector('#pf-pct').textContent = `${pct}% (${n} dari ${items.length} bagian terisi)`;
+    el.querySelector('#pf-bar').style.width = pct + '%'; el.querySelector('#pf-pct').textContent = `${pct}% (${n} dari ${items.length} bagian terisi)`;
   };
   form.addEventListener('input', progress); form.addEventListener('change', progress); progress();
 
-  el.querySelector('#pf-share').onclick = (ev) => busy(ev.currentTarget || ev.target, async () => { // simpan dulu agar kartu memakai data terbaru, lalu buka ID Card
-    const err = el.querySelector('#pf-err'); err.hidden = true;
-    try { await api('/profile', { method: 'PUT', body: collect() }); location.hash = '#/idcard';
-      // tab yang dibuka sebelum pembaruan aplikasi masih memuat navigasi lama (tidak mengenal /idcard) → muat ulang agar memakai versi terbaru
-      setTimeout(() => { if (location.hash === '#/idcard' && document.getElementById('title')?.textContent !== 'ID Card Digital') location.reload(); }, 800); } catch (x) { err.hidden = false; err.textContent = x.message; err.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
-  });
   form.onsubmit = (e) => { e.preventDefault(); busy(el.querySelector('#pf-ok'), async () => {
     const err = el.querySelector('#pf-err'); err.hidden = true;
     try { if (readJobs().some((j) => j._partial)) throw new Error('Tanggal pekerjaan: pilih bulan dan tahun sekaligus (atau kosongkan keduanya)'); const r = await api('/profile', { method: 'PUT', body: collect() }); state.user.name = r.account.name; window.dispatchEvent(new CustomEvent('rp-title', { detail: r.title })); el.querySelector('#pf-sub').textContent = r.title || ({ admin: 'Administrator', staff: 'Staf Operasional', viewer: 'Manajemen / Viewer' }[r.account.role]); const nm = document.querySelector('#uc .who b'); if (nm) nm.textContent = r.account.name; el.querySelector('#pf-name').textContent = r.account.name;

@@ -102,7 +102,6 @@ test/    api.test.js
 - **Nomor ID anggota** (`HDLRP….`) bersifat given: daftar resmi di `server/data/members.json`, dicocokkan ke akun berdasarkan nama (unik saja; sisanya ditetapkan admin di Pengaturan → Pengguna). Anggota tidak dapat mengubahnya.
 - Variabel penting: `DATABASE_URL`, `BLOB_READ_WRITE_TOKEN`, `JWT_SECRET` (opsional; bila kosong diturunkan dari `DATABASE_URL`), `ADMIN_PASSWORD`.
 
-## Profil, ID Card Digital, dan pemantauan
+## Profil dan pemantauan
 - **Profil**: semua isian wajib kecuali TikTok dan section Pekerjaan (foto formal dan foto seremoni sama-sama wajib). Bar kelengkapan hanya menghitung isian wajib.
-- **ID Card Digital** (`/#/idcard`): tombol *Bagikan ID Card* muncul di Profil saat kelengkapan 100%. Kartu digambar di browser (canvas) dan dapat diunduh sebagai PNG. Server menolak (`GET /api/idcard`) bila profil belum lengkap. Format Peran: Team Member/Leader = Posisi + Tim + Department; Vice President = Posisi + Department; President = Posisi; Yayasan = Posisi + Department + "Yayasan".
 - **Pemantauan kelengkapan** (admin): Pengaturan → *Kelengkapan Profil*; daftar status (Lengkap / Belum lengkap / Belum mulai), isian wajib yang masih kosong, filter, dan ekspor Excel/CSV (`GET /api/profile-progress`).

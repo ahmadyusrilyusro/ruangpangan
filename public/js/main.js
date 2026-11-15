@@ -6,7 +6,7 @@ const SECTIONS = [
   { title: 'Berdampak', items: [['terima', 'Terima & Distribusi', 'download'], ['stok', 'Manajemen Stok', 'box'], ['project', 'Direktori Project', 'folder'], ['mitra', 'Direktori Mitra', 'briefcase'], ['penerima', 'Direktori Penerima Manfaat', 'users']] },
   { title: 'Bertumbuh', items: [['struktur', 'Struktur Organisasi', 'sitemap'], ['prosedur', 'Direktori Prosedur', 'file'], ['event', 'Direktori Event', 'flag'], ['alumni', 'Direktori Alumni', 'award']] },
 ];
-const HIDDEN = [['profile', 'Profil', 'user'], ['idcard', 'ID Card Digital', 'award'], ['settings', 'Pengaturan', 'sliders', 'admin']]; // dibuka dari menu pengguna (kanan atas), tidak ada di sidebar
+const HIDDEN = [['profile', 'Profil', 'user'],  ['settings', 'Pengaturan', 'sliders', 'admin']]; // dibuka dari menu pengguna (kanan atas), tidak ada di sidebar
 const NAV = [...SECTIONS.flatMap((s) => s.items), ...HIDDEN];
 // alamat lama / sub-halaman → [halaman, tab]
 const ALIAS = { penerimaan: ['terima', 'penerimaan'], distribusi: ['terima', 'distribusi'], laporan: ['terima', 'laporan'], makanan: ['stok', 'makanan'], jadwal: ['event', 'jadwal'], pengaturan: ['profile'] };
@@ -14,7 +14,7 @@ const dir = (key, sub) => () => import('./directory.js').then((m) => ({ default:
 const comp = (k) => () => import('./composite.js').then((m) => ({ default: m[k] }));
 const PAGES = { home: () => import('./home.js'), dashboard: () => import('./dashboard.js'), terima: comp('terima'), stok: () => import('./stock.js'),
   mitra: () => import('./master.js').then((m) => ({ default: m.partners })), penerima: () => import('./master.js').then((m) => ({ default: m.beneficiaries })),
-  profile: () => import('./profile.js'), idcard: () => import('./idcard.js'), settings: () => import('./settings.js'),
+  profile: () => import('./profile.js'), settings: () => import('./settings.js'),
   project: dir('project', 'Daftar project dan program yang dijalankan. Project baru otomatis menambah capaian di Dashboard.'), struktur: comp('struktur'), event: comp('event'),
   prosedur: dir('prosedur', 'Prosedur operasional (SOP) dan panduan kerja Ruang Pangan.'), alumni: dir('alumni', 'Data alumni pengurus dan relawan Ruang Pangan.') };
 const app = document.getElementById('app');

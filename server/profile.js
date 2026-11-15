@@ -202,7 +202,7 @@ async function titleFor(user, row) {
 const view = async (user) => {
   const row = await q1('SELECT * FROM user_profiles WHERE user_id=?', user.id);
   return { account: { id: user.id, username: user.username, name: user.name, role: user.role, member_no: user.member_no || null }, profile: row ? JSON.parse(row.data) : null, photos: { formal: row?.photo_formal || null, ceremony: row?.photo_ceremony || null },
-    title: await titleFor(user, row), complete: missing(normData(row?.data), user.name, !!row?.photo_formal, !!row?.photo_ceremony).length === 0, updated_at: row?.updated_at || null, defaults: await defaultsFor(user), options: OPT };
+    title: await titleFor(user, row), updated_at: row?.updated_at || null, defaults: await defaultsFor(user), options: OPT };
 };
 
 /* ---------- pemantauan kelengkapan profil (admin) ---------- */
@@ -226,27 +226,11 @@ async function progressRows() {
   }
   return rows;
 }
-/* ---------- ID Card Digital: hanya bila seluruh isian wajib sudah lengkap ---------- */
-/* format Peran: Team Member/Leader = Posisi + Tim + Department; Vice President = Posisi + Department; President = Posisi; Yayasan = Posisi + Department + "Yayasan" */
-function peranParts(p) {
-  if (p.organisasi === 'Yayasan') return [p.posisi, p.department, 'Yayasan'];
-  if (p.posisi === 'President') return [p.posisi];
-  if (p.posisi === 'Vice President') return [p.posisi, p.department];
-  return [p.posisi, p.team, p.department];
-}
-async function cardFor(user) {
-  const row = await q1('SELECT * FROM user_profiles WHERE user_id=?', user.id); const d = normData(row?.data);
-  const miss = missing(d, user.name, !!row?.photo_formal, !!row?.photo_ceremony);
-  if (miss.length) throw bad(`ID Card Digital baru tersedia setelah profil lengkap 100%. Masih kosong: ${miss.slice(0, 5).join(', ')}${miss.length > 5 ? ` dan ${miss.length - 5} lainnya` : ''}`);
-  const parts = peranParts(d.peran).filter(Boolean);
-  return { name: user.name, member_no: user.member_no || '', photo: row.photo_formal, posisi: parts[0], rincian: parts.slice(1), peran: parts.join(' · ') };
-}
 const ORDER = { 'Belum mulai': 0, 'Belum lengkap': 1, Lengkap: 2 };
 
 module.exports = function profileRouter() {
   const r = express.Router();
   const adminOnly = (req, res, next) => (req.user.role === 'admin' ? next() : next(new HttpError(403, 'Hanya untuk administrator')));
-  r.get('/idcard', async (req, res) => res.json(await cardFor(req.user)));
   r.get('/profile-progress', adminOnly, async (req, res) => {
     const rows = (await progressRows()).sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.kosong - a.kosong || a.name.localeCompare(b.name, 'id'));
     const n = (s) => rows.filter((x) => x.status === s).length;

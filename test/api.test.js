@@ -390,18 +390,11 @@ test('pemantauan kelengkapan profil: khusus admin, status, isian kosong, ekspor'
   const csv = await (await fetch(base + '/api/profile-progress/export?format=csv', { headers: { cookie } })).text(); assert.ok(csv.includes('Isian wajib kosong') && csv.includes('devipermatasari'));
 });
 
-test('ID Card Digital: hanya bila profil lengkap, format Peran sesuai ketentuan', async () => {
-  const setPeran = async (user, peran, nama) => { await call('POST', '/api/auth/login', { username: user, password: 'bertumbuh' }); await uploadPhoto('formal'); await uploadPhoto('ceremony'); const F = await fullBody(); return call('PUT', '/api/profile', { ...F, ...(nama ? { full_name: nama } : {}), peran }); };
-  await call('POST', '/api/auth/login', { username: 'nazilaazzahra', password: 'bertumbuh' });
-  const early = await call('GET', '/api/idcard'); assert.equal(early.status, 400); assert.match(early.body.error, /baru tersedia setelah profil lengkap/);
-  assert.equal((await call('GET', '/api/profile')).body.complete, false);
-  assert.equal((await setPeran('nazilaazzahra', { organisasi: 'Ruang Pangan', department: 'Talent Management', team: 'Talent Quality', posisi: 'Team Leader' })).status, 200);
-  let c = (await call('GET', '/api/idcard')).body; assert.equal(c.member_no, 'HDLRP2527'); assert.equal(c.name, 'Nazila Azzahra'); assert.ok(c.photo); assert.equal(c.peran, 'Team Leader · Talent Quality · Talent Management'); assert.equal(c.posisi, 'Team Leader'); assert.deepEqual(c.rincian, ['Talent Quality', 'Talent Management']);
-  assert.equal((await call('GET', '/api/profile')).body.complete, true);
-  await setPeran('nazilaazzahra', { organisasi: 'Ruang Pangan', department: 'Talent Management', posisi: 'Vice President' }); c = (await call('GET', '/api/idcard')).body; assert.equal(c.peran, 'Vice President · Talent Management');
-  await setPeran('alyaadiandrajati', { organisasi: 'Ruang Pangan', department: 'Executive', posisi: 'President' }); c = (await call('GET', '/api/idcard')).body; assert.equal(c.peran, 'President'); assert.deepEqual(c.rincian, []);
-  await setPeran('ahyarudin', { organisasi: 'Yayasan', department: 'Dewan Pembina', posisi: 'Ketua' }); c = (await call('GET', '/api/idcard')).body; assert.equal(c.peran, 'Ketua · Dewan Pembina · Yayasan'); assert.equal(c.member_no, 'HDLRP2002');
+test('pemantauan: status lengkap dihitung dari isian wajib (foto seremoni & agama wajib, opsional tidak)', async () => {
+  const setFull = async (user) => { await call('POST', '/api/auth/login', { username: user, password: 'bertumbuh' }); await uploadPhoto('formal'); await uploadPhoto('ceremony'); const F = await fullBody(); return call('PUT', '/api/profile', { ...F, peran: { organisasi: 'Ruang Pangan', department: 'Talent Management', team: 'Talent Quality', posisi: 'Team Leader' } }); };
+  assert.equal((await setFull('nazilaazzahra')).status, 200);
   await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
-  const pr = (await call('GET', '/api/profile-progress')).body; const naz = pr.rows.find((x) => x.username === 'nazilaazzahra'); assert.equal(naz.status, 'Lengkap'); assert.equal(naz.opsional_terisi, 0);
-  assert.ok(pr.rows.find((x) => x.username === 'devipermatasari').missing.includes('Foto seremoni') && pr.rows.find((x) => x.username === 'devipermatasari').missing.includes('Agama'));
+  const pr = (await call('GET', '/api/profile-progress')).body; const naz = pr.rows.find((x) => x.username === 'nazilaazzahra'); assert.equal(naz.status, 'Lengkap'); assert.equal(naz.opsional_terisi, 0); assert.equal(naz.title, 'Team Leader');
+  const dev = pr.rows.find((x) => x.username === 'devipermatasari'); assert.ok(dev.missing.includes('Foto seremoni') && dev.missing.includes('Agama'));
+  assert.equal((await call('GET', '/api/idcard')).status, 404, 'fitur ID Card dihapus');
 });
