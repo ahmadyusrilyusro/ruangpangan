@@ -8,6 +8,7 @@ const multer = require('multer');
 const { q, q1, run, nowStr, todayStr, audit, UPLOAD_DIR } = require('./db');
 const { HttpError, bad, str } = require('./logic');
 const storage = require('./storage');
+const { sendDoc } = require('./export');
 const IMG = require('./images');
 
 /* struktur Ruang Pangan (Aksanara 2026/2027): department → team */
@@ -36,6 +37,7 @@ const OPT = {
   hobi: ['Membaca', 'Menulis', 'Memasak', 'Fotografi', 'Videografi', 'Desain Grafis', 'Musik', 'Menyanyi', 'Olahraga', 'Traveling', 'Berkebun', 'Menonton Film', 'Bermain Game', 'Berbicara di Depan Umum', 'Kegiatan Sosial', 'Kerajinan Tangan', 'Lainnya'],
   kendaraan: ['Ya', 'Tidak'],
   jenis_kelamin: ['Laki-Laki', 'Perempuan'],
+  agama: ['Islam', 'Kristen Protestan', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'], // enam agama resmi di Indonesia
   tipe_kerja: ['Penuh Waktu', 'Paruh Waktu', 'Lepas (Freelance)', 'Kontrak', 'Magang'],
 };
 
@@ -131,11 +133,11 @@ function linkedin(v) {
   return s;
 }
 const birthDate = (v) => { const x = str(v, 10); if (!x) return ''; if (!/^\d{4}-\d{2}-\d{2}$/.test(x) || isNaN(Date.parse(x)) || new Date(x).toISOString().slice(0, 10) !== x) throw bad('Tanggal lahir tidak valid'); if (x > todayStr() || +x.slice(0, 4) < 1930) throw bad('Tanggal lahir tidak valid'); return x; };
-/* semua isian wajib kecuali: seluruh section Pekerjaan, TikTok, dan foto seremoni. Mengembalikan daftar isian yang masih kosong. */
-function missing(d, name, hasPhoto) {
+/* semua isian wajib kecuali: seluruh section Pekerjaan dan TikTok. Mengembalikan daftar isian yang masih kosong. */
+function missing(d, name, hasPhoto, hasCeremony) {
   const m = []; const need = (v, l) => { if (!v || (Array.isArray(v) && !v.length)) m.push(l); };
-  need(hasPhoto, 'Foto formal'); need(name, 'Nama lengkap');
-  const i = d.identity; need(i.jenis_kelamin, 'Jenis kelamin'); need(i.whatsapp, 'Nomor WhatsApp'); need(i.tempat_lahir, 'Tempat lahir'); need(i.tanggal_lahir, 'Tanggal lahir'); need(i.angkatan_awal, 'Angkatan awal bergabung'); need(i.angkatan_aktif, 'Angkatan saat ini aktif');
+  need(hasPhoto, 'Foto formal'); need(hasCeremony, 'Foto seremoni'); need(name, 'Nama lengkap');
+  const i = d.identity; need(i.jenis_kelamin, 'Jenis kelamin'); need(i.agama, 'Agama'); need(i.whatsapp, 'Nomor WhatsApp'); need(i.tempat_lahir, 'Tempat lahir'); need(i.tanggal_lahir, 'Tanggal lahir'); need(i.angkatan_awal, 'Angkatan awal bergabung'); need(i.angkatan_aktif, 'Angkatan saat ini aktif');
   const p = d.peran; need(p.organisasi, 'Organisasi'); need(p.department, 'Department'); need(p.posisi, 'Posisi');
   if (p.organisasi === 'Ruang Pangan' && p.department && p.department !== 'Executive' && p.posisi && p.posisi !== 'Vice President') need(p.team, 'Team');
   if (!d.education.length) m.push('Pendidikan');
@@ -163,7 +165,7 @@ function clean(b) {
   const dom = same ? (ktp ? { ...ktp } : null) : address(ad.domisili, 'alamat domisili');
   return { full_name: full,
     data: {
-      identity: { jenis_kelamin: optEnum(id.jenis_kelamin, OPT.jenis_kelamin, 'Jenis kelamin'), tempat_lahir: str(id.tempat_lahir, 100), tanggal_lahir: birthDate(id.tanggal_lahir), whatsapp: phone(id.whatsapp, 'Nomor WhatsApp'), angkatan_awal: optEnum(id.angkatan_awal, OPT.angkatan, 'Angkatan awal bergabung'), angkatan_aktif: optEnum(id.angkatan_aktif, OPT.angkatan, 'Angkatan saat ini aktif') },
+      identity: { jenis_kelamin: optEnum(id.jenis_kelamin, OPT.jenis_kelamin, 'Jenis kelamin'), agama: optEnum(id.agama, OPT.agama, 'Agama'), tempat_lahir: str(id.tempat_lahir, 100), tanggal_lahir: birthDate(id.tanggal_lahir), whatsapp: phone(id.whatsapp, 'Nomor WhatsApp'), angkatan_awal: optEnum(id.angkatan_awal, OPT.angkatan, 'Angkatan awal bergabung'), angkatan_aktif: optEnum(id.angkatan_aktif, OPT.angkatan, 'Angkatan saat ini aktif') },
       peran: { organisasi: org, department: dept, team, posisi },
       education: education(b.education),
       jobs: jobs(b.jobs),
@@ -200,11 +202,63 @@ async function titleFor(user, row) {
 const view = async (user) => {
   const row = await q1('SELECT * FROM user_profiles WHERE user_id=?', user.id);
   return { account: { id: user.id, username: user.username, name: user.name, role: user.role, member_no: user.member_no || null }, profile: row ? JSON.parse(row.data) : null, photos: { formal: row?.photo_formal || null, ceremony: row?.photo_ceremony || null },
-    title: await titleFor(user, row), updated_at: row?.updated_at || null, defaults: await defaultsFor(user), options: OPT };
+    title: await titleFor(user, row), complete: missing(normData(row?.data), user.name, !!row?.photo_formal, !!row?.photo_ceremony).length === 0, updated_at: row?.updated_at || null, defaults: await defaultsFor(user), options: OPT };
 };
+
+/* ---------- pemantauan kelengkapan profil (admin) ---------- */
+/* data lama/kosong dinormalkan ke bentuk yang dipakai missing() */
+const normData = (raw) => {
+  let d = {}; try { d = raw ? JSON.parse(raw) : {}; } catch (_) { d = {}; }
+  const edu = Array.isArray(d.education) ? d.education : d.education && typeof d.education === 'object' && d.education.jenjang ? [d.education] : [];
+  const it = d.interests || {};
+  return { identity: d.identity || {}, peran: d.peran || {}, education: edu, jobs: Array.isArray(d.jobs) ? d.jobs : [], address: d.address || {}, social: d.social || {}, emergency: d.emergency || {}, interests: { ...it, hobi: Array.isArray(it.hobi) ? it.hobi : [] } };
+};
+async function progressRows() {
+  const us = await q("SELECT u.id,u.username,u.name,u.role,u.member_no,p.data,p.photo_formal,p.photo_ceremony,p.updated_at FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.active=1 AND u.username<>'admin' ORDER BY u.name");
+  const rows = [];
+  for (const u of us) {
+    const d = normData(u.data); const started = !!(u.data && Object.keys(JSON.parse(u.data)).length);
+    const miss = missing(d, u.name, !!u.photo_formal, !!u.photo_ceremony); const title = await titleFor(u, u.data ? { data: u.data } : null);
+    const job = d.jobs.length > 0 && d.jobs.every((j) => j.jabatan && j.perusahaan && j.tipe && j.mulai && (j.masih || j.selesai) && j.kec);
+    const opt = { tiktok: !!d.social.tiktok, pekerjaan: job };
+    rows.push({ id: u.id, name: u.name, username: u.username, member_no: u.member_no || '', title, status: !miss.length ? 'Lengkap' : (started || u.photo_formal ? 'Belum lengkap' : 'Belum mulai'),
+      kosong: miss.length, missing: miss, opsional_terisi: Object.values(opt).filter(Boolean).length, opt, updated_at: u.updated_at || null });
+  }
+  return rows;
+}
+/* ---------- ID Card Digital: hanya bila seluruh isian wajib sudah lengkap ---------- */
+/* format Peran: Team Member/Leader = Posisi + Tim + Department; Vice President = Posisi + Department; President = Posisi; Yayasan = Posisi + Department + "Yayasan" */
+function peranParts(p) {
+  if (p.organisasi === 'Yayasan') return [p.posisi, p.department, 'Yayasan'];
+  if (p.posisi === 'President') return [p.posisi];
+  if (p.posisi === 'Vice President') return [p.posisi, p.department];
+  return [p.posisi, p.team, p.department];
+}
+async function cardFor(user) {
+  const row = await q1('SELECT * FROM user_profiles WHERE user_id=?', user.id); const d = normData(row?.data);
+  const miss = missing(d, user.name, !!row?.photo_formal, !!row?.photo_ceremony);
+  if (miss.length) throw bad(`ID Card Digital baru tersedia setelah profil lengkap 100%. Masih kosong: ${miss.slice(0, 5).join(', ')}${miss.length > 5 ? ` dan ${miss.length - 5} lainnya` : ''}`);
+  const parts = peranParts(d.peran).filter(Boolean);
+  return { name: user.name, member_no: user.member_no || '', photo: row.photo_formal, posisi: parts[0], rincian: parts.slice(1), peran: parts.join(' · ') };
+}
+const ORDER = { 'Belum mulai': 0, 'Belum lengkap': 1, Lengkap: 2 };
 
 module.exports = function profileRouter() {
   const r = express.Router();
+  const adminOnly = (req, res, next) => (req.user.role === 'admin' ? next() : next(new HttpError(403, 'Hanya untuk administrator')));
+  r.get('/idcard', async (req, res) => res.json(await cardFor(req.user)));
+  r.get('/profile-progress', adminOnly, async (req, res) => {
+    const rows = (await progressRows()).sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.kosong - a.kosong || a.name.localeCompare(b.name, 'id'));
+    const n = (s) => rows.filter((x) => x.status === s).length;
+    res.json({ rows, summary: { total: rows.length, lengkap: n('Lengkap'), belum_lengkap: n('Belum lengkap'), belum_mulai: n('Belum mulai') } });
+  });
+  r.get('/profile-progress/export', adminOnly, async (req, res) => {
+    const rows = (await progressRows()).sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.name.localeCompare(b.name, 'id')); const n = (s) => rows.filter((x) => x.status === s).length;
+    const col = (key, label, type = 'text') => ({ key, label, type });
+    await sendDoc(res, { title: 'Pemantauan Kelengkapan Profil', summary: [{ label: 'Total pengguna', value: rows.length, type: 'num' }, { label: 'Lengkap', value: n('Lengkap'), type: 'num' }, { label: 'Belum lengkap', value: n('Belum lengkap'), type: 'num' }, { label: 'Belum mulai', value: n('Belum mulai'), type: 'num' }],
+      sections: [{ title: 'Daftar pengguna', columns: [col('name', 'Nama'), col('username', 'Username'), col('member_no', 'Nomor ID'), col('title', 'Posisi'), col('status', 'Status'), col('kosong', 'Isian wajib kosong', 'num'), col('opsional_terisi', 'Opsional terisi (dari 2)', 'num'), col('updated_at', 'Terakhir diubah', 'datetime'), col('belum', 'Yang belum diisi')],
+        rows: rows.map((x) => ({ ...x, belum: x.missing.join('; ') })) }] }, req.query.format || 'xlsx', 'kelengkapan-profil');
+  });
   r.get('/wilayah', async (req, res) => {
     const parent = String(req.query.parent || ''); if (!/^[0-9.]{0,13}$/.test(parent)) throw bad('Parameter tidak valid');
     const w = wil(); if (parent && !w.names.has(parent)) throw new HttpError(404, 'Wilayah tidak ditemukan');
@@ -213,8 +267,8 @@ module.exports = function profileRouter() {
   r.get('/profile', async (req, res) => res.json(await view(req.user)));
   r.put('/profile', async (req, res) => {
     const { full_name, data } = clean(req.body || {}); const t = nowStr();
-    const cur = await q1('SELECT photo_formal FROM user_profiles WHERE user_id=?', req.user.id);
-    const miss = missing(data, full_name || req.user.name, !!cur?.photo_formal);
+    const cur = await q1('SELECT photo_formal, photo_ceremony FROM user_profiles WHERE user_id=?', req.user.id);
+    const miss = missing(data, full_name || req.user.name, !!cur?.photo_formal, !!cur?.photo_ceremony);
     if (miss.length) throw bad(`Lengkapi isian wajib: ${miss.slice(0, 8).join(', ')}${miss.length > 8 ? ` dan ${miss.length - 8} isian lainnya` : ''}`);
     await run('INSERT INTO user_profiles(user_id,data,updated_at) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at', req.user.id, JSON.stringify(data), t);
     if (full_name && full_name !== req.user.name) await run('UPDATE users SET name=? WHERE id=?', full_name, req.user.id);
