@@ -188,7 +188,9 @@ export default async function (el) {
 
   el.querySelector('#pf-share').onclick = (ev) => busy(ev.currentTarget || ev.target, async () => { // simpan dulu agar kartu memakai data terbaru, lalu buka ID Card
     const err = el.querySelector('#pf-err'); err.hidden = true;
-    try { await api('/profile', { method: 'PUT', body: collect() }); location.hash = '#/idcard'; } catch (x) { err.hidden = false; err.textContent = x.message; err.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    try { await api('/profile', { method: 'PUT', body: collect() }); location.hash = '#/idcard';
+      // tab yang dibuka sebelum pembaruan aplikasi masih memuat navigasi lama (tidak mengenal /idcard) → muat ulang agar memakai versi terbaru
+      setTimeout(() => { if (location.hash === '#/idcard' && document.getElementById('title')?.textContent !== 'ID Card Digital') location.reload(); }, 800); } catch (x) { err.hidden = false; err.textContent = x.message; err.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   });
   form.onsubmit = (e) => { e.preventDefault(); busy(el.querySelector('#pf-ok'), async () => {
     const err = el.querySelector('#pf-err'); err.hidden = true;
