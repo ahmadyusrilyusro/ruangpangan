@@ -23,6 +23,14 @@ function base(r) {
 const year = (ym) => (ym ? ym.slice(0, 4) : '');
 const span = (mulai, selesai, saat) => (mulai ? ` (${year(mulai)} - ${saat ? 'sekarang' : year(selesai) || '…'})` : '');
 const newest = (a, b, flag) => (b[flag] ? 1 : 0) - (a[flag] ? 1 : 0) || String(b.selesai || '').localeCompare(String(a.selesai || '')) || String(b.mulai || '').localeCompare(String(a.mulai || ''));
+/* Peran di organisasi Ruang Pangan pada kepengurusan terakhir yang dipilih anggota (entri Ruang Pangan dengan urutan kepengurusan tertinggi).
+   Format: President = Posisi; Vice President = Posisi + Department; Team Leader/Member = Posisi + Tim + Department. */
+function peranRuangPangan(list) {
+  const e = [...list].filter((x) => x.organisasi === 'Ruang Pangan' && x.posisi).sort((a, b) => KP.indexOf(b.nama) - KP.indexOf(a.nama))[0];
+  if (!e) return null;
+  const parts = e.posisi === 'President' ? [e.posisi] : e.posisi === 'Vice President' ? [e.posisi, e.department] : [e.posisi, e.team, e.department];
+  return parts.filter(Boolean).join(' · ') + ` (Kepengurusan ${e.nama})`;
+}
 /* Pendidikan: "Jenjang Jurusan Nama Kampus (tahun - tahun)"; semua entri, yang terbaru/masih berjalan di atas */
 function pendidikan(list) {
   return [...list].sort((a, b) => newest(a, b, 'saat_ini')).filter((e) => e.jenjang).map((e) => {
@@ -46,7 +54,7 @@ module.exports = function alumniRouter() {
     if (!FORMAT.test(req.params.no)) throw new HttpError(404, 'Anggota tidak ditemukan');
     const x = await q1(SQL + ' WHERE r.member_no=?', req.params.no); if (!x) throw new HttpError(404, 'Anggota tidak ditemukan');
     const { d, row } = base(x); const so = d.social || {};
-    res.json({ ...row, pendidikan: pendidikan(d.education || []), pekerjaan: pekerjaan(d.jobs || []), profil_terisi: !!(x.data && x.data !== '{}'),
+    res.json({ ...row, peran_rp: peranRuangPangan(d.kepengurusan || []), pendidikan: pendidikan(d.education || []), pekerjaan: pekerjaan(d.jobs || []), profil_terisi: !!(x.data && x.data !== '{}'),
       kontak: { email: so.email || '', linkedin: so.linkedin || '', instagram: so.instagram || '', whatsapp: d.identity.whatsapp || '' } });
   });
   return r;

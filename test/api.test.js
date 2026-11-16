@@ -464,7 +464,7 @@ test('direktori alumni: 186 kartu urut nomor anggota, status Aktif/Alumni, angka
   assert.ok(by('HDLRP2005').photo, 'foto profil tampil di kartu'); assert.equal(by('HDLRP2224').photo, null);
   const d = (await call('GET', '/api/alumni/HDLRP2005')).body;
   assert.equal(d.profil_terisi, true); assert.deepEqual(d.pendidikan, ['S1 Matematika Universitas Lampung (2019 - sekarang)']); assert.deepEqual(d.pekerjaan, []); assert.equal(d.kontak.email, 'a@example.com'); assert.equal(d.kontak.instagram, 'a'); assert.match(d.kontak.whatsapp, /^\+62/); assert.match(d.kontak.linkedin, /linkedin\.com/);
-  const kosong = (await call('GET', '/api/alumni/HDLRP2224')).body; assert.equal(kosong.profil_terisi, false); assert.deepEqual(kosong.pendidikan, []); assert.deepEqual(kosong.pekerjaan, []); assert.deepEqual(kosong.kontak, { email: '', linkedin: '', instagram: '', whatsapp: '' });
+  const kosong = (await call('GET', '/api/alumni/HDLRP2224')).body; assert.equal(kosong.profil_terisi, false); assert.equal(kosong.peran_rp, null); assert.deepEqual(kosong.pendidikan, []); assert.deepEqual(kosong.pekerjaan, []); assert.deepEqual(kosong.kontak, { email: '', linkedin: '', instagram: '', whatsapp: '' });
   assert.equal((await call('GET', '/api/alumni/HDLRP9999')).status, 404); assert.equal((await call('GET', '/api/alumni/abc')).status, 404);
   assert.equal((await fetch(base + '/api/alumni')).status, 401, 'butuh login');
 });
@@ -472,10 +472,14 @@ test('direktori alumni: 186 kartu urut nomor anggota, status Aktif/Alumni, angka
 test('kartu alumni: semua pendidikan dan pekerjaan ditampilkan, rumus Jenjang + Jurusan + Kampus (tahun - tahun)', async () => {
   await call('POST', '/api/auth/login', { username: 'nazilaazzahra', password: 'bertumbuh' });
   const F = await fullBody(); const prov = F.address.ktp.prov, kab = F.address.ktp.kab, kec = F.address.ktp.kec;
-  const body = { ...F, education: [{ jenjang: 'SMA', nama_sma: 'SMAN 2 Bandar Lampung', prov, kab, kec, mulai: '2014-07', selesai: '2017-06' }, { jenjang: 'S1', universitas: 'Universitas Lampung', fakultas: 'FMIPA', jurusan: 'Matematika', prodi: 'S1 Matematika', mulai: '2017-08', selesai: '2021-09' }, { jenjang: 'S2', universitas: 'Lainnya', universitas_lain: 'Universitas X', fakultas: 'Teknik', jurusan: 'Informatika', prodi: 'S2 Informatika', mulai: '2022-08', saat_ini: true }],
+  const body = { ...F, kepengurusan: [{ nama: 'Aksanara', organisasi: 'Ruang Pangan', department: 'Talent Management', team: 'Talent Quality', posisi: 'Team Leader' }], education: [{ jenjang: 'SMA', nama_sma: 'SMAN 2 Bandar Lampung', prov, kab, kec, mulai: '2014-07', selesai: '2017-06' }, { jenjang: 'S1', universitas: 'Universitas Lampung', fakultas: 'FMIPA', jurusan: 'Matematika', prodi: 'S1 Matematika', mulai: '2017-08', selesai: '2021-09' }, { jenjang: 'S2', universitas: 'Lainnya', universitas_lain: 'Universitas X', fakultas: 'Teknik', jurusan: 'Informatika', prodi: 'S2 Informatika', mulai: '2022-08', saat_ini: true }],
     jobs: [{ jabatan: 'Staf Admin', perusahaan: 'CV Maju', tipe: 'Magang', mulai: '2020-01', selesai: '2020-06', prov, kab, kec }, { jabatan: 'UI/UX Designer', perusahaan: 'PT Kreasi', tipe: 'Penuh Waktu', mulai: '2022-03', masih: true, prov, kab, kec }] };
   assert.equal((await call('PUT', '/api/profile', body)).status, 200);
   const d = (await call('GET', '/api/alumni/HDLRP2527')).body;
-  assert.deepEqual(d.pendidikan, ['S2 Informatika Universitas X (2022 - sekarang)', 'S1 Matematika Universitas Lampung (2017 - 2021)', 'SMA SMAN 2 Bandar Lampung (2014 - 2017)'], 'semua pendidikan, terbaru dulu');
+  assert.equal(d.peran_rp, 'Team Leader · Talent Quality · Talent Management (Kepengurusan Aksanara)', 'peran RP pada kepengurusan terakhir'); assert.deepEqual(d.pendidikan, ['S2 Informatika Universitas X (2022 - sekarang)', 'S1 Matematika Universitas Lampung (2017 - 2021)', 'SMA SMAN 2 Bandar Lampung (2014 - 2017)'], 'semua pendidikan, terbaru dulu');
   assert.deepEqual(d.pekerjaan, ['UI/UX Designer · PT Kreasi (2022 - sekarang)', 'Staf Admin · CV Maju (2020 - 2020)'], 'semua pekerjaan, yang masih berlangsung dulu');
+  // aktif di Yayasan pada kepengurusan terakhir: peran Ruang Pangan yang ditampilkan = kepengurusan Ruang Pangan terakhir
+  const mix = { ...body, identity: { ...body.identity, kepengurusan_awal: 'Mahavira', kepengurusan_aktif: 'Aksanara' }, kepengurusan: [{ nama: 'Mahavira', organisasi: 'Ruang Pangan', department: 'Social Impact', team: 'Food Rescue and Food Drive', posisi: 'Team Member' }, { nama: 'Ghamakarta', organisasi: 'Ruang Pangan', department: 'Social Impact', posisi: 'Vice President' }, { nama: 'Saivara', organisasi: 'Yayasan', department: 'Dewan Pembina', posisi: 'Anggota' }, { nama: 'Aksanara', organisasi: 'Yayasan', department: 'Dewan Pengurus', posisi: 'Ketua' }] };
+  assert.equal((await call('PUT', '/api/profile', mix)).status, 200);
+  assert.equal((await call('GET', '/api/alumni/HDLRP2527')).body.peran_rp, 'Vice President · Social Impact (Kepengurusan Ghamakarta)', 'entri Ruang Pangan terakhir, Yayasan dilewati');
 });

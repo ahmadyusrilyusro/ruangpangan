@@ -14,7 +14,7 @@ async function openCard(no) {
   const d = await api('/alumni/' + encodeURIComponent(no)); const k = d.kontak; const v = (x) => (x ? esc(x) : '<span class="muted">–</span>'); const list = (a) => (a && a.length ? `<ul class="alc-list">${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<span class="muted">–</span>');
   modal('Kartu Alumni', `<div class="alc"><div class="alc-top"><div class="alc-photo">${d.photo ? `<img src="${photoUrl(d.photo)}" alt="Foto ${esc(d.name)}">` : `<span>${esc(initials(d.name))}</span>`}</div>
       <div class="alc-id"><div class="alc-name">${esc(d.name)}</div><div class="alc-no">${esc(d.member_no)}</div>${tag(d.status)}</div></div>
-    <dl class="alc-kv"><dt>Nomor ID RP</dt><dd>${esc(d.member_no)}</dd><dt>Angkatan Awal Bergabung</dt><dd>${v(d.angkatan)}</dd>
+    <dl class="alc-kv"><dt>Nomor ID RP</dt><dd>${esc(d.member_no)}</dd><dt>Angkatan Awal Bergabung</dt><dd>${v(d.angkatan)}</dd><dt>Peran Ruang Pangan Terakhir</dt><dd>${v(d.peran_rp)}</dd>
       <dt>Pendidikan Terkini</dt><dd>${list(d.pendidikan)}</dd><dt>Pekerjaan Terkini</dt><dd>${list(d.pekerjaan)}</dd></dl>
     <div class="alc-h">Kontak</div>${contact(icon('mail'), 'Email', k.email, k.email ? 'mailto:' + k.email : '')}${contact(icon('linkedin'), 'LinkedIn', k.linkedin ? k.linkedin.replace(/^https?:\/\/(www\.)?/, '') : '', /^https:\/\//.test(k.linkedin) ? k.linkedin : '')}
     ${contact(icon('instagram'), 'Instagram', k.instagram ? '@' + k.instagram : '', k.instagram ? 'https://www.instagram.com/' + encodeURIComponent(k.instagram) : '')}${contact('<img src="/img/whatsapp.png" alt="" width="20" height="20">', 'No WhatsApp', k.whatsapp, waLink(k.whatsapp))}
