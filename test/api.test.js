@@ -450,3 +450,21 @@ test('dokumen dan aset: dua sub-halaman, tanpa filter; aset CRUD', async () => {
   assert.equal((await call('GET', '/api/dir/aset/' + a.body.id)).body.condition, 'Perlu Perbaikan');
   assert.equal((await call('POST', '/api/dir/prosedur', { title: 'Perjanjian Kerja Sama', category: 'Legal & Perjanjian' })).status, 201, 'kategori dokumen baru');
 });
+
+test('direktori alumni: 186 kartu urut nomor anggota, status Aktif/Alumni, angkatan, detail kartu', async () => {
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const r = (await call('GET', '/api/alumni')).body; assert.equal(r.rows.length, 186); assert.equal(r.total, 186);
+  assert.deepEqual(r.rows.map((x) => x.member_no), [...r.rows.map((x) => x.member_no)].sort(), 'urut nomor anggota'); assert.equal(r.rows[0].member_no, 'HDLRP2001'); assert.equal(r.rows[185].member_no, 'HDLRP2629');
+  assert.deepEqual(r.angkatan, ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara', 'Aksanara']);
+  const by = (no) => r.rows.find((x) => x.member_no === no);
+  assert.equal(by('HDLRP2362').status, 'Aktif', 'President Aksanara'); assert.equal(by('HDLRP2002').status, 'Aktif', 'Dewan Yayasan'); assert.equal(by('HDLRP2601').status, 'Aktif', 'Team Member Aksanara'); assert.equal(by('HDLRP2006').status, 'Alumni', 'tidak ada di struktur terkini');
+  assert.equal(r.aktif, r.rows.filter((x) => x.status === 'Aktif').length); assert.ok(r.aktif >= 70 && r.aktif < 186);
+  assert.equal(by('HDLRP2006').angkatan, 'Perdana', 'diturunkan dari tahun pada nomor'); assert.equal(by('HDLRP2006').angkatan_dari, 'nomor'); assert.equal(by('HDLRP2215').angkatan, 'Naladhipa'); assert.equal(by('HDLRP2601').angkatan, 'Aksanara');
+  assert.equal(by('HDLRP2005').name, 'Ahmad Yusril Yusro', 'nama akun yang sudah diperbarui dipakai'); assert.equal(by('HDLRP2005').angkatan_dari, 'profil', 'isian profil menimpa turunan nomor'); assert.equal(by('HDLRP2005').angkatan, 'Aksanara');
+  assert.ok(by('HDLRP2005').photo, 'foto profil tampil di kartu'); assert.equal(by('HDLRP2224').photo, null);
+  const d = (await call('GET', '/api/alumni/HDLRP2005')).body;
+  assert.equal(d.profil_terisi, true); assert.equal(d.pendidikan, 'S1 S1 Matematika · Universitas Lampung (2019–sekarang)'); assert.equal(d.pekerjaan, null); assert.equal(d.kontak.email, 'a@example.com'); assert.equal(d.kontak.instagram, 'a'); assert.match(d.kontak.whatsapp, /^\+62/); assert.match(d.kontak.linkedin, /linkedin\.com/);
+  const kosong = (await call('GET', '/api/alumni/HDLRP2224')).body; assert.equal(kosong.profil_terisi, false); assert.equal(kosong.pendidikan, null); assert.deepEqual(kosong.kontak, { email: '', linkedin: '', instagram: '', whatsapp: '' });
+  assert.equal((await call('GET', '/api/alumni/HDLRP9999')).status, 404); assert.equal((await call('GET', '/api/alumni/abc')).status, 404);
+  assert.equal((await fetch(base + '/api/alumni')).status, 401, 'butuh login');
+});

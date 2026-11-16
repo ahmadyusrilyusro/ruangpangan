@@ -113,6 +113,7 @@ const ns = (v) => (v === '' || v == null ? null : v);
 /* ---------- lookups ---------- */
 api.use(require('./profile')());
 api.use('/dir', require('./directories')({ auth: async (req, res, next) => next(), idem }));
+api.use(require('./alumni')());
 const MEM = require('./members'); // setelah directories: akun anggota dibuat lebih dulu, lalu Nomor ID dicocokkan
 api.get('/lookups', async (req, res) => res.json({
   partners: await q('SELECT id,code,name,status FROM partners ORDER BY name'), beneficiaries: await q('SELECT id,code,name,category,status,est_people FROM beneficiaries ORDER BY name'),

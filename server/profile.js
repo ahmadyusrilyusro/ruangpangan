@@ -304,3 +304,4 @@ module.exports = function profileRouter() {
   return r;
 };
 module.exports.OPT = OPT;
+module.exports.upgrade = upgrade;

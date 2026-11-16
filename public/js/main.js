@@ -16,7 +16,7 @@ const PAGES = { home: () => import('./home.js'), dashboard: () => import('./dash
   mitra: comp('mitra'), dokumen: comp('dokumen'), agenda: comp('agenda'),
   profile: () => import('./profile.js'), settings: () => import('./settings.js'),
   struktur: comp('struktur'),
-  alumni: dir('alumni', 'Data alumni pengurus dan relawan Ruang Pangan.') };
+  alumni: () => import('./alumni.js') };
 const app = document.getElementById('app');
 const ROLE = { admin: 'Administrator', staff: 'Staf Operasional', viewer: 'Manajemen / Viewer' };
 
