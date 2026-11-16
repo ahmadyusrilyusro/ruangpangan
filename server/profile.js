@@ -305,3 +305,9 @@ module.exports = function profileRouter() {
 };
 module.exports.OPT = OPT;
 module.exports.upgrade = upgrade;
+/* kelengkapan profil 100% (seluruh isian wajib terisi) — dipakai untuk membuka Direktori Alumni */
+module.exports.completeness = async (user) => {
+  const row = await q1('SELECT data, photo_formal, photo_ceremony FROM user_profiles WHERE user_id=?', user.id);
+  const miss = missing(normData(row?.data), user.name, !!row?.photo_formal, !!row?.photo_ceremony);
+  return { complete: miss.length === 0, kosong: miss.length, contoh: miss.slice(0, 4) };
+};

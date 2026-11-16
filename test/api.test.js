@@ -490,3 +490,15 @@ test('peran RP terakhir: President memakai format "President Ruang Pangan <kepen
   assert.equal((await put([{ nama: 'Bhavana', organisasi: 'Ruang Pangan', department: 'Executive', posisi: 'President' }], 'Bhavana', 'Bhavana')).status, 200);
   assert.equal((await call('GET', '/api/alumni/HDLRP2527')).body.peran_rp, 'President Ruang Pangan Bhavana');
 });
+
+test('Direktori Alumni terkunci sampai profil 100% (admin dikecualikan)', async () => {
+  await call('POST', '/api/auth/login', { username: 'devipermatasari', password: 'bertumbuh' });
+  const g = (await call('GET', '/api/alumni/akses')).body; assert.equal(g.locked, true); assert.ok(g.kosong > 20); assert.ok(g.contoh.length > 0 && g.contoh.includes('Foto formal'));
+  const r = await call('GET', '/api/alumni'); assert.equal(r.status, 403); assert.equal(r.body.locked, true); assert.ok(!JSON.stringify(r.body).includes('HDLRP'), 'tidak ada data anggota yang bocor');
+  assert.equal((await call('GET', '/api/alumni/HDLRP2001')).status, 403);
+  await call('POST', '/api/auth/login', { username: 'nazilaazzahra', password: 'bertumbuh' });
+  assert.equal((await call('GET', '/api/profile')).body.title.length > 0, true); assert.equal((await call('GET', '/api/alumni/akses')).body.locked, false, 'profil lengkap = terbuka'); assert.equal((await call('GET', '/api/alumni')).status, 200);
+  assert.equal((await call('PUT', '/api/profile', { ...(await fullBody()), social: { email: '', linkedin: '', instagram: '' } })).status, 400);
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  assert.equal((await call('GET', '/api/alumni/akses')).body.locked, false, 'admin selalu bisa'); assert.equal((await call('GET', '/api/alumni')).status, 200);
+});

@@ -4,7 +4,7 @@
 const express = require('express');
 const { q, q1 } = require('./db');
 const { HttpError } = require('./logic');
-const { upgrade } = require('./profile');
+const { upgrade, completeness } = require('./profile');
 const { KP, FORMAT } = require('./members');
 
 /* Angkatan bergabung selalu mengikuti rentang nomor anggota (pembagian resmi), bukan isian profil. */
@@ -46,6 +46,10 @@ function pekerjaan(list) {
 
 module.exports = function alumniRouter() {
   const r = express.Router();
+  /* Direktori Alumni hanya untuk pengguna yang profilnya sudah 100% (administrator dikecualikan) */
+  const gate = async (req) => (req.user.role === 'admin' ? { complete: true, kosong: 0, contoh: [] } : completeness(req.user));
+  r.get('/alumni/akses', async (req, res) => { const g = await gate(req); res.json({ locked: !g.complete, kosong: g.kosong, contoh: g.contoh }); });
+  r.use('/alumni', async (req, res, next) => { const g = await gate(req); if (g.complete) return next(); res.status(403).json({ error: 'Direktori Alumni terbuka setelah profil Anda lengkap 100%.', locked: true, kosong: g.kosong }); });
   r.get('/alumni', async (req, res) => {
     const rows = (await q(SQL + ' ORDER BY r.member_no')).map((x) => base(x).row);
     res.json({ rows, angkatan: KP, total: rows.length, aktif: rows.filter((x) => x.status === 'Aktif').length });
