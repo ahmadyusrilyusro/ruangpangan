@@ -1,5 +1,5 @@
 import { landing } from './landing.js';
-import { eyeify, state, api, esc, icon, logoSvg, rkLogo, setFavicon, toast, modal, busy, destroyCharts, can, field, lookups } from './core.js';
+import { ROLE, ALUMNI_PAGES, eyeify, state, api, esc, icon, logoSvg, rkLogo, setFavicon, toast, modal, busy, destroyCharts, can, field, lookups } from './core.js';
 
 const SECTIONS = [
   { title: '', items: [['home', 'Homepage', 'home'], ['dashboard', 'Dashboard', 'grid']] },
@@ -18,7 +18,7 @@ const PAGES = { home: () => import('./home.js'), dashboard: () => import('./dash
   struktur: comp('struktur'),
   alumni: () => import('./alumni.js') };
 const app = document.getElementById('app');
-const ROLE = { admin: 'Administrator', staff: 'Staf Operasional', viewer: 'Manajemen / Viewer' };
+const allowedPage = (id) => state.user?.role !== 'alumni' || ALUMNI_PAGES.includes(id);
 
 async function loginView(msg = '') {
   destroyCharts(); document.title = 'Login – Rangkulan'; setFavicon('/favicon-32x32.png');
@@ -69,10 +69,10 @@ function forcePassword() {
 function layout() {
   const u = state.user; const ini = u.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   app.innerHTML = `<div class="shell"><aside class="sidebar" id="sb"><div class="brand">${rkLogo(46)}<div><b>RANGKULAN</b><span>Bertumbuh dan Berdampak</span></div></div>
-    <nav class="nav" aria-label="Navigasi utama">${SECTIONS.map((sec) => { const link = ([id, l, ic, role]) => (role && role !== u.role ? '' : `<a href="#/${id}" data-nav="${id}">${icon(ic)}<span>${l}</span></a>`); return `${sec.title ? `<div class="nav-sec">${esc(sec.title)}</div>` : ''}${sec.items.map(link).join('')}${sec.sub ? `<div class="nav-sub">${esc(sec.sub.title)}</div>${sec.sub.items.map(link).join('')}` : ''}`; }).join('')}</nav>
+    <nav class="nav" aria-label="Navigasi utama">${SECTIONS.map((sec) => { const link = ([id, l, ic, role]) => ((role && role !== u.role) || !allowedPage(id) ? '' : `<a href="#/${id}" data-nav="${id}">${icon(ic)}<span>${l}</span></a>`); const items = sec.items.map(link).join(''); if (!items) return ''; return `${sec.title ? `<div class="nav-sec">${esc(sec.title)}</div>` : ''}${items}${sec.sub ? `<div class="nav-sub">${esc(sec.sub.title)}</div>${sec.sub.items.map(link).join('')}` : ''}`; }).join('')}</nav>
     <div class="side-foot">Yayasan Harmoni Dampak Lestari Indonesia</div></aside><div class="scrim" id="scrim"></div>
     <div class="main"><header class="topbar"><button class="iconbtn burger" id="burger" aria-label="Menu">${icon('menu')}</button><h1 id="title"></h1>
-      <div class="menu-wrap"><button class="iconbtn" id="bell" aria-label="Notifikasi">${icon('bell')}<span class="dot" id="bellc" hidden></span></button><div class="menu" id="bellm" style="min-width:300px"></div></div>
+      <div class="menu-wrap" ${u.role === 'alumni' ? 'hidden' : ''}><button class="iconbtn" id="bell" aria-label="Notifikasi">${icon('bell')}<span class="dot" id="bellc" hidden></span></button><div class="menu" id="bellm" style="min-width:300px"></div></div>
       <div class="menu-wrap"><button class="userchip" id="uc"><span class="avatar" id="av">${esc(ini)}</span><span class="who"><b>${esc(u.name)}</b><span id="who-t">&nbsp;</span></span></button>
         <div class="menu" id="um"><div class="mh" id="mh">${esc(u.username)}</div><a href="#/profile">${icon('user')} Profil</a>${u.role === 'admin' ? `<a href="#/settings">${icon('sliders')} Pengaturan</a>` : ''}<button class="mi" id="lo">${icon('logout')} Keluar</button></div></div></header>
       <main class="content" id="view" tabindex="-1"></main></div></div>`;
@@ -85,6 +85,7 @@ function layout() {
 }
 
 async function notifs() {
+  if (state.user?.role === 'alumni') return;
   try {
     const n = await api('/notifications'); const c = n.expiring.length + n.held.length; const dot = document.getElementById('bellc'); if (!dot) return;
     dot.hidden = !c; dot.textContent = c > 99 ? '99+' : c;
@@ -103,7 +104,7 @@ window.addEventListener('rp-avatar', (e) => setAvatar(e.detail));
 let navToken = 0;
 async function route() {
   if (!state.user) return;
-  const seg = location.hash.replace(/^#\//, '').split(/[/?]/); let id = seg[0] || 'home'; let tab = seg[1] || null; if (ALIAS[id]) { [id, tab = tab] = ALIAS[id]; } let def = NAV.find((n) => n[0] === id) || NAV[0]; if (def[3] && def[3] !== state.user.role) def = NAV[0];
+  const seg = location.hash.replace(/^#\//, '').split(/[/?]/); let id = seg[0] || 'home'; let tab = seg[1] || null; if (ALIAS[id]) { [id, tab = tab] = ALIAS[id]; } let def = NAV.find((n) => n[0] === id) || NAV[0]; if ((def[3] && def[3] !== state.user.role) || !allowedPage(def[0])) def = NAV[0];
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === def[0]));
   const pageTitle = def[4] || def[1]; document.getElementById('title').textContent = pageTitle; document.title = `${pageTitle} – Rangkulan`; setFavicon('/favicon-32x32.png');
   const view = document.getElementById('view'); view.classList.toggle('wide', id === 'struktur'); const tok = ++navToken; destroyCharts();

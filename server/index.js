@@ -41,7 +41,9 @@ async function auth(req, res, next) {
   } catch { res.status(401).json({ error: 'Sesi berakhir, silakan masuk kembali' }); }
 }
 const roles = (...r) => async (req, res, next) => (r.includes(req.user.role) ? next() : res.status(403).json({ error: 'Anda tidak memiliki izin untuk tindakan ini' }));
-const ADMIN = roles('admin'), WRITE = roles('admin', 'staff');
+/* kewenangan: admin (semua hak), executive (President & Vice President: + agenda dan mitra), reguler (semua menu; mencatat terima & distribusi), alumni (hanya Homepage, Struktur Organisasi, Direktori Alumni, Profil) */
+const KEWENANGAN = ['admin', 'executive', 'reguler', 'alumni'];
+const ADMIN = roles('admin'), WRITE = roles('admin', 'executive', 'reguler'), MITRA = roles('admin', 'executive');
 const fails = new Map();
 const api = express.Router();
 const ip = (req) => req.ip;
@@ -87,6 +89,9 @@ api.get('/public/landing', async (req, res) => {
   res.json({ org: { name: s.org_name, city: s.org_city }, hist, partners: await q("SELECT name, logo_url, industry FROM partners WHERE public_display=1 AND status='Aktif' ORDER BY name LIMIT 80") });
 });
 api.use(auth);
+/* kewenangan Alumni: hanya endpoint untuk Homepage, Struktur Organisasi, Direktori Alumni, dan Profil */
+const ALUMNI_OK = [/^\/auth\//, /^\/profile/, /^\/wilayah/, /^\/alumni/, /^\/dir\/(meta|struktur)/, /^\/lookups$/];
+api.use((req, res, next) => (req.user.role !== 'alumni' || ALUMNI_OK.some((re) => re.test(req.path)) ? next() : res.status(403).json({ error: 'Menu ini tidak tersedia untuk kewenangan Alumni' })));
 
 /* idempotency: cegah submit ganda */
 async function idem(req, res, next) {
@@ -116,7 +121,7 @@ api.use(require('./profile')());
 api.use('/dir', require('./directories')({ auth: async (req, res, next) => next(), idem }));
 api.use(require('./alumni')());
 const MEM = require('./members'); // setelah directories: akun anggota dibuat lebih dulu, lalu Nomor ID dicocokkan
-api.get('/lookups', async (req, res) => res.json({
+api.get('/lookups', async (req, res) => req.user.role === 'alumni' ? res.json({ partners: [], beneficiaries: [], foods: [], staff: [], constants: C }) : res.json({
   partners: await q('SELECT id,code,name,status FROM partners ORDER BY name'), beneficiaries: await q('SELECT id,code,name,category,status,est_people FROM beneficiaries ORDER BY name'),
   foods: await q('SELECT id,code,name,category,default_unit,kg_per_unit FROM foods ORDER BY name'),
   staff: (await q("SELECT name FROM users WHERE active=1 ORDER BY name")).map((x) => x.name), constants: C }));
@@ -147,12 +152,12 @@ api.get('/partners/:id', async (req, res) => {
   const tot = await q1("SELECT COUNT(DISTINCT i.id) trx, SUM(CASE WHEN ii.inspection='Lulus' THEN ii.net_kg END) kg FROM incoming i JOIN incoming_items ii ON ii.incoming_id=i.id WHERE i.partner_id=? AND i.status='Selesai'", p.id);
   res.json({ ...p, history, totals: { trx: tot.trx, kg: r3(tot.kg || 0) } });
 });
-api.post('/partners', ADMIN, idem, async (req, res) => {
+api.post('/partners', MITRA, idem, async (req, res) => {
   const d = partnerInput(req.body); const t = nowStr();
   const r = await tx(async () => { const code = await nextCode('MTR'); const id = Number((await run('INSERT INTO partners(code,mitra_type,mitra_sub,name,industry,contact_person,phone,email,address,city,start_date,status,notes,logo_url,public_display,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', code, d.mitra_type, d.mitra_sub, d.name, d.industry, d.contact_person, d.phone, d.email, d.address, d.city, d.start_date, d.status, d.notes, d.logo_url, d.public_display, t, t)).lastInsertRowid); await audit(req.user, 'BUAT', 'mitra', code, d.name, ip(req)); return { id, code }; });
   res.status(201).json(r);
 });
-api.put('/partners/:id', ADMIN, async (req, res) => {
+api.put('/partners/:id', MITRA, async (req, res) => {
   const cur = await q1('SELECT * FROM partners WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Mitra tidak ditemukan');
   const d = partnerInput(req.body);
   await run('UPDATE partners SET mitra_type=?,mitra_sub=?,name=?,industry=?,contact_person=?,phone=?,email=?,address=?,city=?,start_date=?,status=?,notes=?,logo_url=?,public_display=?,updated_at=? WHERE id=?', d.mitra_type, d.mitra_sub, d.name, d.industry, d.contact_person, d.phone, d.email, d.address, d.city, d.start_date, d.status, d.notes, d.logo_url, d.public_display, nowStr(), cur.id);
@@ -180,12 +185,12 @@ api.get('/beneficiaries/:id', async (req, res) => {
   const tot = await q1("SELECT COUNT(DISTINCT d.id) trx, SUM(di.weight_kg) kg FROM distributions d JOIN distribution_items di ON di.distribution_id=d.id WHERE d.beneficiary_id=? AND d.status='Selesai'", b.id);
   res.json({ ...b, history, totals: { trx: tot.trx, kg: r3(tot.kg || 0) } });
 });
-api.post('/beneficiaries', ADMIN, idem, async (req, res) => {
+api.post('/beneficiaries', MITRA, idem, async (req, res) => {
   const d = benInput(req.body); const t = nowStr();
   const r = await tx(async () => { const code = await nextCode('PNM'); const id = Number((await run('INSERT INTO beneficiaries(code,name,category,contact_person,phone,address,city,est_people,verified_people,reg_date,status,notes,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', code, d.name, d.category, d.contact_person, d.phone, d.address, d.city, d.est_people, d.verified_people, d.reg_date, d.status, d.notes, t, t)).lastInsertRowid); await audit(req.user, 'BUAT', 'penerima', code, d.name, ip(req)); return { id, code }; });
   res.status(201).json(r);
 });
-api.put('/beneficiaries/:id', ADMIN, async (req, res) => {
+api.put('/beneficiaries/:id', MITRA, async (req, res) => {
   const cur = await q1('SELECT * FROM beneficiaries WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Penerima manfaat tidak ditemukan');
   const d = benInput(req.body);
   await run('UPDATE beneficiaries SET name=?,category=?,contact_person=?,phone=?,address=?,city=?,est_people=?,verified_people=?,reg_date=?,status=?,notes=?,updated_at=? WHERE id=?', d.name, d.category, d.contact_person, d.phone, d.address, d.city, d.est_people, d.verified_people, d.reg_date, d.status, d.notes, nowStr(), cur.id);
@@ -418,13 +423,13 @@ api.post('/users', ADMIN, idem, async (req, res) => {
   if (await q1('SELECT 1 FROM users WHERE username=?', username)) throw new HttpError(409, 'Username sudah digunakan');
   // tanpa kata sandi → akun khusus login Google (hash acak, tidak dapat dipakai login sandi)
   const hash = bcrypt.hashSync(pw || crypto.randomBytes(24).toString('hex'), 10);
-  const mno = await memberNo(b.member_no, 0, need(b.name, 'Nama', 100)); const id = Number((await run('INSERT INTO users(username,email,name,member_no,password_hash,role,must_change_password,created_at) VALUES(?,?,?,?,?,?,?,?)', username, email, need(b.name, 'Nama', 100), mno, hash, oneOf(b.role, ['admin', 'staff', 'viewer'], 'Peran'), pw ? 1 : 0, nowStr())).lastInsertRowid);
+  const mno = await memberNo(b.member_no, 0, need(b.name, 'Nama', 100)); const id = Number((await run('INSERT INTO users(username,email,name,member_no,password_hash,role,must_change_password,created_at) VALUES(?,?,?,?,?,?,?,?)', username, email, need(b.name, 'Nama', 100), mno, hash, oneOf(b.role, KEWENANGAN, 'Kewenangan'), pw ? 1 : 0, nowStr())).lastInsertRowid);
   await audit(req.user, 'BUAT', 'pengguna', username, { role: b.role, email }, ip(req)); res.status(201).json({ id });
 });
 api.put('/users/:id', ADMIN, async (req, res) => {
   const u = await q1('SELECT * FROM users WHERE id=?', req.params.id); if (!u) throw new HttpError(404, 'Pengguna tidak ditemukan');
-  const b = req.body; const role = oneOf(b.role, ['admin', 'staff', 'viewer'], 'Peran'); const active = b.active ? 1 : 0; const email = await userEmail(b.email, u.id);
-  if (u.id === req.user.id && (role !== 'admin' || !active)) throw bad('Anda tidak dapat menurunkan peran atau menonaktifkan akun sendiri');
+  const b = req.body; const role = oneOf(b.role, KEWENANGAN, 'Kewenangan'); const active = b.active ? 1 : 0; const email = await userEmail(b.email, u.id);
+  if (u.id === req.user.id && (role !== 'admin' || !active)) throw bad('Anda tidak dapat menurunkan kewenangan atau menonaktifkan akun sendiri');
   await run('UPDATE users SET name=?, role=?, active=?, email=?, member_no=? WHERE id=?', need(b.name, 'Nama', 100), role, active, email, b.member_no === undefined ? u.member_no : await memberNo(b.member_no, u.id), u.id);
   if (b.password) { if (String(b.password).length < 8) throw bad('Kata sandi minimal 8 karakter'); await run('UPDATE users SET password_hash=?, must_change_password=1 WHERE id=?', bcrypt.hashSync(b.password, 10), u.id); }
   await audit(req.user, 'UBAH', 'pengguna', u.username, { role, active, email, reset_password: !!b.password }, ip(req)); res.json({ id: u.id });

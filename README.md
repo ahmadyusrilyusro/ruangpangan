@@ -117,3 +117,13 @@ test/    api.test.js
 - **Direktori Alumni**: 1 kartu per nomor anggota (186 orang, urut nomor), dengan pencarian dan filter Angkatan Bergabung. Label *Aktif* hanya untuk yang tercantum di struktur Ruang Pangan Aksanara; yang hanya di struktur Yayasan atau tidak ada di struktur = *Alumni*. Angkatan selalu mengikuti rentang nomor anggota (2001–2016 Perdana, 2201–2225 Bhavana, 2301–2327 Naladhipa, 2328–2364 Mahavira, 2401–2417 Ghamakarta, 2501–2535 Saivara, 2601–2629 Aksanara). Kartu detail menampilkan semua pendidikan (Jenjang + Jurusan + Kampus (tahun - tahun)) dan semua pekerjaan dari profil.
 - **Direktori Alumni terkunci** untuk pengguna yang profilnya belum 100% (kecuali administrator): halaman tampil buram dengan kartu pengganti (tanpa data asli), tidak bisa diklik tetapi bisa di-scroll, ada daftar isian yang masih kosong dan tombol *Lengkapi Profil Sekarang*. Server juga menolak (`403`) `GET /api/alumni` dan `/api/alumni/:no` untuk pengguna yang belum lengkap.
 - **Akun seluruh anggota registri** (186): akun untuk alumni dibuat otomatis saat aplikasi dijalankan (username = nama lengkap huruf kecil tanpa spasi, maksimal 3 kata; sandi awal `bertumbuh`, wajib diganti). **Login** menerima username *atau* Nomor ID RP (mis. `HDLRP2005`, tidak peka huruf besar-kecil).
+
+## Kewenangan pengguna (Pengaturan → Pengguna)
+| Kewenangan | Menu | Hak tulis |
+|---|---|---|
+| **Administrator** | semua | seluruh hak akses |
+| **Executive** (President & Vice President) | semua | + menambah/mengubah **agenda** (project, event, jadwal), **mitra** (semua jenis, termasuk penerima manfaat), dan aset; + mencatat terima & distribusi |
+| **Reguler** | semua | mencatat terima & distribusi (lapor dan terima); tidak menambah mitra atau agenda |
+| **Alumni** | hanya Homepage, Struktur Organisasi, Direktori Alumni, Profil | hanya profil sendiri |
+
+Server menolak (`403`) endpoint di luar daftar untuk kewenangan Alumni. Migrasi otomatis dari peran lama: `staff` → Reguler; `viewer` yang tercantum di struktur Ruang Pangan Aksanara → Executive (President/Vice President) atau Reguler, selebihnya → Alumni. Akun baru dari registri nomor anggota yang belum punya akun dibuat sebagai Alumni. Peran di organisasi (Team Leader, President, dst.) tetap diisi di Profil; kewenangan hanya mengatur hak akses aplikasi.

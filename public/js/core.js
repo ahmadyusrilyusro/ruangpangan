@@ -101,6 +101,9 @@ export async function upload(file, kind = 'photo') {
   const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Unggah gagal'); return d.file;
 }
 export async function lookups(force) { if (!state.lookups || force) state.lookups = await api('/lookups'); return state.lookups; }
+/* kewenangan pengguna */
+export const ROLE = { admin: 'Administrator', executive: 'Executive', reguler: 'Reguler', alumni: 'Alumni' };
+export const ALUMNI_PAGES = ['home', 'struktur', 'alumni', 'profile']; // satu-satunya menu untuk kewenangan Alumni
 export const can = (...roles) => roles.includes(state.user?.role);
 
 /* ---------- toast, modal ---------- */

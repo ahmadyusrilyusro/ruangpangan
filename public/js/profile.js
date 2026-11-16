@@ -1,4 +1,4 @@
-import { state, api, esc, icon, toast, busy, opts, eyeify, photoUrl, confirmBox, compressImage as compress, MAX_UPLOAD } from './core.js';
+import { ROLE, state, api, esc, icon, toast, busy, opts, eyeify, photoUrl, confirmBox, compressImage as compress, MAX_UPLOAD } from './core.js';
 
 const get = (o, path, d = '') => path.split('.').reduce((a, k) => (a == null ? a : a[k]), o) ?? d;
 const LV = ['prov', 'kab', 'kec', 'kel']; const LBL = { prov: 'Provinsi', kab: 'Kota / Kabupaten', kec: 'Kecamatan', kel: 'Kelurahan' };
@@ -61,7 +61,7 @@ export default async function (el) {
 
   el.innerHTML = `<div class="pagehead"><div><h2>Profil</h2><p>Lengkapi profil Anda. Foto formal dipakai sebagai foto profil, dan foto seremoni dipakai untuk keperluan ucapan. Isian bertanda <span style="color:var(--error)">*</span> wajib diisi; TikTok dan riwayat pekerjaan boleh diisi nanti.</p></div></div>
   <div class="card pf-top"><div class="pf-avatar" id="pf-av">${photos.formal ? `<img src="${photoUrl(photos.formal)}" alt="">` : esc(ini)}</div>
-    <div class="pf-who"><div class="pf-name" id="pf-name">${esc(d.account.name)}</div><div class="muted small" id="pf-sub">${esc(d.title || ({ admin: 'Administrator', staff: 'Staf Operasional', viewer: 'Manajemen / Viewer' }[d.account.role]))}</div></div>
+    <div class="pf-who"><div class="pf-name" id="pf-name">${esc(d.account.name)}</div><div class="muted small" id="pf-sub">${esc(d.title || ROLE[d.account.role])}</div></div>
     <div class="pf-prog"><div class="small muted">Kelengkapan profil</div><div class="pf-bar"><i id="pf-bar"></i></div><div class="small" id="pf-pct"></div></div></div>
   <div class="grid g2 pf-photos">${photoCard('formal', 'Foto Formal *', 'Dipakai sebagai foto profil. Disarankan rasio 4:5, wajah terlihat jelas.')}${photoCard('ceremony', 'Foto Seremoni *', 'Dipakai untuk keperluan ucapan (ulang tahun, penghargaan, dan sejenisnya).')}</div>
   <form id="pf" novalidate><div class="alert err" id="pf-err" hidden></div>
@@ -208,7 +208,7 @@ export default async function (el) {
 
   form.onsubmit = (e) => { e.preventDefault(); busy(el.querySelector('#pf-ok'), async () => {
     const err = el.querySelector('#pf-err'); err.hidden = true;
-    try { if (readJobs().some((j) => j._partial)) throw new Error('Tanggal pekerjaan: pilih bulan dan tahun sekaligus (atau kosongkan keduanya)'); const r = await api('/profile', { method: 'PUT', body: collect() }); state.user.name = r.account.name; window.dispatchEvent(new CustomEvent('rp-title', { detail: r.title })); el.querySelector('#pf-sub').textContent = r.title || ({ admin: 'Administrator', staff: 'Staf Operasional', viewer: 'Manajemen / Viewer' }[r.account.role]); const nm = document.querySelector('#uc .who b'); if (nm) nm.textContent = r.account.name; el.querySelector('#pf-name').textContent = r.account.name;
+    try { if (readJobs().some((j) => j._partial)) throw new Error('Tanggal pekerjaan: pilih bulan dan tahun sekaligus (atau kosongkan keduanya)'); const r = await api('/profile', { method: 'PUT', body: collect() }); state.user.name = r.account.name; window.dispatchEvent(new CustomEvent('rp-title', { detail: r.title })); el.querySelector('#pf-sub').textContent = r.title || ROLE[r.account.role]; const nm = document.querySelector('#uc .who b'); if (nm) nm.textContent = r.account.name; el.querySelector('#pf-name').textContent = r.account.name;
       el.querySelector('#pf-saved').textContent = 'Tersimpan ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }); toast('Profil tersimpan'); }
     catch (x) { err.hidden = false; err.textContent = x.message; err.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   }); };

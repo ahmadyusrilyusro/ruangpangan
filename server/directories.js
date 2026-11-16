@@ -9,7 +9,7 @@ const { HttpError, bad, str, dateOnly } = require('./logic');
 const T = (k, label, t = 'text', o = {}) => ({ k, label, t, ...o });
 const STAT_PRJ = ['Perencanaan', 'Berjalan', 'Selesai', 'Ditunda', 'Dibatalkan'];
 const STAT_EVT = ['Direncanakan', 'Selesai', 'Dibatalkan'];
-const OPS = ['admin', 'staff'];
+const OPS = ['admin', 'executive']; // agenda (project, event, jadwal) dan aset: administrator dan executive
 
 const MODS = {
   project: { table: 'projects', code: 'PRJ', label: 'Project', singular: 'Project', write: OPS, search: ['name', 'theme', 'location', 'pic'], order: 'start_date DESC, id DESC',
@@ -168,7 +168,7 @@ module.exports = function directories({ auth, idem }) {
   const r = express.Router();
   r.use(auth);
   r.get('/meta', async (req, res) => res.json(Object.fromEntries(Object.entries(MODS).map(([k, m]) => [k, { label: m.label, singular: m.singular, fields: m.fields, list: m.list, filters: m.filters, when: !!m.when, tree: !!m.tree, canWrite: m.write.includes(req.user.role) }]))));
-  const mod = (req) => { const m = MODS[req.params.mod]; if (!m) throw new HttpError(404, 'Modul tidak ditemukan'); return m; };
+  const mod = (req) => { const m = MODS[req.params.mod]; if (!m) throw new HttpError(404, 'Modul tidak ditemukan'); if (req.user.role === 'alumni' && req.params.mod !== 'struktur') throw new HttpError(403, 'Menu ini tidak tersedia untuk kewenangan Alumni'); return m; };
   const writer = (req, m) => { if (!m.write.includes(req.user.role)) throw new HttpError(403, 'Anda tidak memiliki izin untuk tindakan ini'); };
 
   r.get('/:mod/distinct/:k', async (req, res) => { const m = mod(req); if (!m.fields.some((f) => f.k === req.params.k)) throw bad('Kolom tidak valid'); res.json((await q(`SELECT DISTINCT ${req.params.k} v FROM ${m.table} WHERE ${req.params.k} IS NOT NULL AND ${req.params.k}<>'' ORDER BY 1`)).map((x) => x.v)); });

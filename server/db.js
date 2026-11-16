@@ -70,7 +70,7 @@ const ddl = (s) => s.replace(/\bid INTEGER PRIMARY KEY/g, 'id SERIAL PRIMARY KEY
 const SCHEMA = ddl(`
 CREATE TABLE IF NOT EXISTS users(
   id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
-  password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('admin','staff','viewer')),
+  password_hash TEXT NOT NULL, role TEXT NOT NULL,
   active INTEGER NOT NULL DEFAULT 1, must_change_password INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS counters(name TEXT PRIMARY KEY, val INTEGER NOT NULL);
@@ -143,6 +143,7 @@ const onInit = (fn) => inits.push(fn);
 let readyP;
 const ready = () => readyP || (readyP = (async () => {
   for (const st of SCHEMA.split(';').map((x) => x.trim()).filter(Boolean)) await base.query(st);
+  await base.query('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check'); // kewenangan baru: lihat members.js
   await base.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT');
   await base.query('ALTER TABLE partners ADD COLUMN IF NOT EXISTS public_display INTEGER NOT NULL DEFAULT 0');
   await base.query('ALTER TABLE partners ADD COLUMN IF NOT EXISTS logo_url TEXT');

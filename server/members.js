@@ -46,6 +46,13 @@ onInit(async () => {
   /* struktur organisasi ↔ akun: foto profil ditautkan lewat Nomor ID (bukan hanya kesamaan nama, karena nama di profil dapat diperbarui) */
   await run('ALTER TABLE org_members ADD COLUMN IF NOT EXISTS member_no TEXT');
   for (const o of await q('SELECT id,name FROM org_members WHERE member_no IS NULL')) { const m = matchName(o.name); if (m) await run('UPDATE org_members SET member_no=? WHERE id=?', m.id, o.id); }
+  /* migrasi peran lama → kewenangan (sekali; idempotent): staff → reguler; viewer: President/Vice President Aksanara → executive,
+     anggota struktur Ruang Pangan Aksanara lainnya → reguler, selebihnya (alumni) → alumni */
+  const aktif = "EXISTS(SELECT 1 FROM org_members o WHERE o.member_no=u.member_no AND o.status='Aktif' AND o.org='Ruang Pangan' AND o.period LIKE 'Aksanara%'"; 
+  await run("UPDATE users u SET role='reguler' WHERE u.role='staff'");
+  await run(`UPDATE users u SET role='executive' WHERE u.role='viewer' AND ${aktif} AND o.position IN ('President','Vice President'))`);
+  await run(`UPDATE users u SET role='reguler' WHERE u.role='viewer' AND ${aktif})`);
+  await run("UPDATE users u SET role='alumni' WHERE u.role='viewer'");
   /* akun untuk setiap anggota di registri yang belum punya akun (alumni): sandi awal sama, wajib diganti saat login pertama */
   const have = new Set((await q('SELECT member_no FROM users WHERE member_no IS NOT NULL')).map((x) => x.member_no)); const todo = REGISTRY.filter((r) => !have.has(r.id));
   if (todo.length) {
@@ -53,9 +60,12 @@ onInit(async () => {
     await tx(async () => {
       for (const r of todo) {
         let u = usernameFrom(r.name); if (u.length < 3) u = 'anggota' + r.id.slice(5); const base = u; let n = 2; while (used.has(u)) u = base + n++;
-        used.add(u); await run("INSERT INTO users(username,name,member_no,password_hash,role,active,must_change_password,created_at) VALUES(?,?,?,?,'viewer',1,1,?)", u, r.name, r.id, hash, ts);
+        used.add(u); await run("INSERT INTO users(username,name,member_no,password_hash,role,active,must_change_password,created_at) VALUES(?,?,?,?,'alumni',1,1,?)", u, r.name, r.id, hash, ts);
       }
     });
   }
+  // setelah seluruh akun bermigrasi: hanya empat kewenangan yang sah
+  await run('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_kewenangan_check');
+  await run("ALTER TABLE users ADD CONSTRAINT users_kewenangan_check CHECK (role IN ('admin','executive','reguler','alumni'))");
 });
 module.exports = { usernameFrom, DEFAULT_PASSWORD, matchName, norm, REGISTRY, FORMAT: /^HDLRP\d{4}$/, KP: ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara', 'Aksanara'] };

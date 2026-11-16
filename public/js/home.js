@@ -1,4 +1,4 @@
-import { state, api, esc, icon, fmtDate, badge } from './core.js';
+import { state, api, esc, icon, fmtDate, badge, ALUMNI_PAGES } from './core.js';
 
 /* Homepage (sambutan setelah login): sapaan, ringkasan project & event terdekat, dan pintasan menu utama. */
 const CTA = [
@@ -24,15 +24,17 @@ function agendaRows(projects, events, today) {
 }
 
 export default async function (el) {
-  const name = (state.user?.name || '').trim() || 'Rekan'; const today = todayJkt();
+  const name = (state.user?.name || '').trim() || 'Rekan'; const today = todayJkt(); const alumni = state.user?.role === 'alumni'; // kewenangan Alumni: tanpa agenda; pintasan hanya ke menu yang terbuka
+  const cta = alumni ? [['alumni', 'Direktori Alumni', 'Temukan dan terhubung dengan sesama anggota Ruang Pangan.', 'award'], ['struktur', 'Struktur Organisasi', 'Lihat struktur Yayasan dan Ruang Pangan per kepengurusan.', 'sitemap'], ['profile', 'Profil', 'Lengkapi data diri dan foto profil Anda.', 'user']].filter((x) => ALUMNI_PAGES.includes(x[0])) : CTA;
   el.innerHTML = `<div class="home">
     <section class="hm-hero rise" style="--d:0"><div class="hm-orb a"></div><div class="hm-orb b"></div>
       <div class="hm-eyebrow">${esc(longDate())}</div>
       <h2 class="hm-h1">Selamat Datang, ${esc(name)}!</h2>
       <p class="hm-sub">Siap untuk bertumbuh dan berdampak hari ini?</p></section>
-    <section class="card hm-card rise" style="--d:1"><div class="hm-ch"><h3>${icon('calendar')} Agenda Terdekat</h3><a href="#/agenda">Lihat semua agenda</a></div><div id="hm-agenda"><div class="hm-empty">Memuat dampak…</div></div></section>
+    ${alumni ? '' : `<section class="card hm-card rise" style="--d:1"><div class="hm-ch"><h3>${icon('calendar')} Agenda Terdekat</h3><a href="#/agenda">Lihat semua agenda</a></div><div id="hm-agenda"><div class="hm-empty">Memuat dampak…</div></div></section>`}
     <h3 class="hm-h3 rise" style="--d:2">Akses Cepat</h3>
-    <div class="hm-cta">${CTA.map(([id, t, d, ic], i) => `<a class="hm-cta-c rise" style="--d:${3 + i}" href="#/${id}"><span class="hm-ico">${icon(ic)}</span><span class="hm-ct"><b>${esc(t)}</b><span>${esc(d)}</span></span><span class="hm-go">${icon('chevright')}</span></a>`).join('')}</div></div>`;
+    <div class="hm-cta">${cta.map(([id, t, d, ic], i) => `<a class="hm-cta-c rise" style="--d:${3 + i}" href="#/${id}"><span class="hm-ico">${icon(ic)}</span><span class="hm-ct"><b>${esc(t)}</b><span>${esc(d)}</span></span><span class="hm-go">${icon('chevright')}</span></a>`).join('')}</div></div>`;
+  if (alumni) return;
   const [prj, evt] = await Promise.all([api('/dir/project?all=1').then((r) => r.rows).catch(() => null), api('/dir/event?all=1').then((r) => r.rows).catch(() => null)]);
   const box = el.querySelector('#hm-agenda'); if (box) box.innerHTML = prj === null && evt === null ? empty('Data belum dapat dimuat. Coba muat ulang halaman.') : agendaRows(prj, evt, today);
 }

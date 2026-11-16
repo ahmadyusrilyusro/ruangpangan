@@ -86,25 +86,38 @@ test('penyesuaian stok wajib alasan & tidak negatif; batch ditahan lulus inspeks
   assert.equal((await call('GET', '/api/stock')).body.rows.find((r) => r.id === ctx.held.id).status, 'Hampir Kedaluwarsa');
   assert.equal((await call('POST', `/api/incoming/${ctx.inc}/void`, { reason: 'x' })).status, 400, 'batch sudah disesuaikan');
 });
-test('RBAC: viewer hanya baca, staff tidak kelola master', async () => {
-  await call('POST', '/api/users', { username: 'viewer1', name: 'Viewer', password: 'password1', role: 'viewer' });
-  await call('POST', '/api/users', { username: 'staff1', name: 'Staf', password: 'password1', role: 'staff' });
-  await call('POST', '/api/auth/login', { username: 'viewer1', password: 'password1' });
-  assert.equal((await call('GET', '/api/dashboard')).status, 200);
-  assert.equal((await call('POST', '/api/incoming', {})).status, 403);
-  assert.equal((await call('GET', '/api/audit')).status, 403);
+test('kewenangan: alumni hanya menu terbatas, reguler tanpa tambah mitra/agenda, executive + agenda & mitra', async () => {
+  const mk = (u, role) => call('POST', '/api/users', { username: u, name: u, password: 'password1', role });
+  await mk('alumni1', 'alumni'); await mk('staff1', 'reguler'); await mk('exec1', 'executive'); assert.equal((await mk('bebas', 'viewer')).status, 400, 'kewenangan lama tidak sah'); assert.equal((await mk('bebas2', 'staff')).status, 400);
+  // alumni: hanya Homepage, Struktur Organisasi, Direktori Alumni, Profil
+  await call('POST', '/api/auth/login', { username: 'alumni1', password: 'password1' });
+  for (const u of ['/api/dashboard', '/api/partners', '/api/beneficiaries', '/api/foods', '/api/incoming', '/api/distributions', '/api/stock', '/api/reports/rekap', '/api/dir/project', '/api/dir/event', '/api/dir/jadwal', '/api/dir/prosedur', '/api/dir/aset', '/api/notifications', '/api/audit', '/api/users']) assert.equal((await call('GET', u)).status, 403, u);
+  for (const u of ['/api/dir/struktur?all=1', '/api/dir/meta', '/api/profile', '/api/wilayah', '/api/alumni/akses', '/api/auth/me']) assert.equal((await call('GET', u)).status, 200, u);
+  const lk = (await call('GET', '/api/lookups')).body; assert.deepEqual([lk.partners, lk.foods, lk.beneficiaries, lk.staff], [[], [], [], []], 'lookups alumni kosong'); assert.ok(lk.constants);
+  assert.equal((await call('POST', '/api/dir/struktur', { name: 'X', position: 'Y', org: 'Yayasan' })).status, 403);
+  // reguler: semua menu dibaca, mencatat terima & distribusi, tetapi tidak menambah mitra/agenda
   await call('POST', '/api/auth/login', { username: 'staff1', password: 'password1' });
-  assert.equal((await call('POST', '/api/partners', {})).status, 403);
-  assert.equal((await call('POST', `/api/stock/${ctx.b1.id}/adjust`, {})).status, 403);
-  assert.equal((await call('GET', '/api/incoming')).status, 200);
+  assert.equal((await call('GET', '/api/dashboard')).status, 200); assert.equal((await call('GET', '/api/incoming')).status, 200); assert.equal((await call('GET', '/api/dir/project')).status, 200);
+  assert.equal((await call('POST', '/api/incoming', {})).status, 400, 'boleh mencatat penerimaan (validasi, bukan 403)'); assert.equal((await call('POST', '/api/distributions', {})).status, 400);
+  assert.equal((await call('POST', '/api/partners', {})).status, 403); assert.equal((await call('POST', '/api/beneficiaries', {})).status, 403); assert.equal((await call('POST', '/api/dir/project', { name: 'R', start_date: '2026-12-03' })).status, 403); assert.equal((await call('POST', '/api/dir/event', { name: 'R', event_type: 'Internal', event_date: '2026-12-03' })).status, 403);
+  assert.equal((await call('POST', `/api/stock/${ctx.b1.id}/adjust`, {})).status, 403); assert.equal((await call('GET', '/api/audit')).status, 403);
+  // executive: + agenda dan mitra, tetapi bukan pengaturan/stok koreksi
+  await call('POST', '/api/auth/login', { username: 'exec1', password: 'password1' });
+  assert.equal((await call('POST', '/api/partners', {})).status, 400, 'executive boleh menambah mitra'); assert.equal((await call('POST', '/api/beneficiaries', {})).status, 400);
+  assert.equal((await call('POST', '/api/dir/project', { name: 'Agenda Exec', start_date: '2026-12-03' })).status, 201); assert.equal((await call('POST', '/api/dir/event', { name: 'Event Exec', event_type: 'Internal', event_date: '2026-12-04' })).status, 201);
+  assert.equal((await call('POST', `/api/stock/${ctx.b1.id}/adjust`, {})).status, 403); assert.equal((await call('GET', '/api/users')).status, 403); assert.equal((await call('POST', '/api/foods', {})).status, 403); assert.equal((await call('POST', '/api/dir/prosedur', { title: 'Y', category: 'Lainnya' })).status, 403);
+  assert.equal((await call('POST', '/api/incoming', {})).status, 400, 'executive juga dapat mencatat');
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  assert.equal((await call('GET', '/api/users')).body.rows.find((u) => u.username === 'exec1').role, 'executive');
+  const self = (await call('GET', '/api/users')).body.rows.find((u) => u.username === 'admin'); assert.equal((await call('PUT', '/api/users/' + self.id, { name: 'Administrator', role: 'reguler', active: true, email: '' })).status, 400, 'tidak boleh menurunkan kewenangan sendiri');
 });
 
 test('login Google: hanya email terdaftar, state/nonce/PKCE divalidasi', async () => {
   process.env.GOOGLE_CLIENT_ID = 'cid.apps.googleusercontent.com'; process.env.GOOGLE_CLIENT_SECRET = 'sec';
   await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
-  assert.equal((await call('POST', '/api/users', { username: 'gstaff', name: 'Staf G', email: 'Staf.G@Gmail.com', role: 'staff' })).status, 201, 'akun khusus Google tanpa sandi');
-  assert.equal((await call('POST', '/api/users', { username: 'dup', name: 'Dup', email: 'staf.g@gmail.com', role: 'staff', password: 'password1' })).status, 409, 'email unik');
-  assert.equal((await call('POST', '/api/users', { username: 'nopw', name: 'X', role: 'staff' })).status, 400);
+  assert.equal((await call('POST', '/api/users', { username: 'gstaff', name: 'Staf G', email: 'Staf.G@Gmail.com', role: 'reguler' })).status, 201, 'akun khusus Google tanpa sandi');
+  assert.equal((await call('POST', '/api/users', { username: 'dup', name: 'Dup', email: 'staf.g@gmail.com', role: 'reguler', password: 'password1' })).status, 409, 'email unik');
+  assert.equal((await call('POST', '/api/users', { username: 'nopw', name: 'X', role: 'reguler' })).status, 400);
   assert.equal((await (await fetch(base + '/api/auth/config')).json()).google, true);
   const realFetch = global.fetch;
   const run = async (email, verified = true, tamper = {}) => {
@@ -177,12 +190,12 @@ test('modul direktori: CRUD, validasi, RBAC, siklus struktur, project masuk dash
   assert.equal((await call('GET', '/api/dir/struktur/distinct/period')).body.length, 2);
   assert.equal((await call('POST', '/api/dir/alumni', { name: 'Budi', email: 'bukan-email' })).status, 400);
   assert.equal((await call('POST', '/api/dir/event', { name: 'E', event_type: 'Publik', event_date: '2026-12-05', doc_url: 'javascript:alert(1)' })).status, 400, 'url harus http(s)');
-  await call('POST', '/api/auth/login', { username: 'staff1', password: 'password1' });
-  assert.equal((await call('POST', '/api/dir/project', { name: 'Staf', start_date: '2026-12-03' })).status, 201, 'staf boleh project');
+  await call('POST', '/api/auth/login', { username: 'exec1', password: 'password1' });
+  assert.equal((await call('POST', '/api/dir/project', { name: 'Staf', start_date: '2026-12-03' })).status, 201, 'executive boleh project');
   assert.equal((await call('POST', '/api/dir/alumni', { name: 'Z' })).status, 403, 'alumni khusus admin');
-  await call('POST', '/api/auth/login', { username: 'viewer1', password: 'password1' });
+  await call('POST', '/api/auth/login', { username: 'staff1', password: 'password1' });
   assert.equal((await call('POST', '/api/dir/project', { name: 'V', start_date: '2026-12-03' })).status, 403);
-  assert.equal((await call('GET', '/api/dir/project')).body.total, 2);
+  assert.equal((await call('GET', '/api/dir/project')).body.total, 3);
 });
 
 test('rekap surplus→distribusi dengan link Google Drive di kolom paling kanan', async () => {
@@ -233,7 +246,7 @@ test('landing publik: tanpa login, hanya mitra yang ditandai tampil, /login meny
 
 test('akun anggota: semua nama struktur Yayasan + Ruang Pangan Aksanara punya pengguna, sandi awal wajib diganti', async () => {
   await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
-  const users = (await call('GET', '/api/users')).body.rows; const members = users.filter((u) => u.username !== 'admin' && !['viewer1', 'staff1', 'gstaff'].includes(u.username));
+  const users = (await call('GET', '/api/users')).body.rows; const members = users.filter((u) => u.username !== 'admin' && !['alumni1', 'staff1', 'exec1', 'gstaff'].includes(u.username));
   assert.ok(members.length >= 79, 'minimal 79 akun anggota');
   for (const u of members) assert.match(u.username, /^[a-z0-9]{3,40}$/);
   assert.equal(new Set(users.map((u) => u.username)).size, users.length, 'username unik');
@@ -242,9 +255,13 @@ test('akun anggota: semua nama struktur Yayasan + Ruang Pangan Aksanara punya pe
   assert.equal(byName("Annisa Nur'aini Agustin").username, 'annisanurainiagustin', 'tanda baca dibuang');
   assert.equal(byName('Muhammad Retdhito Nozaputra').username, 'muhammadretdhitonozaputra', 'maksimal 3 kata');
   assert.equal(byName('Tryolla Putri Noor Harvani').username, 'tryollaputrinoor', 'kata ke-4 dipotong');
-  assert.ok(members.every((u) => u.role === 'viewer'));
+  assert.ok(members.every((u) => ['executive', 'reguler', 'alumni'].includes(u.role)), 'tidak ada kewenangan lama tersisa');
+  const roleOf = (nm) => members.find((u) => u.name === nm).role;
+  assert.equal(roleOf('Alya Adi Andrajati'), 'executive', 'President Aksanara'); assert.equal(roleOf('Devi Permatasari'), 'executive', 'Vice President'); assert.equal(roleOf('Kayla Zalfa Nasywa Thalita'), 'reguler', 'Team Member Aksanara'); assert.equal(roleOf('Tegar Ryamizard'), 'reguler', 'Team Leader');
+  assert.equal(roleOf('Ahyarudin'), 'alumni', 'hanya di Yayasan = alumni'); assert.equal(roleOf('Zulfa Salsabila Khaer'), 'alumni');
+  assert.equal(members.filter((u) => u.role === 'executive').length, 6); assert.equal(members.filter((u) => u.role === 'alumni').length, 126);
   const r = await call('POST', '/api/auth/login', { username: 'alyaadiandrajati', password: 'bertumbuh' }); assert.equal(r.status, 200); assert.equal(r.body.user.must_change_password, true);
-  assert.equal((await call('POST', '/api/partners', {})).status, 403, 'viewer tidak boleh mengubah data');
+  assert.equal((await call('POST', '/api/foods', {})).status, 403, 'executive tidak boleh mengubah data makanan'); assert.equal((await call('POST', '/api/partners', {})).status, 400, 'executive boleh mitra');
   await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
 });
 
@@ -510,7 +527,7 @@ test('akun untuk seluruh alumni + masuk memakai Nomor ID RP', async () => {
   const M = require('../server/members'); assert.equal(M.REGISTRY.length, 186);
   const have = new Set(withNo.map((u) => u.member_no)); const miss = M.REGISTRY.filter((r) => !have.has(r.id)); assert.ok(miss.length <= 1, 'semua anggota registri punya akun (kecuali yang dikosongkan tes): ' + miss.map((x) => x.id));
   assert.equal(new Set(us.map((u) => u.username)).size, us.length, 'username unik');
-  const alum = us.find((u) => u.member_no === 'HDLRP2224'); assert.equal(alum.name, 'Zulfa Salsabila Khaer'); assert.equal(alum.username, 'zulfasalsabilakhaer'); assert.equal(alum.role, 'viewer');
+  const alum = us.find((u) => u.member_no === 'HDLRP2224'); assert.equal(alum.name, 'Zulfa Salsabila Khaer'); assert.equal(alum.username, 'zulfasalsabilakhaer'); assert.equal(alum.role, 'alumni');
   // masuk: username, Nomor ID (huruf besar/kecil), sandi salah
   const login = (id, pw = 'bertumbuh') => call('POST', '/api/auth/login', { username: id, password: pw });
   let r = await login('zulfasalsabilakhaer'); assert.equal(r.status, 200); assert.equal(r.body.user.must_change_password, true); assert.equal(r.body.user.member_no, 'HDLRP2224');
