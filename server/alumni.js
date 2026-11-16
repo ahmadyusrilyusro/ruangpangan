@@ -7,12 +7,12 @@ const { HttpError } = require('./logic');
 const { upgrade } = require('./profile');
 const { KP, FORMAT } = require('./members');
 
-/* Angkatan bergabung. Bila profil belum diisi, diturunkan dari 2 digit tahun pada nomor anggota (HDLRP<tahun><urut>):
-   20 → Perdana, 21 → Bhavana, 22 → Naladhipa, 23 → Mahavira, 24 → Ghamakarta, 25 → Saivara, 26 → Aksanara. */
-const cohortFromNo = (no) => KP[Number(String(no).slice(5, 7)) - 20] || '';
+/* Angkatan bergabung. Bila profil belum diisi, dibaca dari rentang nomor anggota (pembagian resmi). */
+const COHORTS = [[2001, 2016, 'Perdana'], [2201, 2225, 'Bhavana'], [2301, 2327, 'Naladhipa'], [2328, 2364, 'Mahavira'], [2401, 2417, 'Ghamakarta'], [2501, 2535, 'Saivara'], [2601, 2629, 'Aksanara']];
+const cohortFromNo = (no) => { const n = Number(String(no).slice(5)); return (COHORTS.find(([a, b]) => n >= a && n <= b) || [])[2] || ''; };
 
 const SQL = `SELECT r.member_no, r.name reg_name, u.name user_name, p.data, p.photo_formal,
-    EXISTS(SELECT 1 FROM org_members o WHERE o.member_no=r.member_no AND o.status='Aktif' AND (o.org='Yayasan' OR o.period LIKE 'Aksanara%')) aktif
+    EXISTS(SELECT 1 FROM org_members o WHERE o.member_no=r.member_no AND o.status='Aktif' AND (o.org='Ruang Pangan' AND o.period LIKE 'Aksanara%')) aktif
   FROM member_registry r LEFT JOIN users u ON u.member_no=r.member_no AND u.active=1 LEFT JOIN user_profiles p ON p.user_id=u.id`;
 const parse = (raw) => { try { return upgrade(raw ? JSON.parse(raw) : {}); } catch (_) { return upgrade({}); } };
 
@@ -21,20 +21,19 @@ function base(r) {
   return { d, row: { member_no: r.member_no, name: r.user_name || r.reg_name, status: r.aktif ? 'Aktif' : 'Alumni', angkatan: awal || cohortFromNo(r.member_no), angkatan_dari: awal ? 'profil' : 'nomor', photo: r.photo_formal || null } };
 }
 const year = (ym) => (ym ? ym.slice(0, 4) : '');
-const span = (mulai, selesai, saat) => (mulai ? ` (${year(mulai)}–${saat ? 'sekarang' : year(selesai) || '…'})` : '');
-/* pendidikan terkini / terakhir: yang masih berjalan, bila tidak ada maka yang paling akhir selesai */
+const span = (mulai, selesai, saat) => (mulai ? ` (${year(mulai)} - ${saat ? 'sekarang' : year(selesai) || '…'})` : '');
+const newest = (a, b, flag) => (b[flag] ? 1 : 0) - (a[flag] ? 1 : 0) || String(b.selesai || '').localeCompare(String(a.selesai || '')) || String(b.mulai || '').localeCompare(String(a.mulai || ''));
+/* Pendidikan: "Jenjang Jurusan Nama Kampus (tahun - tahun)"; semua entri, yang terbaru/masih berjalan di atas */
 function pendidikan(list) {
-  const e = [...list].sort((a, b) => (b.saat_ini ? 1 : 0) - (a.saat_ini ? 1 : 0) || String(b.selesai || '').localeCompare(String(a.selesai || '')) || String(b.mulai || '').localeCompare(String(a.mulai || '')))[0];
-  if (!e || !e.jenjang) return null;
-  const nama = e.jenjang === 'SMA' ? e.nama_sma : (e.universitas === 'Lainnya' ? e.universitas_lain : e.universitas);
-  const prodi = e.jenjang === 'SMA' ? '' : e.prodi;
-  return [`${e.jenjang}${prodi ? ' ' + prodi : ''}`, nama].filter(Boolean).join(' · ') + span(e.mulai, e.selesai, e.saat_ini);
+  return [...list].sort((a, b) => newest(a, b, 'saat_ini')).filter((e) => e.jenjang).map((e) => {
+    if (e.jenjang === 'SMA') return `SMA ${e.nama_sma || ''}`.trim() + span(e.mulai, e.selesai, e.saat_ini);
+    const kampus = e.universitas === 'Lainnya' ? e.universitas_lain : e.universitas;
+    return [e.jenjang, e.jurusan, kampus].filter(Boolean).join(' ') + span(e.mulai, e.selesai, e.saat_ini);
+  });
 }
-/* pekerjaan terkini: yang masih berlangsung, bila tidak ada maka yang paling akhir */
+/* Pekerjaan: "Jabatan · Perusahaan (tahun - tahun)"; semua entri, yang masih berlangsung/terbaru di atas */
 function pekerjaan(list) {
-  const j = [...list].sort((a, b) => (b.masih ? 1 : 0) - (a.masih ? 1 : 0) || String(b.selesai || '').localeCompare(String(a.selesai || '')) || String(b.mulai || '').localeCompare(String(a.mulai || '')))[0];
-  if (!j || !(j.jabatan || j.perusahaan)) return null;
-  return [j.jabatan, j.perusahaan].filter(Boolean).join(' · ') + span(j.mulai, j.selesai, j.masih);
+  return [...list].sort((a, b) => newest(a, b, 'masih')).filter((j) => j.jabatan || j.perusahaan).map((j) => [j.jabatan, j.perusahaan].filter(Boolean).join(' · ') + span(j.mulai, j.selesai, j.masih));
 }
 
 module.exports = function alumniRouter() {

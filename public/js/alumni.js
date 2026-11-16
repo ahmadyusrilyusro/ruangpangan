@@ -11,20 +11,20 @@ function waLink(no) { const d = String(no).replace(/\D/g, ''); return d ? `https
 const contact = (ic, label, val, href) => `<div class="alc-row"><span class="alc-ic">${ic}</span><span class="alc-l">${esc(label)}</span>${val ? (href ? `<a class="alc-v" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(val)}</a>` : `<span class="alc-v">${esc(val)}</span>`) : '<span class="alc-v muted">–</span>'}</div>`;
 
 async function openCard(no) {
-  const d = await api('/alumni/' + encodeURIComponent(no)); const k = d.kontak; const v = (x) => (x ? esc(x) : '<span class="muted">–</span>');
+  const d = await api('/alumni/' + encodeURIComponent(no)); const k = d.kontak; const v = (x) => (x ? esc(x) : '<span class="muted">–</span>'); const list = (a) => (a && a.length ? `<ul class="alc-list">${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<span class="muted">–</span>');
   modal('Kartu Alumni', `<div class="alc"><div class="alc-top"><div class="alc-photo">${d.photo ? `<img src="${photoUrl(d.photo)}" alt="Foto ${esc(d.name)}">` : `<span>${esc(initials(d.name))}</span>`}</div>
       <div class="alc-id"><div class="alc-name">${esc(d.name)}</div><div class="alc-no">${esc(d.member_no)}</div>${tag(d.status)}</div></div>
     <dl class="alc-kv"><dt>Nomor ID RP</dt><dd>${esc(d.member_no)}</dd><dt>Angkatan Awal Bergabung</dt><dd>${v(d.angkatan)}${d.angkatan_dari === 'nomor' ? ' <span class="small muted">(dari nomor anggota)</span>' : ''}</dd>
-      <dt>Pendidikan Terkini / Terakhir</dt><dd>${v(d.pendidikan)}</dd><dt>Pekerjaan Terkini</dt><dd>${v(d.pekerjaan)}</dd></dl>
+      <dt>Pendidikan Terkini</dt><dd>${list(d.pendidikan)}</dd><dt>Pekerjaan Terkini</dt><dd>${list(d.pekerjaan)}</dd></dl>
     <div class="alc-h">Kontak</div>${contact(icon('mail'), 'Email', k.email, k.email ? 'mailto:' + k.email : '')}${contact(icon('linkedin'), 'LinkedIn', k.linkedin ? k.linkedin.replace(/^https?:\/\/(www\.)?/, '') : '', /^https:\/\//.test(k.linkedin) ? k.linkedin : '')}
     ${contact(icon('instagram'), 'Instagram', k.instagram ? '@' + k.instagram : '', k.instagram ? 'https://www.instagram.com/' + encodeURIComponent(k.instagram) : '')}${contact('<img src="/img/whatsapp.png" alt="" width="20" height="20">', 'No WhatsApp', k.whatsapp, waLink(k.whatsapp))}
     ${d.profil_terisi ? '' : '<p class="small muted" style="margin:14px 0 0">Anggota ini belum melengkapi profil di Rangkulan, sehingga detail belum tersedia.</p>'}</div>`, { footer: '<button class="btn" data-close>Tutup</button>' });
 }
 
 export default async function (el) {
-  el.innerHTML = '<div class="pagehead"><div><h2>Direktori Alumni</h2><p>Seluruh anggota Ruang Pangan berdasarkan nomor anggota. Berlabel <b>Aktif</b> bila tercantum di struktur organisasi terkini (Yayasan dan Ruang Pangan Aksanara), selebihnya <b>Alumni</b>.</p></div></div><div class="skeleton">Memuat dampak…</div>';
+  el.innerHTML = '<div class="pagehead"><div><h2>Direktori Alumni</h2><p>Seluruh anggota Ruang Pangan berdasarkan nomor anggota. Berlabel <b>Aktif</b> bila tercantum di struktur Ruang Pangan Aksanara; selebihnya (termasuk yang hanya di struktur Yayasan) berlabel <b>Alumni</b>.</p></div></div><div class="skeleton">Memuat dampak…</div>';
   const data = await api('/alumni'); const st = { q: '', angkatan: '' };
-  el.innerHTML = `<div class="pagehead"><div><h2>Direktori Alumni</h2><p>Seluruh anggota Ruang Pangan berdasarkan nomor anggota. Berlabel <b>Aktif</b> bila tercantum di struktur organisasi terkini (Yayasan dan Ruang Pangan Aksanara), selebihnya <b>Alumni</b>.</p></div></div>
+  el.innerHTML = `<div class="pagehead"><div><h2>Direktori Alumni</h2><p>Seluruh anggota Ruang Pangan berdasarkan nomor anggota. Berlabel <b>Aktif</b> bila tercantum di struktur Ruang Pangan Aksanara; selebihnya (termasuk yang hanya di struktur Yayasan) berlabel <b>Alumni</b>.</p></div></div>
     <div class="toolbar"><div class="search">${icon('search')}<input class="in" id="al-q" placeholder="Cari nama atau nomor anggota…" autocomplete="off"></div>
       <div><label class="f">Angkatan Bergabung</label><select class="in" id="al-a"><option value="">Semua</option>${data.angkatan.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join('')}</select></div><div class="sp"></div><div class="small muted" id="al-n"></div></div>
     <div class="al-grid" id="al-g"></div>`;

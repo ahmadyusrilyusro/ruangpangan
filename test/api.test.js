@@ -457,14 +457,25 @@ test('direktori alumni: 186 kartu urut nomor anggota, status Aktif/Alumni, angka
   assert.deepEqual(r.rows.map((x) => x.member_no), [...r.rows.map((x) => x.member_no)].sort(), 'urut nomor anggota'); assert.equal(r.rows[0].member_no, 'HDLRP2001'); assert.equal(r.rows[185].member_no, 'HDLRP2629');
   assert.deepEqual(r.angkatan, ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara', 'Aksanara']);
   const by = (no) => r.rows.find((x) => x.member_no === no);
-  assert.equal(by('HDLRP2362').status, 'Aktif', 'President Aksanara'); assert.equal(by('HDLRP2002').status, 'Aktif', 'Dewan Yayasan'); assert.equal(by('HDLRP2601').status, 'Aktif', 'Team Member Aksanara'); assert.equal(by('HDLRP2006').status, 'Alumni', 'tidak ada di struktur terkini');
-  assert.equal(r.aktif, r.rows.filter((x) => x.status === 'Aktif').length); assert.ok(r.aktif >= 70 && r.aktif < 186);
-  assert.equal(by('HDLRP2006').angkatan, 'Perdana', 'diturunkan dari tahun pada nomor'); assert.equal(by('HDLRP2006').angkatan_dari, 'nomor'); assert.equal(by('HDLRP2215').angkatan, 'Naladhipa'); assert.equal(by('HDLRP2601').angkatan, 'Aksanara');
+  assert.equal(by('HDLRP2362').status, 'Aktif', 'President Aksanara'); assert.equal(by('HDLRP2601').status, 'Aktif', 'Team Member Aksanara'); assert.equal(by('HDLRP2002').status, 'Alumni', 'hanya di Yayasan = alumni'); assert.equal(by('HDLRP2005').status, 'Alumni', 'Ketua Pengurus Yayasan = alumni'); assert.equal(by('HDLRP2006').status, 'Alumni', 'tidak ada di struktur terkini');
+  assert.equal(r.aktif, r.rows.filter((x) => x.status === 'Aktif').length); assert.ok(r.aktif >= 55 && r.aktif <= 60, 'aktif = anggota struktur Ruang Pangan Aksanara: ' + r.aktif);
+  for (const [no, ang] of [['HDLRP2001', 'Perdana'], ['HDLRP2016', 'Perdana'], ['HDLRP2201', 'Bhavana'], ['HDLRP2225', 'Bhavana'], ['HDLRP2301', 'Naladhipa'], ['HDLRP2327', 'Naladhipa'], ['HDLRP2328', 'Mahavira'], ['HDLRP2364', 'Mahavira'], ['HDLRP2401', 'Ghamakarta'], ['HDLRP2417', 'Ghamakarta'], ['HDLRP2501', 'Saivara'], ['HDLRP2535', 'Saivara'], ['HDLRP2601', 'Aksanara'], ['HDLRP2629', 'Aksanara']]) { if (no === 'HDLRP2362') continue; assert.equal(by(no).angkatan, ang, no); assert.equal(by(no).angkatan_dari, 'nomor'); }
   assert.equal(by('HDLRP2005').name, 'Ahmad Yusril Yusro', 'nama akun yang sudah diperbarui dipakai'); assert.equal(by('HDLRP2005').angkatan_dari, 'profil', 'isian profil menimpa turunan nomor'); assert.equal(by('HDLRP2005').angkatan, 'Aksanara');
   assert.ok(by('HDLRP2005').photo, 'foto profil tampil di kartu'); assert.equal(by('HDLRP2224').photo, null);
   const d = (await call('GET', '/api/alumni/HDLRP2005')).body;
-  assert.equal(d.profil_terisi, true); assert.equal(d.pendidikan, 'S1 S1 Matematika · Universitas Lampung (2019–sekarang)'); assert.equal(d.pekerjaan, null); assert.equal(d.kontak.email, 'a@example.com'); assert.equal(d.kontak.instagram, 'a'); assert.match(d.kontak.whatsapp, /^\+62/); assert.match(d.kontak.linkedin, /linkedin\.com/);
-  const kosong = (await call('GET', '/api/alumni/HDLRP2224')).body; assert.equal(kosong.profil_terisi, false); assert.equal(kosong.pendidikan, null); assert.deepEqual(kosong.kontak, { email: '', linkedin: '', instagram: '', whatsapp: '' });
+  assert.equal(d.profil_terisi, true); assert.deepEqual(d.pendidikan, ['S1 Matematika Universitas Lampung (2019 - sekarang)']); assert.deepEqual(d.pekerjaan, []); assert.equal(d.kontak.email, 'a@example.com'); assert.equal(d.kontak.instagram, 'a'); assert.match(d.kontak.whatsapp, /^\+62/); assert.match(d.kontak.linkedin, /linkedin\.com/);
+  const kosong = (await call('GET', '/api/alumni/HDLRP2224')).body; assert.equal(kosong.profil_terisi, false); assert.deepEqual(kosong.pendidikan, []); assert.deepEqual(kosong.pekerjaan, []); assert.deepEqual(kosong.kontak, { email: '', linkedin: '', instagram: '', whatsapp: '' });
   assert.equal((await call('GET', '/api/alumni/HDLRP9999')).status, 404); assert.equal((await call('GET', '/api/alumni/abc')).status, 404);
   assert.equal((await fetch(base + '/api/alumni')).status, 401, 'butuh login');
+});
+
+test('kartu alumni: semua pendidikan dan pekerjaan ditampilkan, rumus Jenjang + Jurusan + Kampus (tahun - tahun)', async () => {
+  await call('POST', '/api/auth/login', { username: 'nazilaazzahra', password: 'bertumbuh' });
+  const F = await fullBody(); const prov = F.address.ktp.prov, kab = F.address.ktp.kab, kec = F.address.ktp.kec;
+  const body = { ...F, education: [{ jenjang: 'SMA', nama_sma: 'SMAN 2 Bandar Lampung', prov, kab, kec, mulai: '2014-07', selesai: '2017-06' }, { jenjang: 'S1', universitas: 'Universitas Lampung', fakultas: 'FMIPA', jurusan: 'Matematika', prodi: 'S1 Matematika', mulai: '2017-08', selesai: '2021-09' }, { jenjang: 'S2', universitas: 'Lainnya', universitas_lain: 'Universitas X', fakultas: 'Teknik', jurusan: 'Informatika', prodi: 'S2 Informatika', mulai: '2022-08', saat_ini: true }],
+    jobs: [{ jabatan: 'Staf Admin', perusahaan: 'CV Maju', tipe: 'Magang', mulai: '2020-01', selesai: '2020-06', prov, kab, kec }, { jabatan: 'UI/UX Designer', perusahaan: 'PT Kreasi', tipe: 'Penuh Waktu', mulai: '2022-03', masih: true, prov, kab, kec }] };
+  assert.equal((await call('PUT', '/api/profile', body)).status, 200);
+  const d = (await call('GET', '/api/alumni/HDLRP2527')).body;
+  assert.deepEqual(d.pendidikan, ['S2 Informatika Universitas X (2022 - sekarang)', 'S1 Matematika Universitas Lampung (2017 - 2021)', 'SMA SMAN 2 Bandar Lampung (2014 - 2017)'], 'semua pendidikan, terbaru dulu');
+  assert.deepEqual(d.pekerjaan, ['UI/UX Designer · PT Kreasi (2022 - sekarang)', 'Staf Admin · CV Maju (2020 - 2020)'], 'semua pekerjaan, yang masih berlangsung dulu');
 });
