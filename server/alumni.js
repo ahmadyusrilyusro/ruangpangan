@@ -24,12 +24,12 @@ const year = (ym) => (ym ? ym.slice(0, 4) : '');
 const span = (mulai, selesai, saat) => (mulai ? ` (${year(mulai)} - ${saat ? 'sekarang' : year(selesai) || '…'})` : '');
 const newest = (a, b, flag) => (b[flag] ? 1 : 0) - (a[flag] ? 1 : 0) || String(b.selesai || '').localeCompare(String(a.selesai || '')) || String(b.mulai || '').localeCompare(String(a.mulai || ''));
 /* Peran di organisasi Ruang Pangan pada kepengurusan terakhir yang dipilih anggota (entri Ruang Pangan dengan urutan kepengurusan tertinggi).
-   Format: President = Posisi; Vice President = Posisi + Department; Team Leader/Member = Posisi + Tim + Department. */
+   Format: President = "President Ruang Pangan Bhavana"; Vice President = Posisi + Department; Team Leader/Member = Posisi + Tim + Department, diakhiri "Ruang Pangan <kepengurusan>". */
 function peranRuangPangan(list) {
   const e = [...list].filter((x) => x.organisasi === 'Ruang Pangan' && x.posisi).sort((a, b) => KP.indexOf(b.nama) - KP.indexOf(a.nama))[0];
   if (!e) return null;
   const parts = e.posisi === 'President' ? [e.posisi] : e.posisi === 'Vice President' ? [e.posisi, e.department] : [e.posisi, e.team, e.department];
-  return parts.filter(Boolean).join(' · ') + ` (Kepengurusan ${e.nama})`;
+  return parts.filter(Boolean).join(' · ') + ` Ruang Pangan ${e.nama}`;
 }
 /* Pendidikan: "Jenjang Jurusan Nama Kampus (tahun - tahun)"; semua entri, yang terbaru/masih berjalan di atas */
 function pendidikan(list) {
