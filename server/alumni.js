@@ -7,7 +7,7 @@ const { HttpError } = require('./logic');
 const { upgrade } = require('./profile');
 const { KP, FORMAT } = require('./members');
 
-/* Angkatan bergabung. Bila profil belum diisi, dibaca dari rentang nomor anggota (pembagian resmi). */
+/* Angkatan bergabung selalu mengikuti rentang nomor anggota (pembagian resmi), bukan isian profil. */
 const COHORTS = [[2001, 2016, 'Perdana'], [2201, 2225, 'Bhavana'], [2301, 2327, 'Naladhipa'], [2328, 2364, 'Mahavira'], [2401, 2417, 'Ghamakarta'], [2501, 2535, 'Saivara'], [2601, 2629, 'Aksanara']];
 const cohortFromNo = (no) => { const n = Number(String(no).slice(5)); return (COHORTS.find(([a, b]) => n >= a && n <= b) || [])[2] || ''; };
 
@@ -17,8 +17,8 @@ const SQL = `SELECT r.member_no, r.name reg_name, u.name user_name, p.data, p.ph
 const parse = (raw) => { try { return upgrade(raw ? JSON.parse(raw) : {}); } catch (_) { return upgrade({}); } };
 
 function base(r) {
-  const d = parse(r.data); const awal = d.identity.kepengurusan_awal;
-  return { d, row: { member_no: r.member_no, name: r.user_name || r.reg_name, status: r.aktif ? 'Aktif' : 'Alumni', angkatan: awal || cohortFromNo(r.member_no), angkatan_dari: awal ? 'profil' : 'nomor', photo: r.photo_formal || null } };
+  const d = parse(r.data);
+  return { d, row: { member_no: r.member_no, name: r.user_name || r.reg_name, status: r.aktif ? 'Aktif' : 'Alumni', angkatan: cohortFromNo(r.member_no), photo: r.photo_formal || null } };
 }
 const year = (ym) => (ym ? ym.slice(0, 4) : '');
 const span = (mulai, selesai, saat) => (mulai ? ` (${year(mulai)} - ${saat ? 'sekarang' : year(selesai) || '…'})` : '');
