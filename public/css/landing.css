@@ -91,3 +91,34 @@
 .mq-btn.prev{left:max(10px,calc((100% - 1180px) / 2 - 8px))}.mq-btn.next{right:max(10px,calc((100% - 1180px) / 2 - 8px))}
 .mq-btn[hidden]{display:none}
 @media(max-width:560px){.mq-btn{width:40px;height:40px}.mq-btn.prev{left:6px}.mq-btn.next{right:6px}}
+
+/* ---- program: angka sejajar (blok angka selalu menempel di bawah kartu) ---- */
+.lp-prog p{flex:1;min-height:0;margin-bottom:20px}
+.lp-prog .lp-num{margin-top:auto}
+
+/* ---- tombol WhatsApp di Menjadi Mitra + kartu kontak ---- */
+.lp-wa{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:26px;padding:20px 24px;border-radius:16px;background:var(--primary);color:#fff}
+.lp-wa p{margin:0;font-size:17px;font-weight:500}
+.lp-wabtn{background:#fff;color:var(--primary);gap:8px;display:inline-flex;align-items:center;font-weight:600}.lp-wabtn:hover{background:#eaf1ee}.lp-wabtn svg,.lp-mgo svg{width:20px;height:20px}
+.lp-modal{position:fixed;inset:0;z-index:100;background:rgba(20,40,34,.55);display:grid;place-items:center;padding:20px;animation:lpfade .2s ease both}
+.lp-mcard{position:relative;width:min(380px,100%);background:#fff;border-radius:22px;padding:30px 26px 26px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.35);animation:lppop .28s cubic-bezier(.2,.8,.2,1) both}
+.lp-mx{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;border:0;background:#f2f5f2;color:var(--text);display:grid;place-items:center;cursor:pointer}.lp-mx svg{width:18px;height:18px}
+.lp-mwa{width:64px;height:64px;border-radius:50%;background:#25D366;color:#fff;display:grid;place-items:center;margin:0 auto 12px}.lp-mwa svg{width:34px;height:34px}
+.lp-mk{font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+.lp-mcard h3{margin:6px 0 4px;font-size:22px;color:var(--primary)}.lp-mj{font-size:14px;color:var(--text);line-height:1.45}
+.lp-mnr{margin:18px 0;padding:12px;border-radius:12px;background:#F2F5F2}.lp-mnr span{display:block;font-size:12px;color:var(--muted)}.lp-mnr b{font-size:20px;letter-spacing:.3px}
+.lp-mgo{width:100%;display:inline-flex;justify-content:center;align-items:center;gap:8px;background:#25D366;color:#fff;text-decoration:none}.lp-mgo:hover{background:#1ebe5b}
+@keyframes lpfade{from{opacity:0}}@keyframes lppop{from{opacity:0;transform:translateY(14px) scale(.97)}}
+
+/* ---- Hubungi Kami ---- */
+.lp-contact{display:grid;grid-template-columns:1.25fr 1fr;gap:22px;margin-top:26px;align-items:stretch}
+.lp-map{position:relative;border-radius:20px;overflow:hidden;border:1px solid var(--primary);min-height:360px;background:#e8f0ed}
+.lp-map iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.lp-maplink{position:absolute;left:12px;bottom:12px;background:#fff;color:var(--primary);font-weight:600;font-size:13px;text-decoration:none;padding:8px 14px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.2);display:inline-flex;align-items:center;gap:6px}.lp-maplink svg{width:15px;height:15px}
+.lp-cl{display:flex;align-items:center}.lp-clist{list-style:none;margin:0;padding:0;display:grid;gap:12px;width:100%}
+.lp-citem{display:flex;align-items:center;gap:14px;padding:16px 18px;background:#F2F5F2;border:1px solid var(--primary);border-radius:16px;color:var(--text);text-decoration:none;transition:transform .18s,box-shadow .18s}.lp-citem:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(43,107,92,.15)}
+.lp-cic{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:#fff}.lp-cic svg{width:24px;height:24px}
+.lp-cic.mail{background:var(--primary)}.lp-cic.instagram{background:linear-gradient(45deg,#F9A03F,#E1306C 55%,#833AB4)}.lp-cic.tiktok{background:#111}.lp-cic.linkedin{background:#0A66C2}
+.lp-ctx{flex:1;min-width:0}.lp-ctx span{display:block;font-size:12.5px;color:var(--muted)}.lp-ctx b{display:block;font-size:15.5px;line-height:1.35;overflow-wrap:anywhere}.lp-cgo{color:var(--muted)}.lp-cgo svg{width:18px;height:18px}
+@media(max-width:900px){.lp-contact{grid-template-columns:1fr}.lp-map{min-height:300px}}
+@media(prefers-reduced-motion:reduce){.lp-modal,.lp-mcard{animation:none}.lp-citem{transition:none}}

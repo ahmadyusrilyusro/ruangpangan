@@ -25,7 +25,7 @@ const SECRET = process.env.JWT_SECRET || (process.env.DATABASE_URL ? crypto.crea
 
 app.use(async (req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin',
-    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'" });
+    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; object-src 'none'; frame-src https://www.google.com https://maps.google.com; frame-ancestors 'none'; base-uri 'self'" });
   next();
 });
 
