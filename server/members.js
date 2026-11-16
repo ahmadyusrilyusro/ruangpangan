@@ -3,7 +3,8 @@
    Nama pengguna dicocokkan ke registri secara berurutan: (1) sama persis setelah normalisasi, (2) singkatan/awalan (mis. "M." = Muhammad,
    "Aprizal Anugrah P." = Aprizal Anugrah Pratama), (3) selisih ejaan kecil. Hanya hasil TUNGGAL yang dipakai; sisanya dibiarkan kosong
    agar admin menetapkannya manual di Pengaturan > Pengguna. */
-const { onInit, q, run } = require('./db');
+const bcrypt = require('bcryptjs');
+const { onInit, q, run, tx, nowStr } = require('./db');
 const REGISTRY = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'data', 'members.json'), 'utf8'));
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -28,6 +29,10 @@ function matchName(name, rows = REGISTRY) {
   return null;
 }
 
+/* username = nama lengkap huruf kecil tanpa spasi/tanda baca, maksimal 3 kata (aturan yang sama dengan akun anggota struktur) */
+const usernameFrom = (name) => String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 3).join('').replace(/[^a-z0-9]/g, '');
+const DEFAULT_PASSWORD = 'bertumbuh';
+
 onInit(async () => {
   await run('CREATE TABLE IF NOT EXISTS member_registry(member_no TEXT PRIMARY KEY, name TEXT NOT NULL)');
   await run('ALTER TABLE users ADD COLUMN IF NOT EXISTS member_no TEXT');
@@ -41,5 +46,16 @@ onInit(async () => {
   /* struktur organisasi ↔ akun: foto profil ditautkan lewat Nomor ID (bukan hanya kesamaan nama, karena nama di profil dapat diperbarui) */
   await run('ALTER TABLE org_members ADD COLUMN IF NOT EXISTS member_no TEXT');
   for (const o of await q('SELECT id,name FROM org_members WHERE member_no IS NULL')) { const m = matchName(o.name); if (m) await run('UPDATE org_members SET member_no=? WHERE id=?', m.id, o.id); }
+  /* akun untuk setiap anggota di registri yang belum punya akun (alumni): sandi awal sama, wajib diganti saat login pertama */
+  const have = new Set((await q('SELECT member_no FROM users WHERE member_no IS NOT NULL')).map((x) => x.member_no)); const todo = REGISTRY.filter((r) => !have.has(r.id));
+  if (todo.length) {
+    const hash = bcrypt.hashSync(DEFAULT_PASSWORD, 10); const ts = nowStr(); const used = new Set((await q('SELECT username FROM users')).map((x) => x.username));
+    await tx(async () => {
+      for (const r of todo) {
+        let u = usernameFrom(r.name); if (u.length < 3) u = 'anggota' + r.id.slice(5); const base = u; let n = 2; while (used.has(u)) u = base + n++;
+        used.add(u); await run("INSERT INTO users(username,name,member_no,password_hash,role,active,must_change_password,created_at) VALUES(?,?,?,?,'viewer',1,1,?)", u, r.name, r.id, hash, ts);
+      }
+    });
+  }
 });
-module.exports = { matchName, norm, REGISTRY, FORMAT: /^HDLRP\d{4}$/, KP: ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara', 'Aksanara'] };
+module.exports = { usernameFrom, DEFAULT_PASSWORD, matchName, norm, REGISTRY, FORMAT: /^HDLRP\d{4}$/, KP: ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara', 'Aksanara'] };

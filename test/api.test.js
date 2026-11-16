@@ -315,6 +315,7 @@ test('Nomor ID anggota: registri resmi, pencocokan nama, admin dapat menetapkan 
   assert.equal(new Set(us.filter((u) => u.member_no).map((u) => u.member_no)).size, us.filter((u) => u.member_no).length, 'Nomor ID unik');
   const dela = us.find((u) => u.name === 'Dira Nurul Aini') || us.find((u) => !u.member_no && u.username !== 'admin'); const put = (mn) => call('PUT', '/api/users/' + dela.id, { name: dela.name, role: dela.role, active: true, email: '', member_no: mn });
   assert.equal((await put('ABC123')).status, 400); assert.equal((await put('HDLRP9999')).status, 400, 'tidak ada di registri'); assert.equal((await put('HDLRP2005')).status, 409, 'sudah dipakai');
+  const anin = us.find((u) => u.member_no === 'HDLRP2212'); assert.ok(anin, 'akun alumni sudah ada untuk HDLRP2212'); assert.equal((await put('HDLRP2212')).status, 409, 'dipakai akun alumni'); assert.equal((await call('PUT', '/api/users/' + anin.id, { name: anin.name, role: anin.role, active: true, email: '', member_no: '' })).status, 200, 'admin dapat mengosongkan');
   assert.equal((await put('HDLRP2212')).status, 200); assert.equal((await call('GET', '/api/users')).body.rows.find((u) => u.id === dela.id).member_no, 'HDLRP2212');
   const keep = await call('PUT', '/api/users/' + dela.id, { name: dela.name, role: dela.role, active: true, email: '' }); assert.equal(keep.status, 200);
   assert.equal((await call('GET', '/api/users')).body.rows.find((u) => u.id === dela.id).member_no, 'HDLRP2212', 'tidak terhapus bila tidak dikirim');
@@ -501,4 +502,21 @@ test('Direktori Alumni terkunci sampai profil 100% (admin dikecualikan)', async 
   assert.equal((await call('PUT', '/api/profile', { ...(await fullBody()), social: { email: '', linkedin: '', instagram: '' } })).status, 400);
   await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
   assert.equal((await call('GET', '/api/alumni/akses')).body.locked, false, 'admin selalu bisa'); assert.equal((await call('GET', '/api/alumni')).status, 200);
+});
+
+test('akun untuk seluruh alumni + masuk memakai Nomor ID RP', async () => {
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const us = (await call('GET', '/api/users')).body.rows; const withNo = us.filter((u) => u.member_no);
+  const M = require('../server/members'); assert.equal(M.REGISTRY.length, 186);
+  const have = new Set(withNo.map((u) => u.member_no)); const miss = M.REGISTRY.filter((r) => !have.has(r.id)); assert.ok(miss.length <= 1, 'semua anggota registri punya akun (kecuali yang dikosongkan tes): ' + miss.map((x) => x.id));
+  assert.equal(new Set(us.map((u) => u.username)).size, us.length, 'username unik');
+  const alum = us.find((u) => u.member_no === 'HDLRP2224'); assert.equal(alum.name, 'Zulfa Salsabila Khaer'); assert.equal(alum.username, 'zulfasalsabilakhaer'); assert.equal(alum.role, 'viewer');
+  // masuk: username, Nomor ID (huruf besar/kecil), sandi salah
+  const login = (id, pw = 'bertumbuh') => call('POST', '/api/auth/login', { username: id, password: pw });
+  let r = await login('zulfasalsabilakhaer'); assert.equal(r.status, 200); assert.equal(r.body.user.must_change_password, true); assert.equal(r.body.user.member_no, 'HDLRP2224');
+  r = await login('HDLRP2224'); assert.equal(r.status, 200); assert.equal(r.body.user.username, 'zulfasalsabilakhaer');
+  r = await login('hdlrp2224'); assert.equal(r.status, 200, 'Nomor ID tidak peka huruf besar-kecil');
+  assert.equal((await login('HDLRP2224', 'salah')).status, 401); assert.equal((await login('HDLRP9999')).status, 401);
+  // akun lama tetap bisa masuk dengan username maupun Nomor ID
+  assert.equal((await login('devipermatasari')).status, 200); assert.equal((await login('HDLRP2520')).body.user.username, 'devipermatasari');
 });

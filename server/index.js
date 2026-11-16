@@ -54,11 +54,12 @@ api.use(require('./google')({ secret: SECRET, startSession }));
 api.post('/auth/login', async (req, res) => {
   const username = str(req.body.username, 60).toLowerCase(); const key = ip(req) + '|' + username; const f = fails.get(key);
   if (f && f.n >= 5 && Date.now() - f.t < 15 * 60e3) return res.status(429).json({ error: 'Terlalu banyak percobaan gagal. Coba lagi dalam 15 menit.' });
-  const u = await q1('SELECT * FROM users WHERE username=? AND active=1', username);
+  // masuk dengan username ATAU Nomor ID RP (mis. HDLRP2005)
+  const u = await q1('SELECT * FROM users WHERE (username=? OR member_no=?) AND active=1', username, username.toUpperCase());
   if (!u || !bcrypt.compareSync(String(req.body.password || ''), u.password_hash)) {
     fails.set(key, { n: (f && Date.now() - f.t < 15 * 60e3 ? f.n : 0) + 1, t: Date.now() });
     await audit({ username }, 'LOGIN_GAGAL', 'user', username, null, ip(req));
-    return res.status(401).json({ error: 'Username atau kata sandi salah' });
+    return res.status(401).json({ error: 'Username / Nomor ID atau kata sandi salah' });
   }
   fails.delete(key);
   startSession(req, res, u);
