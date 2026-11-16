@@ -22,14 +22,15 @@ const mitraItem = ([name, file]) => (name === 'pln'
   ? '<li class="mq-item dinas"><img src="/img/mitra/lampung-prov.png" alt="Lambang Provinsi Lampung"><div class="dinas-t"><span>Dinas Ketahanan Pangan</span><span>Tanaman Pangan dan Hortikultura</span><span class="p">Provinsi Lampung</span></div></li>'
   : `<li class="mq-item"><img src="/img/mitra/${file}" alt="${esc(name)}"></li>`);
 /* kontak Ruang Pangan */
-const MAPS_URL = 'https://maps.app.goo.gl/RR61e4DrHBcgHjCK7';
-const MAPS_EMBED = 'https://www.google.com/maps?q=Ruang+Pangan+Lampung&output=embed';
+const MAPS_URL = 'https://maps.app.goo.gl/tsnvufd17X3v1RKb6'; // lokasi Yayasan Harmoni Dampak Lestari Indonesia
+const MAPS_EMBED = 'https://www.google.com/maps?q=Yayasan+Harmoni+Dampak+Lestari+Indonesia&output=embed';
+const WA_LOGO = '<img class="wa-logo" src="/img/whatsapp.png" alt="" width="24" height="24">';
 const CP = { nama: 'Devi Permatasari', jabatan: 'Vice President Public Relation Ruang Pangan', tampil: '0853-6996-5896', wa: '6285369965896' };
 const KONTAK = [
   ['mail', 'mail', 'Email', 'ruangpangan@gmail.com', 'mailto:ruangpangan@gmail.com'],
   ['instagram', 'instagram', 'Instagram', '@ruangpangan.id', 'https://www.instagram.com/ruangpangan.id'],
   ['tiktok', 'tiktok', 'TikTok', '@ruangpangan', 'https://www.tiktok.com/@ruangpangan'],
-  ['linkedin', 'linkedin', 'LinkedIn', 'Yayasan Harmoni Dampak Lestari Indonesia', 'https://www.linkedin.com/search/results/companies/?keywords=Yayasan%20Harmoni%20Dampak%20Lestari%20Indonesia'],
+  ['linkedin', 'linkedin', 'LinkedIn', 'Yayasan Harmoni Dampak Lestari Indonesia', 'https://www.linkedin.com/company/83349991'],
 ];
 const label = (t) => `<div class="lp-k">${esc(t)}</div>`;
 
@@ -54,7 +55,7 @@ export async function landing(app, { onLogin }) {
       <div class="lp-mitra"><div class="lp-mnum"><div class="lp-bignum">${esc(h.hist_partners || '')}</div><div class="lp-bigl">mitra kolaborasi</div></div>
         <div class="lp-mtext"><p>Ruang Pangan bekerja sama dengan bisnis pangan seperti bakery, restoran, hotel, dan ritel untuk menyalurkan makanan berlebih secara rutin kepada penerima manfaat, contohnya Holland Bakery.</p>${chips ? `<div class="lp-chips">${chips}</div>` : ''}</div></div>
       <div class="lp-join">${JOIN.map(([ic, no, t, dsc, li]) => `<article class="lp-card"><div class="lp-cardtop"><span class="lp-ico">${icon(ic)}</span><span class="lp-no">${no}</span></div><h3>${esc(t)}</h3><p>${esc(dsc)}</p><div class="lp-bar"></div><ul>${li.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></article>`).join('')}</div>
-      <div class="lp-wa"><p>Tertarik berkolaborasi atau punya pertanyaan? Hubungi kami langsung.</p><button class="btn lp-wabtn" type="button" id="wa-open">${icon('whatsapp')} Hubungi melalui WhatsApp</button></div></div></section>
+      <div class="lp-wa"><p>Tertarik berkolaborasi atau punya pertanyaan? Hubungi kami langsung.</p><button class="btn lp-wabtn" type="button" id="wa-open">${WA_LOGO} Hubungi melalui WhatsApp</button></div></div></section>
 
     <section id="mitra-utama" class="lp-sec"><div class="lp-w"><div class="lp-mqhead"><div><h2>Mitra Utama Ruang Pangan</h2></div></div></div>
       <div class="mq-wrap"><button class="mq-btn prev" id="mq-prev" type="button" aria-label="Lihat logo sebelumnya">${icon('chevleft')}</button><button class="mq-btn next" id="mq-next" type="button" aria-label="Percepat pergerakan logo">${icon('chevright')}</button>
@@ -104,8 +105,8 @@ export async function landing(app, { onLogin }) {
   { // kartu kontak WhatsApp (modal)
     const open = () => {
       const o = document.createElement('div'); o.className = 'lp-modal'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'Kontak WhatsApp');
-      o.innerHTML = `<div class="lp-mcard"><button class="lp-mx" type="button" aria-label="Tutup">${icon('x')}</button><div class="lp-mwa">${icon('whatsapp')}</div><div class="lp-mk">Kontak WhatsApp</div><h3>${esc(CP.nama)}</h3><div class="lp-mj">${esc(CP.jabatan)}</div>
-        <div class="lp-mnr"><span>Nomor WhatsApp</span><b>${esc(CP.tampil)}</b></div><a class="btn lp-mgo" href="https://wa.me/${CP.wa}?text=${encodeURIComponent('Halo Kak Devi, saya tertarik menjadi mitra Ruang Pangan.')}" target="_blank" rel="noopener noreferrer">${icon('whatsapp')} Chat sekarang</a></div>`;
+      o.innerHTML = `<div class="lp-mcard"><button class="lp-mx" type="button" aria-label="Tutup">${icon('x')}</button><div class="lp-mwa"><img src="/img/whatsapp.png" alt="WhatsApp" width="72" height="72"></div><div class="lp-mk">Kontak WhatsApp</div><h3>${esc(CP.nama)}</h3><div class="lp-mj">${esc(CP.jabatan)}</div>
+        <div class="lp-mnr"><span>Nomor WhatsApp</span><b>${esc(CP.tampil)}</b></div><a class="btn lp-mgo" href="https://wa.me/${CP.wa}?text=${encodeURIComponent('Halo Kak Devi, saya tertarik menjadi mitra Ruang Pangan.')}" target="_blank" rel="noopener noreferrer">${WA_LOGO} Chat sekarang</a></div>`;
       const close = () => { o.remove(); document.removeEventListener('keydown', esc_); btn?.focus(); };
       const esc_ = (e) => { if (e.key === 'Escape') close(); };
       o.addEventListener('click', (e) => { if (e.target === o || e.target.closest('.lp-mx')) close(); });
