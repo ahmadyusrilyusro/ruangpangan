@@ -106,3 +106,11 @@ test/    api.test.js
 - **Profil**: semua isian wajib kecuali TikTok dan section Pekerjaan (foto formal dan foto seremoni sama-sama wajib). Bar kelengkapan hanya menghitung isian wajib.
 - **Pemantauan kelengkapan** (admin): Pengaturan → *Kelengkapan Profil*; daftar status (Lengkap / Belum lengkap / Belum mulai), isian wajib yang masih kosong, filter, dan ekspor Excel/CSV (`GET /api/profile-progress`).
 - **Kepengurusan** (dulu "angkatan"): Identitas memuat Nomor ID serta Kepengurusan Awal Bergabung dan Saat Ini Aktif (urut Perdana, Bhavana, Naladhipa, Mahavira, Ghamakarta, Saivara, Aksanara). Section Peran otomatis membuat satu subsection "Kepengurusan <nama>" untuk setiap kepengurusan dari awal sampai aktif; tiap subsection wajib diisi (organisasi, department, posisi, team sesuai aturan). Sebutan posisi memakai kepengurusan aktif. Data lama dinaikkan otomatis saat dibaca.
+
+## Struktur menu (sidebar)
+- Homepage, Dashboard.
+- **Berdampak**: Terima & Distribusi, Manajemen Stok, Direktori Mitra.
+- **Bertumbuh**: Direktori Dokumen dan Aset, Struktur Organisasi, Direktori Alumni.
+- **Agenda** (project, event, jadwal kegiatan) tidak ada di sidebar; dibuka dari Homepage (Agenda Terdekat dan kartu Akses Cepat). Dua agenda contoh dibuat sekali saat pertama dijalankan (`SEED_SAMPLE_AGENDA=0` menonaktifkannya).
+- **Direktori Mitra** punya 8 sub-halaman: Pemerintah, Asosiasi dan Jejaring Kelembagaan, Perusahaan (Korporasi / SME), Donatur Pangan, Organisasi dan Komunitas, Media dan Publikasi, Akademik dan Penelitian, Penerima Manfaat (Panti Asuhan / Area Distribusi / Perkumpulan atau Organisasi). Mitra lama otomatis menjadi Donatur Pangan; kategori penerima manfaat lama dipetakan ke tiga kategori baru.
+- **Direktori Dokumen dan Aset**: sub-halaman Dokumen (dulu Prosedur) dan Aset. Dashboard menghitung "Project dijalankan" dari project berstatus Berjalan atau Selesai.

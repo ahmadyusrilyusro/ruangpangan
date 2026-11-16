@@ -148,6 +148,11 @@ const ready = () => readyP || (readyP = (async () => {
   await base.query('ALTER TABLE partners ADD COLUMN IF NOT EXISTS logo_url TEXT');
   for (const t of ['incoming', 'distributions']) await base.query(`ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS drive_url TEXT`);
   await base.query('ALTER TABLE distributions ADD COLUMN IF NOT EXISTS portions INTEGER');
+  /* jenis mitra (8 sub-halaman Direktori Mitra): mitra lama = Donatur Pangan; kategori penerima manfaat disederhanakan menjadi 3 */
+  await base.query("ALTER TABLE partners ADD COLUMN IF NOT EXISTS mitra_type TEXT NOT NULL DEFAULT 'Mitra Donatur Pangan'");
+  await base.query('ALTER TABLE partners ADD COLUMN IF NOT EXISTS mitra_sub TEXT');
+  await base.query("UPDATE beneficiaries SET category='Perkumpulan atau Organisasi' WHERE category IN ('Organisasi Masyarakat','Lembaga Sosial','Shelter')");
+  await base.query("UPDATE beneficiaries SET category='Area Distribusi' WHERE category IN ('Masyarakat Prasejahtera','Masyarakat Umum','Lainnya')");
   await base.query('CREATE UNIQUE INDEX IF NOT EXISTS ux_users_email ON users(lower(email)) WHERE email IS NOT NULL');
   for (const f of inits) await f();
 })());

@@ -24,30 +24,30 @@ const actions = (id) => `<div class="acts"><button class="ib" data-act="view" ti
 const head = (title, sub, btn) => `<div class="pagehead"><div><h2>${title}</h2><p>${sub}</p></div><div class="sp"></div>${btn}</div>`;
 
 /* ---------------- Mitra ---------------- */
-export async function partners(el) {
-  const C = state.C; const form = (v = {}) => `<div class="fgrid">
-    ${field('Nama mitra', inp('name', { req: 1, max: 150 }), { req: 1, cls: 'full' })}${field('Kategori industri', sel('industry', C.INDUSTRIES, { req: 1, ph: 'Pilih…' }), { req: 1 })}${field('Status kemitraan', sel('status', ['Aktif', 'Nonaktif']))}
+/* satu halaman per jenis mitra (Pemerintah, Asosiasi, Perusahaan, Donatur Pangan, Organisasi, Media, Akademik) */
+export const partnersOf = (type) => async function (el) {
+  const C = state.C; const subs = C.MITRA_SUBS?.[type]; const donor = type === 'Mitra Donatur Pangan'; const form = (v = {}) => `<div class="fgrid">
+    ${field('Nama mitra', inp('name', { req: 1, max: 150 }), { req: 1, cls: 'full' })}${subs ? field('Sub-jenis', sel('mitra_sub', subs, { req: 1, ph: 'Pilih…' }), { req: 1 }) : ''}${donor ? field('Kategori industri', sel('industry', C.INDUSTRIES, { req: 1, ph: 'Pilih…' }), { req: 1 }) : ''}${field('Status kemitraan', sel('status', ['Aktif', 'Nonaktif']))}
     ${field('Narahubung', inp('contact_person'))}${field('Nomor telepon', inp('phone', { type: 'tel', max: 30 }))}${field('Email', inp('email', { type: 'email' }))}${field('Tanggal mulai kemitraan', inp('start_date', { type: 'date' }))}
     ${field('Alamat lengkap', inp('address', { req: 1, max: 300 }), { req: 1, cls: 'full' })}${field('Kota/Kabupaten', inp('city', { req: 1, list: 'cities' }), { req: 1 })}${field('Logo mitra (tautan gambar https, opsional)', inp('logo_url', { type: 'url', max: 500, ph: 'https://…' }), { cls: 'full' })}
     <div class="full"><label class="chk"><input type="checkbox" name="public_display"> Tampilkan di landing page (halaman publik) sebagai mitra kolaborasi</label><div class="hint">Pastikan mitra sudah menyetujui namanya ditampilkan.</div></div>
     ${field('Catatan tambahan', area('notes'), { cls: 'full' })}</div>`;
-  const edit = (r, reload) => formModal({ title: r ? 'Ubah Mitra' : 'Tambah Mitra', html: form(), values: r ? r : { status: 'Aktif' }, onSave: async (v, key) => { r ? await api('/partners/' + r.id, { method: 'PUT', body: v }) : await api('/partners', { method: 'POST', body: v, key }); toast('Data mitra tersimpan'); lookups(true); reload(); } });
+  const edit = (r, reload) => formModal({ title: r ? `Ubah ${type}` : `Tambah ${type}`, html: form(), values: r ? r : { status: 'Aktif' }, onSave: async (v, key) => { v = { ...v, mitra_type: type }; r ? await api('/partners/' + r.id, { method: 'PUT', body: v }) : await api('/partners', { method: 'POST', body: v, key }); toast('Data mitra tersimpan'); lookups(true); reload(); } });
   const view = async (r, reload) => {
     const d = await api('/partners/' + r.id);
-    const m = modal(d.name, `<div class="chips mb">${badge(d.status)}<span class="badge b-gray">${esc(d.code)}</span></div>${kv([['Kategori industri', esc(d.industry)], ['Narahubung', esc(d.contact_person)], ['Telepon', esc(d.phone)], ['Email', esc(d.email)], ['Alamat', esc(d.address) + ', ' + esc(d.city)], ['Mulai kemitraan', fmtDate(d.start_date)], ['Catatan', esc(d.notes)]])}
-      <div class="grid g2 mt"><div class="card stat"><div><div class="lb">Total transaksi penerimaan</div><div class="v">${fmtNum(d.totals.trx)}</div></div></div><div class="card stat gold"><div><div class="lb">Total diselamatkan (lulus inspeksi)</div><div class="v">${fmtKg(d.totals.kg)}</div></div></div></div>
-      <h3 class="mt">Riwayat Kontribusi</h3><div class="card flush"><div class="table-wrap">${d.history.length ? `<table class="t"><thead><tr><th>ID</th><th>Waktu</th><th>Makanan</th><th class="n">Jumlah</th><th class="n">Berat</th><th>Inspeksi</th></tr></thead><tbody>${d.history.map((h) => `<tr><td>${esc(h.code)}${h.status === 'Dibatalkan' ? ' ' + badge('Dibatalkan') : ''}</td><td>${fmtDT(h.received_at)}</td><td>${esc(h.food)}</td><td class="n">${fmtNum(h.qty)} ${esc(h.unit)}</td><td class="n">${h.kg != null ? fmtKg(h.kg) : '–'}</td><td>${badge(h.inspection)}</td></tr>`).join('')}</tbody></table>` : empty('Belum ada kontribusi', 'Mitra ini belum tercatat memberikan surplus.')}</div></div>`,
+    const m = modal(d.name, `<div class="chips mb">${badge(d.status)}<span class="badge b-gray">${esc(d.code)}</span></div>${kv([['Jenis mitra', esc(d.mitra_type)], ...(d.mitra_sub ? [['Sub-jenis', esc(d.mitra_sub)]] : []), ...(d.industry ? [['Kategori industri', esc(d.industry)]] : []), ['Narahubung', esc(d.contact_person)], ['Telepon', esc(d.phone)], ['Email', esc(d.email)], ['Alamat', esc(d.address) + ', ' + esc(d.city)], ['Mulai kemitraan', fmtDate(d.start_date)], ['Catatan', esc(d.notes)]])}
+      ${donor || d.totals.trx ? `      <div class="grid g2 mt"><div class="card stat"><div><div class="lb">Total transaksi penerimaan</div><div class="v">${fmtNum(d.totals.trx)}</div></div></div><div class="card stat gold"><div><div class="lb">Total diselamatkan (lulus inspeksi)</div><div class="v">${fmtKg(d.totals.kg)}</div></div></div></div>
+      <h3 class="mt">Riwayat Kontribusi</h3><div class="card flush"><div class="table-wrap">${d.history.length ? `<table class="t"><thead><tr><th>ID</th><th>Waktu</th><th>Makanan</th><th class="n">Jumlah</th><th class="n">Berat</th><th>Inspeksi</th></tr></thead><tbody>${d.history.map((h) => `<tr><td>${esc(h.code)}${h.status === 'Dibatalkan' ? ' ' + badge('Dibatalkan') : ''}</td><td>${fmtDT(h.received_at)}</td><td>${esc(h.food)}</td><td class="n">${fmtNum(h.qty)} ${esc(h.unit)}</td><td class="n">${h.kg != null ? fmtKg(h.kg) : '–'}</td><td>${badge(h.inspection)}</td></tr>`).join('')}</tbody></table>` : empty('Belum ada kontribusi', 'Mitra ini belum tercatat memberikan surplus.')}</div></div>` : ''}`,
       { size: 'wide', footer: `<button class="btn ghost" data-close>Tutup</button>${can('admin') ? '<button class="btn" id="ed">Ubah</button>' : ''}` });
     m.el.querySelector('#ed')?.addEventListener('click', () => { m.close(); edit(d, reload); });
   };
-  el.innerHTML = head('Direktori Mitra', 'Mitra industri pangan penyedia surplus makanan.', can('admin') ? `<button class="btn" id="add">${icon('plus')} Tambah Mitra</button>` : '');
+  el.innerHTML = head(esc(type), subs ? `Dikelompokkan menjadi ${subs.join(' dan ')}.` : 'Daftar mitra pada kategori ini.', can('admin') ? `<button class="btn" id="add">${icon('plus')} Tambah Mitra</button>` : '');
   const box = document.createElement('div'); el.append(box);
-  const lp = listPage(box, { endpoint: '/partners', searchPlaceholder: 'Cari nama, ID, narahubung, kota…',
-    filters: [{ key: 'industry', label: 'Industri', options: C.INDUSTRIES }, { key: 'status', label: 'Status', options: ['Aktif', 'Nonaktif'] }],
+  const lp = listPage(box, { endpoint: '/partners', initial: { type }, searchPlaceholder: 'Cari nama, ID, narahubung, kota…', filters: [],
     columns: [{ label: 'ID', render: (r) => `<span class="muted nowrap">${esc(r.code)}</span>` }, { label: 'Nama Mitra', render: (r) => `<a class="lnk" data-act="view">${esc(r.name)}</a><div class="small muted">${esc(r.city)}</div>` },
-      { label: 'Industri', render: (r) => esc(r.industry) }, { label: 'Narahubung', render: (r) => `${esc(r.contact_person) || '–'}<div class="small muted">${esc(r.phone)}</div>` },
-      { label: 'Transaksi', cls: 'n', render: (r) => fmtNum(r.trx) }, { label: 'Total (kg)', cls: 'n', render: (r) => fmtNum(r.total_kg || 0) }, { label: 'Status', render: (r) => badge(r.status) }, { label: '', render: actions }],
-    empty: (f) => (f ? empty('Tidak ditemukan', 'Coba ubah kata kunci atau filter.') : empty('Belum ada mitra', 'Tambahkan mitra industri pangan pertama Anda.', can('admin') ? '<button class="btn" data-addb>Tambah Mitra</button>' : '')),
+      ...(subs ? [{ label: 'Sub-jenis', render: (r) => esc(r.mitra_sub) || '–' }] : []), ...(donor ? [{ label: 'Industri', render: (r) => esc(r.industry) || '–' }] : []), { label: 'Narahubung', render: (r) => `${esc(r.contact_person) || '–'}<div class="small muted">${esc(r.phone)}</div>` },
+      ...(donor ? [{ label: 'Transaksi', cls: 'n', render: (r) => fmtNum(r.trx) }, { label: 'Total (kg)', cls: 'n', render: (r) => fmtNum(r.total_kg || 0) }] : []), { label: 'Status', render: (r) => badge(r.status) }, { label: '', render: actions }],
+    empty: (f) => (f ? empty('Tidak ditemukan', 'Coba ubah kata kunci atau filter.') : empty(`Belum ada ${type}`, 'Tambahkan mitra pertama pada kategori ini.', can('admin') ? '<button class="btn" data-addb>Tambah Mitra</button>' : '')),
     onAction: (a, r, reload) => (a === 'edit' ? edit(r, reload) : view(r, reload)) });
   const add = () => edit(null, lp.reload); el.querySelector('#add')?.addEventListener('click', add); box.addEventListener('click', (e) => e.target.closest('[data-addb]') && add());
 }
@@ -55,7 +55,7 @@ export async function partners(el) {
 /* ---------------- Penerima Manfaat ---------------- */
 export async function beneficiaries(el) {
   const C = state.C; const form = () => `<div class="fgrid">
-    ${field('Nama penerima manfaat', inp('name', { req: 1, max: 150 }), { req: 1, cls: 'full' })}${field('Kategori', sel('category', C.BEN_CATEGORIES, { req: 1, ph: 'Pilih…' }), { req: 1 })}${field('Status', sel('status', ['Aktif', 'Nonaktif']))}
+    ${field('Nama penerima manfaat', inp('name', { req: 1, max: 150 }), { req: 1, cls: 'full' })}${field('Sub-jenis', sel('category', C.BEN_CATEGORIES, { req: 1, ph: 'Pilih…' }), { req: 1 })}${field('Status', sel('status', ['Aktif', 'Nonaktif']))}
     ${field('Narahubung', inp('contact_person'))}${field('Nomor telepon', inp('phone', { type: 'tel', max: 30 }))}${field('Alamat', inp('address', { req: 1, max: 300 }), { req: 1, cls: 'full' })}${field('Kota/Kabupaten', inp('city', { req: 1, list: 'cities' }), { req: 1 })}
     ${field('Tanggal registrasi', inp('reg_date', { type: 'date' }))}${field('Estimasi jumlah penerima manfaat', inp('est_people', { type: 'number', min: 0, req: 1 }), { req: 1, hint: 'Perkiraan jumlah individu di lembaga/komunitas ini.' })}
     ${field('Jumlah terverifikasi (opsional)', inp('verified_people', { type: 'number', min: 0 }), { hint: 'Isi bila ada data individu unik yang sudah diverifikasi.' })}${field('Catatan tambahan', area('notes'), { cls: 'full' })}</div>`;
@@ -68,12 +68,11 @@ export async function beneficiaries(el) {
       { size: 'wide', footer: `<button class="btn ghost" data-close>Tutup</button>${can('admin') ? '<button class="btn" id="ed">Ubah</button>' : ''}` });
     m.el.querySelector('#ed')?.addEventListener('click', () => { m.close(); edit(d, reload); });
   };
-  el.innerHTML = head('Direktori Penerima Manfaat', 'Lembaga, komunitas, dan individu penerima distribusi makanan.', can('admin') ? `<button class="btn" id="add">${icon('plus')} Tambah Penerima</button>` : '');
+  el.innerHTML = head('Mitra Penerima Manfaat', 'Panti Asuhan, Area Distribusi, serta Perkumpulan atau Organisasi penerima distribusi makanan.', can('admin') ? `<button class="btn" id="add">${icon('plus')} Tambah Penerima</button>` : '');
   const box = document.createElement('div'); el.append(box);
-  const lp = listPage(box, { endpoint: '/beneficiaries', searchPlaceholder: 'Cari nama, ID, narahubung, kota…',
-    filters: [{ key: 'category', label: 'Kategori', options: C.BEN_CATEGORIES }, { key: 'status', label: 'Status', options: ['Aktif', 'Nonaktif'] }],
+  const lp = listPage(box, { endpoint: '/beneficiaries', searchPlaceholder: 'Cari nama, ID, narahubung, kota, kategori…', filters: [],
     columns: [{ label: 'ID', render: (r) => `<span class="muted nowrap">${esc(r.code)}</span>` }, { label: 'Nama', render: (r) => `<a class="lnk" data-act="view">${esc(r.name)}</a><div class="small muted">${esc(r.city)}</div>` },
-      { label: 'Kategori', render: (r) => esc(r.category) }, { label: 'Narahubung', render: (r) => `${esc(r.contact_person) || '–'}<div class="small muted">${esc(r.phone)}</div>` }, { label: 'Est. Orang', cls: 'n', render: (r) => fmtNum(r.est_people) },
+      { label: 'Sub-jenis', render: (r) => esc(r.category) }, { label: 'Narahubung', render: (r) => `${esc(r.contact_person) || '–'}<div class="small muted">${esc(r.phone)}</div>` }, { label: 'Est. Orang', cls: 'n', render: (r) => fmtNum(r.est_people) },
       { label: 'Diterima (kg)', cls: 'n', render: (r) => fmtNum(r.total_kg || 0) }, { label: 'Status', render: (r) => badge(r.status) }, { label: '', render: actions }],
     empty: (f) => (f ? empty('Tidak ditemukan', 'Coba ubah kata kunci atau filter.') : empty('Belum ada penerima manfaat', 'Daftarkan lembaga atau komunitas penerima pertama.', can('admin') ? '<button class="btn" data-addb>Tambah Penerima</button>' : '')),
     onAction: (a, r, reload) => (a === 'edit' ? edit(r, reload) : view(r, reload)) });
@@ -97,3 +96,5 @@ export async function foods(el) {
     onAction: (a, r, reload) => (a === 'edit' ? edit(r, reload) : view(r, reload)) });
   const add = () => edit(null, lp.reload); el.querySelector('#add')?.addEventListener('click', add); box.addEventListener('click', (e) => e.target.closest('[data-addb]') && add());
 }
+
+export const partners = partnersOf('Mitra Donatur Pangan');

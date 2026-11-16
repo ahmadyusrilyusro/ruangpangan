@@ -12,7 +12,7 @@ const STAT_EVT = ['Direncanakan', 'Selesai', 'Dibatalkan'];
 const OPS = ['admin', 'staff'];
 
 const MODS = {
-  project: { table: 'projects', code: 'PRJ', label: 'Direktori Project', singular: 'Project', write: OPS, search: ['name', 'theme', 'location', 'pic'], order: 'start_date DESC, id DESC',
+  project: { table: 'projects', code: 'PRJ', label: 'Project', singular: 'Project', write: OPS, search: ['name', 'theme', 'location', 'pic'], order: 'start_date DESC, id DESC',
     fields: [T('name', 'Nama project', 'text', { req: 1, max: 150, full: 1 }), T('program', 'Program', 'enum', { opts: ['Food Rescue', 'Food Drive', 'Food Creative Campaign', 'Food Back to Nature', 'Gleaning'] }), T('theme', 'Tema', 'text', { max: 100 }), T('status', 'Status', 'enum', { opts: STAT_PRJ, def: 'Perencanaan', req: 1 }),
       T('start_date', 'Tanggal mulai', 'date', { req: 1 }), T('end_date', 'Tanggal selesai', 'date'), T('location', 'Lokasi', 'text', { max: 200 }), T('pic', 'Penanggung jawab (PIC)', 'text', { max: 100 }),
       T('partner_id', 'Mitra terkait', 'ref', { ref: { mod: 'partners' } }), T('target_beneficiaries', 'Target penerima manfaat', 'int'), T('volunteers_count', 'Jumlah relawan', 'int'), T('description', 'Deskripsi', 'longtext', { full: 1 })],
@@ -22,7 +22,7 @@ const MODS = {
       T('start_at', 'Mulai', 'datetime', { req: 1 }), T('end_at', 'Selesai', 'datetime'), T('location', 'Lokasi', 'text', { max: 200 }), T('pic', 'Penanggung jawab (PIC)', 'text', { max: 100 }),
       T('project_id', 'Project terkait', 'ref', { ref: { mod: 'project' } }), T('description', 'Deskripsi', 'longtext', { full: 1 })],
     list: ['code', 'title', 'activity_type', 'start_at', 'location', 'pic', 'status'], filters: [{ k: 'activity_type' }, { k: 'status' }], when: true },
-  event: { table: 'events', code: 'EVT', label: 'Direktori Event', singular: 'Event', write: OPS, search: ['name', 'location', 'organizer'], order: 'event_date DESC, id DESC',
+  event: { table: 'events', code: 'EVT', label: 'Event', singular: 'Event', write: OPS, search: ['name', 'location', 'organizer'], order: 'event_date DESC, id DESC',
     fields: [T('name', 'Nama event', 'text', { req: 1, max: 150, full: 1 }), T('event_type', 'Jenis event', 'enum', { opts: ['Internal', 'Eksternal', 'Publik', 'Kolaborasi'], req: 1 }), T('status', 'Status', 'enum', { opts: STAT_EVT, def: 'Direncanakan', req: 1 }),
       T('event_date', 'Tanggal', 'date', { req: 1 }), T('end_date', 'Tanggal selesai', 'date'), T('location', 'Lokasi', 'text', { max: 200 }), T('organizer', 'Penyelenggara', 'text', { max: 150 }),
       T('participants', 'Jumlah peserta', 'int'), T('project_id', 'Project terkait', 'ref', { ref: { mod: 'project' } }), T('doc_url', 'Tautan dokumentasi', 'url', { max: 300 }), T('description', 'Deskripsi', 'longtext', { full: 1 })],
@@ -37,11 +37,16 @@ const MODS = {
     fields: [T('period_label', 'Periode kepengurusan', 'text', { req: 1, max: 30, hint: 'mis. 2024–2025' }), T('person_name', 'Nama', 'text', { req: 1, max: 120 }), T('position', 'Jabatan', 'text', { req: 1, max: 120 }), T('division', 'Divisi / bidang', 'text', { max: 100 }),
       T('start_date', 'Tanggal mulai', 'date'), T('end_date', 'Tanggal berakhir', 'date'), T('notes', 'Catatan', 'longtext', { full: 1 })],
     list: ['code', 'period_label', 'person_name', 'position', 'division', 'start_date', 'end_date'], filters: [{ k: 'period_label', distinct: 1 }, { k: 'division', distinct: 1 }] },
-  prosedur: { table: 'procedures', code: 'PRO', label: 'Direktori Prosedur', singular: 'Prosedur', write: ['admin'], search: ['title', 'category', 'owner', 'summary'], order: 'category, title',
-    fields: [T('title', 'Nama prosedur', 'text', { req: 1, max: 150, full: 1 }), T('category', 'Kategori', 'enum', { opts: ['Penerimaan Surplus', 'Distribusi', 'Penyimpanan & Stok', 'Keamanan Pangan', 'Relawan', 'Administrasi', 'Lainnya'], req: 1 }),
+  prosedur: { table: 'procedures', code: 'PRO', label: 'Dokumen', singular: 'Dokumen', write: ['admin'], search: ['title', 'category', 'owner', 'summary'], order: 'category, title',
+    fields: [T('title', 'Nama dokumen', 'text', { req: 1, max: 150, full: 1 }), T('category', 'Kategori', 'enum', { opts: ['Penerimaan Surplus', 'Distribusi', 'Penyimpanan & Stok', 'Keamanan Pangan', 'Relawan', 'Administrasi', 'Legal & Perjanjian', 'Proposal & Laporan', 'Template', 'Lainnya'], req: 1 }),
       T('status', 'Status', 'enum', { opts: ['Draft', 'Berlaku', 'Direvisi', 'Nonaktif'], def: 'Draft', req: 1 }), T('version', 'Versi', 'text', { max: 20, hint: 'mis. 1.0' }), T('effective_date', 'Berlaku sejak', 'date'),
       T('owner', 'Penanggung jawab', 'text', { max: 100 }), T('doc_url', 'Tautan dokumen (Drive)', 'url', { max: 300 }), T('summary', 'Ringkasan / langkah utama', 'longtext', { full: 1 })],
-    list: ['code', 'title', 'category', 'version', 'effective_date', 'owner', 'status', 'doc_url'], filters: [{ k: 'category' }, { k: 'status' }] },
+    list: ['code', 'title', 'category', 'version', 'effective_date', 'owner', 'status', 'doc_url'], filters: [] },
+  aset: { table: 'assets', code: 'AST', label: 'Aset', singular: 'Aset', write: OPS, search: ['name', 'category', 'location', 'pic', 'notes'], order: 'category, name',
+    fields: [T('name', 'Nama aset', 'text', { req: 1, max: 150, full: 1 }), T('category', 'Kategori', 'enum', { opts: ['Elektronik', 'Peralatan Logistik & Dapur', 'Kendaraan', 'Perlengkapan Event', 'Furnitur', 'Media & Branding', 'Lainnya'], req: 1 }),
+      T('condition', 'Kondisi', 'enum', { opts: ['Baik', 'Perlu Perbaikan', 'Rusak', 'Hilang'], def: 'Baik', req: 1 }), T('qty', 'Jumlah', 'int'), T('location', 'Lokasi penyimpanan', 'text', { max: 200 }), T('pic', 'Penanggung jawab', 'text', { max: 100 }),
+      T('acquired_date', 'Tanggal perolehan', 'date'), T('source', 'Sumber perolehan', 'text', { max: 150, hint: 'mis. hibah, pembelian, pinjaman' }), T('doc_url', 'Tautan foto / dokumen (Drive)', 'url', { max: 300 }), T('notes', 'Keterangan', 'longtext', { full: 1 })],
+    list: ['code', 'name', 'category', 'qty', 'condition', 'location', 'pic'], filters: [] },
   alumni: { table: 'alumni', code: 'ALM', label: 'Direktori Alumni', singular: 'Alumni', write: ['admin'], search: ['name', 'division', 'current_job', 'city', 'batch'], order: 'batch DESC, name',
     fields: [T('name', 'Nama', 'text', { req: 1, max: 120 }), T('batch', 'Angkatan', 'text', { max: 30, hint: 'mis. 2022' }), T('division', 'Divisi terakhir', 'text', { max: 100 }), T('last_position', 'Jabatan terakhir', 'text', { max: 120 }),
       T('start_year', 'Tahun bergabung', 'int'), T('end_year', 'Tahun selesai', 'int'), T('current_job', 'Pekerjaan / instansi saat ini', 'text', { max: 200 }), T('city', 'Kota', 'text', { max: 80 }),
@@ -107,6 +112,13 @@ async function seedOrg() {
 }
 onInit(async () => {
   await initTables();
+  /* dua agenda contoh (sekali): satu project dan satu event, agar halaman Agenda dan Homepage langsung terisi */
+  if (process.env.SEED_SAMPLE_AGENDA !== '0' && (await getSettings()).seed_agenda !== '1') {
+    const ts = nowStr();
+    await run('INSERT INTO projects(code,name,program,theme,status,start_date,end_date,location,pic,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', await nextCode('PRJ'), 'Car Free Day Edition', 'Food Creative Campaign', 'Kampanye pangan di Car Free Day', 'Perencanaan', '2026-12-06', '2026-12-06', 'Bandar Lampung', 'Tim Social Impact', 'Contoh agenda: kampanye penyelamatan pangan dan ajakan relawan di area Car Free Day.', ts, ts);
+    await run('INSERT INTO events(code,name,event_type,status,event_date,location,organizer,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)', await nextCode('EVT'), 'Aksanara One Fine Day', 'Internal', 'Direncanakan', '2026-12-13', 'Bandar Lampung', 'Pengurus Ruang Pangan Aksanara', 'Contoh agenda: hari kebersamaan seluruh pengurus dan relawan Ruang Pangan Aksanara.', ts, ts);
+    await setSetting('seed_agenda', '1');
+  }
   await tx(seedOrg);
   await tx(async () => { // migrasi satu kali: jabatan Yayasan versi lama → kelompok Pembina/Pengawas/Pengurus + anggota pengurus
     if (!await q1("SELECT 1 FROM org_members WHERE org='Yayasan' LIMIT 1") || await q1("SELECT 1 FROM org_members WHERE org='Yayasan' AND position='Anggota Pembina'")) return;

@@ -8,7 +8,11 @@ const bad = (m) => new HttpError(400, m);
 
 const C = {
   INDUSTRIES: ['Hotel', 'Restoran / Kafe', 'Toko Roti / Bakery', 'Supermarket / Retail', 'Katering', 'Produsen Makanan & Minuman', 'Pasar / Distributor', 'Lainnya'],
-  BEN_CATEGORIES: ['Panti Asuhan', 'Organisasi Masyarakat', 'Shelter', 'Lembaga Sosial', 'Masyarakat Prasejahtera', 'Masyarakat Umum', 'Lainnya'],
+  // Mitra Penerima Manfaat (sub-jenis)
+  BEN_CATEGORIES: ['Panti Asuhan', 'Area Distribusi', 'Perkumpulan atau Organisasi'],
+  // Jenis Mitra Ruang Pangan (Mitra Penerima Manfaat memakai tabel penerima manfaat tersendiri)
+  MITRA_TYPES: ['Mitra Pemerintah', 'Mitra Asosiasi dan Jejaring Kelembagaan', 'Mitra Perusahaan', 'Mitra Donatur Pangan', 'Mitra Organisasi dan Komunitas', 'Mitra Media dan Publikasi', 'Mitra Akademik dan Penelitian'],
+  MITRA_SUBS: { 'Mitra Perusahaan': ['Korporasi', 'SME'] },
   FOOD_CATEGORIES: ['Makanan Siap Santap', 'Roti dan Kue', 'Buah-buahan', 'Sayuran', 'Makanan Kemasan', 'Camilan', 'Minuman', 'Produk Makanan Lainnya'],
   UNITS: ['kg', 'gram', 'pcs', 'box', 'pack', 'porsi', 'liter', 'botol', 'karung', 'ikat'],
   CONDITIONS: ['Sangat Baik', 'Baik', 'Cukup', 'Perlu Segera Dibagikan', 'Kurang Layak'],

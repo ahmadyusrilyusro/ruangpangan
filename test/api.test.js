@@ -1,7 +1,7 @@
 'use strict';
 const os = require('os'), fs = require('fs'), path = require('path');
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-'));
-process.env.ADMIN_PASSWORD = 'rahasia123';
+process.env.ADMIN_PASSWORD = 'rahasia123'; process.env.SEED_SAMPLE_AGENDA = '0'; // dua agenda contoh diuji terpisah
 const test = require('node:test'); const assert = require('node:assert');
 const app = require('../server/index.js');
 let base, cookie = '';
@@ -154,10 +154,10 @@ test('dashboard kumulatif: rekap resmi + transaksi sesudah tanggal batas', async
 
 test('modul direktori: CRUD, validasi, RBAC, siklus struktur, project masuk dashboard', async () => {
   await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
-  const meta = (await call('GET', '/api/dir/meta')).body; assert.deepEqual(Object.keys(meta).sort(), ['alumni', 'event', 'jadwal', 'kepengurusan', 'project', 'prosedur', 'struktur']);
+  const meta = (await call('GET', '/api/dir/meta')).body; assert.deepEqual(Object.keys(meta).sort(), ['alumni', 'aset', 'event', 'jadwal', 'kepengurusan', 'project', 'prosedur', 'struktur']);
   assert.equal((await call('POST', '/api/dir/project', { name: 'X' })).status, 400, 'tanggal mulai wajib');
   assert.equal((await call('POST', '/api/dir/project', { name: 'X', start_date: '2026-12-02', end_date: '2026-12-01' })).status, 400);
-  const p = await call('POST', '/api/dir/project', { name: 'Bagi Pangan Desember', theme: 'Food Rescue', start_date: '2026-12-01', pic: 'Rina', partner_id: ctx.partner }); assert.equal(p.status, 201); assert.match(p.body.code, /^PRJ-\d{4}$/);
+  const p = await call('POST', '/api/dir/project', { name: 'Bagi Pangan Desember', theme: 'Food Rescue', status: 'Berjalan', start_date: '2026-12-01', pic: 'Rina', partner_id: ctx.partner }); assert.equal(p.status, 201); assert.match(p.body.code, /^PRJ-\d{4}$/);
   assert.equal((await call('POST', '/api/dir/project', { name: 'Y', start_date: '2026-12-01', partner_id: 99999 })).status, 400, 'ref harus ada');
   const c = (await call('GET', '/api/dashboard?range=year')).body.cumulative; assert.equal(c.live.projects, 1); assert.equal(c.projects.value, 2001);
   const j = await call('POST', '/api/dir/jadwal', { title: 'Rapat', activity_type: 'Rapat', start_at: '2099-01-01T10:00', project_id: p.body.id }); assert.equal(j.status, 201);
@@ -423,4 +423,30 @@ test('peran per kepengurusan: rentang awal–aktif, urutan, wajib lengkap, kompa
   // data lama (angkatan_*, satu peran) tetap terbaca
   const legacy = await call('PUT', '/api/profile', { ...F, kepengurusan: undefined, identity: { ...F.identity, kepengurusan_awal: undefined, kepengurusan_aktif: undefined, angkatan_awal: 'Aksanara', angkatan_aktif: 'Aksanara' }, peran: { organisasi: 'Ruang Pangan', department: 'Executive', posisi: 'President' } });
   assert.equal(legacy.status, 200); assert.equal(legacy.body.profile.identity.kepengurusan_aktif, 'Aksanara'); assert.equal(legacy.body.profile.kepengurusan[0].posisi, 'President');
+});
+
+test('direktori mitra: 7 jenis mitra + sub-jenis, penerima manfaat 3 kategori, filter jenis', async () => {
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const C = (await call('GET', '/api/lookups')).body.constants; assert.equal(C.MITRA_TYPES.length, 7); assert.deepEqual(C.BEN_CATEGORIES, ['Panti Asuhan', 'Area Distribusi', 'Perkumpulan atau Organisasi']);
+  const mk = (o) => call('POST', '/api/partners', { name: 'Mitra X', address: 'Jl. A', city: 'Metro', ...o });
+  const gov = await mk({ name: 'Badan Pangan Nasional', mitra_type: 'Mitra Pemerintah' }); assert.equal(gov.status, 201, 'industri tidak wajib selain donatur');
+  assert.equal((await mk({ mitra_type: 'Mitra Donatur Pangan' })).status, 400, 'donatur wajib kategori industri'); assert.equal((await mk({ mitra_type: 'Mitra Donatur Pangan', industry: 'Toko Roti / Bakery', name: 'Holland Bakery' })).status, 201);
+  assert.equal((await mk({ mitra_type: 'Mitra Perusahaan' })).status, 400, 'Mitra Perusahaan wajib Korporasi/SME'); assert.equal((await mk({ mitra_type: 'Mitra Perusahaan', mitra_sub: 'Koperasi' })).status, 400);
+  assert.equal((await mk({ name: 'PLN', mitra_type: 'Mitra Perusahaan', mitra_sub: 'Korporasi' })).status, 201); assert.equal((await mk({ name: 'Percetakan Maju', mitra_type: 'Mitra Perusahaan', mitra_sub: 'SME' })).status, 201);
+  assert.equal((await mk({ mitra_type: 'Mitra Pemerintah', mitra_sub: 'SME', name: 'Dinas' })).status, 201); assert.equal((await mk({ mitra_type: 'Mitra Penerima Manfaat' })).status, 400, 'penerima manfaat punya tabel sendiri');
+  const corp = (await call('GET', '/api/partners?type=Mitra Perusahaan')).body; assert.equal(corp.total, 2); assert.deepEqual(corp.rows.map((r) => r.mitra_sub).sort(), ['Korporasi', 'SME']);
+  assert.equal((await call('GET', '/api/partners?type=Mitra Perusahaan&q=SME')).body.total, 1, 'search juga mencari sub-jenis'); assert.equal((await call('GET', '/api/partners?type=Mitra Pemerintah')).body.rows.find((r) => r.name === 'Dinas').mitra_sub, null, 'sub dibuang bila jenis tak punya sub');
+  assert.ok((await call('GET', '/api/partners?type=Mitra Donatur Pangan')).body.rows.some((r) => r.name === 'Hotel A'), 'mitra lama = donatur pangan');
+  for (const cat of ['Area Distribusi', 'Perkumpulan atau Organisasi']) assert.equal((await call('POST', '/api/beneficiaries', { name: 'Penerima ' + cat, category: cat, address: 'Jl. Z', city: 'Metro', est_people: 10 })).status, 201);
+  assert.equal((await call('POST', '/api/beneficiaries', { name: 'Lama', category: 'Shelter', address: 'Jl. Z', city: 'Metro', est_people: 10 })).status, 400, 'kategori lama ditolak');
+});
+
+test('dokumen dan aset: dua sub-halaman, tanpa filter; aset CRUD', async () => {
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const meta = (await call('GET', '/api/dir/meta')).body; assert.equal(meta.prosedur.label, 'Dokumen'); assert.equal(meta.aset.label, 'Aset'); assert.deepEqual(meta.prosedur.filters, []); assert.deepEqual(meta.aset.filters, []);
+  const a = await call('POST', '/api/dir/aset', { name: 'Kulkas Chiller', category: 'Peralatan Logistik & Dapur', qty: 2, condition: 'Baik', location: 'Sekretariat', pic: 'Rina' }); assert.equal(a.status, 201); assert.match(a.body.code, /^AST-\d{4}$/);
+  assert.equal((await call('POST', '/api/dir/aset', { name: 'X', category: 'Salah' })).status, 400); assert.equal((await call('GET', '/api/dir/aset?q=chiller')).body.total, 1);
+  assert.equal((await call('PUT', '/api/dir/aset/' + a.body.id, { name: 'Kulkas Chiller', category: 'Peralatan Logistik & Dapur', qty: 3, condition: 'Perlu Perbaikan' })).status, 200);
+  assert.equal((await call('GET', '/api/dir/aset/' + a.body.id)).body.condition, 'Perlu Perbaikan');
+  assert.equal((await call('POST', '/api/dir/prosedur', { title: 'Perjanjian Kerja Sama', category: 'Legal & Perjanjian' })).status, 201, 'kategori dokumen baru');
 });

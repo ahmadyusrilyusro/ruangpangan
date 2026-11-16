@@ -121,7 +121,10 @@ api.get('/lookups', async (req, res) => res.json({
 
 /* ---------- master: partners ---------- */
 function partnerInput(b) {
-  return { name: need(b.name, 'Nama mitra', 150), industry: oneOf(str(b.industry), C.INDUSTRIES, 'Kategori industri'), contact_person: str(b.contact_person, 100), phone: str(b.phone, 30),
+  const type = oneOf(str(b.mitra_type) || 'Mitra Donatur Pangan', C.MITRA_TYPES, 'Jenis mitra'); const subs = C.MITRA_SUBS[type];
+  const sub = subs ? oneOf(str(b.mitra_sub), subs, 'Sub-jenis mitra') : null; // hanya Mitra Perusahaan: Korporasi / SME
+  const industry = type === 'Mitra Donatur Pangan' ? oneOf(str(b.industry), C.INDUSTRIES, 'Kategori industri') : (str(b.industry) ? oneOf(str(b.industry), C.INDUSTRIES, 'Kategori industri') : null);
+  return { mitra_type: type, mitra_sub: sub, name: need(b.name, 'Nama mitra', 150), industry, contact_person: str(b.contact_person, 100), phone: str(b.phone, 30),
     email: (() => { const e = str(b.email, 120); if (e && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw bad('Format email tidak valid'); return e; })(),
     address: need(b.address, 'Alamat lengkap', 300), city: need(b.city, 'Kota/Kabupaten', 80), start_date: dateOnly(b.start_date, 'Tanggal mulai kemitraan'),
     status: oneOf(b.status || 'Aktif', ['Aktif', 'Nonaktif'], 'Status'), notes: str(b.notes, 1000),
@@ -129,7 +132,8 @@ function partnerInput(b) {
 }
 api.get('/partners', async (req, res) => {
   let w = 'WHERE 1=1'; const a = [];
-  if (req.query.q) { w += " AND (p.name LIKE ? ESCAPE '\\' OR p.code LIKE ? ESCAPE '\\' OR p.contact_person LIKE ? ESCAPE '\\' OR p.city LIKE ? ESCAPE '\\')"; const l = like(req.query.q); a.push(l, l, l, l); }
+  if (req.query.q) { w += " AND (p.name LIKE ? ESCAPE '\\' OR p.code LIKE ? ESCAPE '\\' OR p.contact_person LIKE ? ESCAPE '\\' OR p.city LIKE ? ESCAPE '\\' OR p.mitra_sub LIKE ? ESCAPE '\\')"; const l = like(req.query.q); a.push(l, l, l, l, l); }
+  if (req.query.type) { w += ' AND p.mitra_type=?'; a.push(req.query.type); }
   if (req.query.status) { w += ' AND p.status=?'; a.push(req.query.status); }
   if (req.query.industry) { w += ' AND p.industry=?'; a.push(req.query.industry); }
   res.json(await page(req, `SELECT p.*, (SELECT COUNT(*) FROM incoming i WHERE i.partner_id=p.id AND i.status='Selesai') trx,
@@ -143,13 +147,13 @@ api.get('/partners/:id', async (req, res) => {
 });
 api.post('/partners', ADMIN, idem, async (req, res) => {
   const d = partnerInput(req.body); const t = nowStr();
-  const r = await tx(async () => { const code = await nextCode('MTR'); const id = Number((await run('INSERT INTO partners(code,name,industry,contact_person,phone,email,address,city,start_date,status,notes,logo_url,public_display,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', code, d.name, d.industry, d.contact_person, d.phone, d.email, d.address, d.city, d.start_date, d.status, d.notes, d.logo_url, d.public_display, t, t)).lastInsertRowid); await audit(req.user, 'BUAT', 'mitra', code, d.name, ip(req)); return { id, code }; });
+  const r = await tx(async () => { const code = await nextCode('MTR'); const id = Number((await run('INSERT INTO partners(code,mitra_type,mitra_sub,name,industry,contact_person,phone,email,address,city,start_date,status,notes,logo_url,public_display,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', code, d.mitra_type, d.mitra_sub, d.name, d.industry, d.contact_person, d.phone, d.email, d.address, d.city, d.start_date, d.status, d.notes, d.logo_url, d.public_display, t, t)).lastInsertRowid); await audit(req.user, 'BUAT', 'mitra', code, d.name, ip(req)); return { id, code }; });
   res.status(201).json(r);
 });
 api.put('/partners/:id', ADMIN, async (req, res) => {
   const cur = await q1('SELECT * FROM partners WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Mitra tidak ditemukan');
   const d = partnerInput(req.body);
-  await run('UPDATE partners SET name=?,industry=?,contact_person=?,phone=?,email=?,address=?,city=?,start_date=?,status=?,notes=?,logo_url=?,public_display=?,updated_at=? WHERE id=?', d.name, d.industry, d.contact_person, d.phone, d.email, d.address, d.city, d.start_date, d.status, d.notes, d.logo_url, d.public_display, nowStr(), cur.id);
+  await run('UPDATE partners SET mitra_type=?,mitra_sub=?,name=?,industry=?,contact_person=?,phone=?,email=?,address=?,city=?,start_date=?,status=?,notes=?,logo_url=?,public_display=?,updated_at=? WHERE id=?', d.mitra_type, d.mitra_sub, d.name, d.industry, d.contact_person, d.phone, d.email, d.address, d.city, d.start_date, d.status, d.notes, d.logo_url, d.public_display, nowStr(), cur.id);
   await audit(req.user, 'UBAH', 'mitra', cur.code, d.name, ip(req)); res.json({ id: cur.id });
 });
 
@@ -162,7 +166,7 @@ function benInput(b) {
 }
 api.get('/beneficiaries', async (req, res) => {
   let w = 'WHERE 1=1'; const a = [];
-  if (req.query.q) { w += " AND (b.name LIKE ? ESCAPE '\\' OR b.code LIKE ? ESCAPE '\\' OR b.contact_person LIKE ? ESCAPE '\\' OR b.city LIKE ? ESCAPE '\\')"; const l = like(req.query.q); a.push(l, l, l, l); }
+  if (req.query.q) { w += " AND (b.name LIKE ? ESCAPE '\\' OR b.code LIKE ? ESCAPE '\\' OR b.contact_person LIKE ? ESCAPE '\\' OR b.city LIKE ? ESCAPE '\\' OR b.category LIKE ? ESCAPE '\\')"; const l = like(req.query.q); a.push(l, l, l, l, l); }
   if (req.query.status) { w += ' AND b.status=?'; a.push(req.query.status); }
   if (req.query.category) { w += ' AND b.category=?'; a.push(req.query.category); }
   res.json(await page(req, `SELECT b.*, (SELECT COUNT(*) FROM distributions d WHERE d.beneficiary_id=b.id AND d.status='Selesai') trx,

@@ -20,5 +20,15 @@ export const terima = composite({ base: 'terima', title: 'Terima & Distribusi', 
   tabs: [{ id: 'penerimaan', label: 'Penerimaan Surplus', load: () => import('./incoming.js') }, { id: 'distribusi', label: 'Distribusi Surplus', load: () => import('./distribution.js') }, { id: 'laporan', label: 'Rekap & Laporan', load: () => import('./reports.js') }] });
 export const struktur = composite({ base: 'struktur', title: 'Struktur Organisasi', sub: 'Struktur Yayasan Harmoni Dampak Lestari Indonesia dan struktur Ruang Pangan per kepengurusan.',
   tabs: [{ id: 'yayasan', label: 'Yayasan Harmoni Dampak Lestari Indonesia', load: () => import('./struktur.js').then((m) => ({ default: m.yayasan })) }, { id: 'ruangpangan', label: 'Ruang Pangan', load: () => import('./struktur.js').then((m) => ({ default: m.ruangPangan })) }] });
-export const event = composite({ base: 'event', title: 'Direktori Event', sub: 'Rekam jejak event dan jadwal kegiatan.',
-  tabs: [{ id: 'event', label: 'Event', load: dirPage('event', 'Event internal, eksternal, dan kolaborasi.') }, { id: 'jadwal', label: 'Jadwal Kegiatan', load: dirPage('jadwal', 'Agenda dan penjadwalan kegiatan Ruang Pangan.') }] });
+/* Direktori Mitra: 8 jenis mitra, masing-masing satu sub-halaman (hanya kotak pencarian, tanpa filter) */
+const mitraTab = (id, label, type) => ({ id, label, load: () => import('./master.js').then((m) => ({ default: m.partnersOf(type) })) });
+export const mitra = composite({ base: 'mitra', title: 'Direktori Mitra', sub: 'Mitra Ruang Pangan berdasarkan jenisnya: pemerintah, jejaring, perusahaan, donatur pangan, komunitas, media, akademik, dan penerima manfaat.',
+  tabs: [mitraTab('pemerintah', 'Mitra Pemerintah', 'Mitra Pemerintah'), mitraTab('asosiasi', 'Mitra Asosiasi dan Jejaring Kelembagaan', 'Mitra Asosiasi dan Jejaring Kelembagaan'), mitraTab('perusahaan', 'Mitra Perusahaan', 'Mitra Perusahaan'),
+    mitraTab('donatur', 'Mitra Donatur Pangan', 'Mitra Donatur Pangan'), mitraTab('organisasi', 'Mitra Organisasi dan Komunitas', 'Mitra Organisasi dan Komunitas'), mitraTab('media', 'Mitra Media dan Publikasi', 'Mitra Media dan Publikasi'),
+    mitraTab('akademik', 'Mitra Akademik dan Penelitian', 'Mitra Akademik dan Penelitian'), { id: 'penerima', label: 'Mitra Penerima Manfaat', load: () => import('./master.js').then((m) => ({ default: m.beneficiaries })) }] });
+/* Direktori Dokumen dan Aset: dua sub-halaman */
+export const dokumen = composite({ base: 'dokumen', title: 'Direktori Dokumen dan Aset', sub: 'Dokumen (SOP, perjanjian, proposal, laporan) dan aset milik Ruang Pangan.',
+  tabs: [{ id: 'dokumen', label: 'Dokumen', load: dirPage('prosedur', 'Prosedur operasional (SOP), perjanjian, proposal, laporan, dan dokumen kerja lainnya.') }, { id: 'aset', label: 'Aset', load: dirPage('aset', 'Inventaris aset dan perlengkapan milik Ruang Pangan.') }] });
+/* Agenda: project, event, dan jadwal kegiatan. Tidak ada di sidebar; dibuka dari Homepage. */
+export const agenda = composite({ base: 'agenda', title: 'Agenda', sub: 'Project, event, dan jadwal kegiatan Ruang Pangan.',
+  tabs: [{ id: 'project', label: 'Project', load: dirPage('project', 'Daftar project dan program yang dijalankan. Project yang berjalan atau selesai otomatis menambah capaian di Dashboard.') }, { id: 'event', label: 'Event', load: dirPage('event', 'Event internal, eksternal, dan kolaborasi.') }, { id: 'jadwal', label: 'Jadwal Kegiatan', load: dirPage('jadwal', 'Penjadwalan kegiatan Ruang Pangan.') }] });
