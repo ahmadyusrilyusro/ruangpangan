@@ -56,16 +56,17 @@ export async function ruangPangan(el) {
     const perLabel = list.find((r) => r.position === 'President')?.period || list[0].period || per;
     const pres = list.find((r) => r.position === 'President'); const vps = list.filter((r) => r.position === 'Vice President');
     const divs = [...by(list.filter((r) => r.position !== 'President'), 'division').keys()].filter(Boolean);
-    const order = [...vps.map((v) => v.division), ...divs.filter((d) => !vps.some((v) => v.division === d))].sort((a, b) => (b === 'Executive') - (a === 'Executive'));
+    const order = [...vps.map((v) => v.division), ...divs.filter((d) => !vps.some((v) => v.division === d))].filter((d) => d !== 'Executive');
+    const exec = list.filter((r) => r.division === 'Executive'); // Perdana–Saivara: Executive satu baris di bawah President
     const HEAD = ['Vice President', 'Department Head']; // Aksanara: Vice President; Perdana–Saivara: Department Head
     const dept = (div) => { const vp = vps.find((v) => v.division === div) || list.find((r) => r.division === div && r.position === 'Department Head'); const inDiv = list.filter((r) => r.division === div && !HEAD.includes(r.position));
-      if (div === 'Executive') return `<div class="dept" style="--n:1"><div class="dept-h">${deptIc(div)}<span>${esc(div)}</span></div><div class="dept-teams"><div class="team"><div class="tlist">${inDiv.map((r) => pc(r, 'lead')).join('')}</div></div></div></div>`;
       const teams = [...by(inDiv, 'team').entries()]; const n = Math.max(1, teams.length);
       return `<div class="dept" style="--n:${n}"><div class="dept-h">${deptIc(div)}<span>${esc(div)}</span></div><div class="dept-vp">${vp ? pc(vp, 'lead') : ''}</div>
         <div class="dept-teams">${teams.map(([team, mem], i) => { const lead = mem.filter((r) => r.position === 'Team Leader'); const rest = mem.filter((r) => r.position !== 'Team Leader');
-          return `<div class="team"><div class="team-h"><span class="tn">${i + 1}</span><b>${esc(team || 'Tanpa tim')}</b></div><div class="tlist">${lead.map((l) => pc(l, 'lead')).join('')}${rest.map((r) => pc(r)).join('')}</div></div>`; }).join('')}</div></div>`; };
+          return `<div class="team">${team ? `<div class="team-h"><span class="tn">${i + 1}</span><b>${esc(team)}</b></div>` : ''}<div class="tlist">${lead.map((l) => pc(l, 'lead')).join('')}${rest.map((r) => pc(r)).join('')}</div></div>`; }).join('')}</div></div>`; };
     return `<div class="card rbox"><div class="rinner"><div class="rhead"><div class="rtitle"><h3>Struktur Organisasi Ruang Pangan</h3><div class="rper">${esc(perLabel)}</div></div>
       <div class="pres">${pres ? pc(pres, 'lead big') : '<span class="muted">–</span>'}</div></div>
+      ${exec.length ? `<div class="rexec"><div class="dept-h">${deptIc('Executive')}<span>Executive</span></div><div class="rexec-b">${exec.map((r) => pc(r, 'lead')).join('')}</div></div>` : ''}
       <div class="rgrid">${order.map(dept).join('')}</div></div></div>`;
   };
   const fillPeriods = (rows) => { // periode di data yang tidak diawali nama kepengurusan mana pun tetap bisa dipilih
