@@ -547,3 +547,20 @@ test('akun untuk seluruh alumni + masuk memakai Nomor ID RP', async () => {
   // akun lama tetap bisa masuk dengan username maupun Nomor ID
   assert.equal((await login('devipermatasari')).status, 200); assert.equal((await login('HDLRP2520')).body.user.username, 'devipermatasari');
 });
+
+test('admin dapat melihat dan mengubah profil pengguna lain (?uid=), pengguna biasa tidak', async () => {
+  const login = (id, pw) => call('POST', '/api/auth/login', { username: id, password: pw });
+  assert.equal((await login('admin', 'rahasia123')).status, 200);
+  const us = (await call('GET', '/api/users')).body.rows; const t = us.find((u) => u.username === 'zulfasalsabilakhaer'); assert.ok(t);
+  const g = await call('GET', '/api/profile?uid=' + t.id); assert.equal(g.status, 200); assert.equal(g.body.account.username, 'zulfasalsabilakhaer'); assert.equal(g.body.account.member_no, 'HDLRP2224');
+  const body = { full_name: 'Zulfa Salsabila Khaer', identity: { nama_panggilan: 'Zulfa' }, draft: true };
+  const p = await call('PUT', '/api/profile?uid=' + t.id, body); assert.equal(p.status, 200); assert.equal(p.body.profile.identity.nama_panggilan, 'Zulfa');
+  assert.equal((await call('GET', '/api/profile')).body.account.username, 'admin', 'tanpa uid = profil sendiri');
+  assert.equal((await call('GET', '/api/profile?uid=999999')).status, 404);
+  const rl = await call('PUT', '/api/users/' + t.id, { name: t.name, member_no: t.member_no, email: t.email || '', role: 'reguler', active: true }); assert.equal(rl.status, 200);
+  assert.equal((await call('GET', '/api/users')).body.rows.find((u) => u.id === t.id).role, 'reguler');
+  // pengguna biasa: uid diabaikan (tetap profil sendiri)
+  assert.equal((await login('zulfasalsabilakhaer', 'bertumbuh')).status, 200);
+  const own = await call('GET', '/api/profile?uid=1'); assert.equal(own.status, 200); assert.equal(own.body.account.username, 'zulfasalsabilakhaer', 'uid diabaikan untuk non-admin');
+  assert.equal((await call('PUT', '/api/profile?uid=1', { ...body, full_name: 'Bukan Admin' })).body.account.username, 'zulfasalsabilakhaer');
+});

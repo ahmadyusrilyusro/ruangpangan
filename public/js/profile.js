@@ -49,8 +49,10 @@ const SECTIONS_DONE = (v) => [
   ['Kontak darurat', !!(v.em.nama && v.em.hubungan && v.em.whatsapp)], ['Hobi', v.hobi.length > 0], ['Kendaraan pribadi', !!v.it.kendaraan],['Karir impian', !!v.it.karir], ['Kalimat motivasi', !!v.it.motivasi],
 ];
 
-export default async function (el) {
-  const d = await api('/profile'); const O = d.options; const P = d.profile || {}; const D = d.defaults; const photos = { ...d.photos };
+export default async function (el, { tab } = {}) {
+  /* administrator dapat membuka profil pengguna lain lewat #/profile/ID (dari Pengaturan › Pengguna) */
+  const uid = state.user.role === 'admin' && /^\d+$/.test(tab || '') && Number(tab) !== state.user.id ? Number(tab) : 0; const Q = uid ? `?uid=${uid}` : '';
+  const d = await api('/profile' + Q); const O = d.options; const P = d.profile || {}; const D = d.defaults; const photos = { ...d.photos };
   const val = (path, dflt = '') => get(P, path, dflt) || dflt;
   const kepSaved = new Map((P.kepengurusan || []).map((e) => [e.nama, e])); // nilai peran per kepengurusan (dipertahankan saat rentang berubah)
   const orgLabel = (o) => (O.organisasi.find((x) => x.value === o) || {}).label || '';
@@ -59,7 +61,7 @@ export default async function (el) {
     <div class="small muted" style="margin:8px 0 12px">${esc(hint)}</div><div class="acts" style="justify-content:flex-start"><label class="btn ghost sm" style="cursor:pointer">${icon('upload')} Unggah foto<input type="file" accept="image/*,.heic,.heif" hidden data-file></label><button type="button" class="btn ghost sm" data-del ${photos[kind] ? '' : 'hidden'}>Hapus</button></div></div>`;
   const sec = (title, body) => `<section class="card pf-sec"><h3>${esc(title)}</h3>${body}</section>`;
 
-  el.innerHTML = `<div class="pagehead"><div><h2>Profil</h2><p>Lengkapi profil Anda. Foto formal dipakai sebagai foto profil, dan foto seremoni dipakai untuk keperluan ucapan. Isian bertanda <span style="color:var(--error)">*</span> wajib diisi; TikTok dan riwayat pekerjaan boleh diisi nanti.</p></div></div>
+  el.innerHTML = `${uid ? `<div class="alert info" style="margin-bottom:14px">Anda (administrator) sedang mengubah profil <b>${esc(d.account.name)}</b> (${esc(d.account.username)}). <a href="#/settings">← Kembali ke Pengaturan</a></div>` : ''}<div class="pagehead"><div><h2>Profil</h2><p>Lengkapi profil Anda. Foto formal dipakai sebagai foto profil, dan foto seremoni dipakai untuk keperluan ucapan. Isian bertanda <span style="color:var(--error)">*</span> wajib diisi; TikTok dan riwayat pekerjaan boleh diisi nanti.</p></div></div>
   <div class="card pf-top"><div class="pf-avatar" id="pf-av">${photos.formal ? `<img src="${photoUrl(photos.formal)}" alt="">` : esc(ini)}</div>
     <div class="pf-who"><div class="pf-name" id="pf-name">${esc(d.account.name)}</div><div class="muted small" id="pf-sub">${esc(d.title || ROLE[d.account.role])}</div></div>
     <div class="pf-prog"><div class="small muted">Kelengkapan profil</div><div class="pf-bar"><i id="pf-bar"></i></div><div class="small" id="pf-pct"></div></div></div>
@@ -230,7 +232,7 @@ export default async function (el) {
 
   const save = (btn, draft) => busy(btn, async () => {
     const err = el.querySelector('#pf-err'); err.hidden = true;
-    try { if (readOrgs().some((j) => j._partial)) throw new Error('Tanggal organisasi: pilih bulan dan tahun sekaligus (atau kosongkan keduanya)'); if (readJobs().some((j) => j._partial)) throw new Error('Tanggal pekerjaan: pilih bulan dan tahun sekaligus (atau kosongkan keduanya)'); const r = await api('/profile', { method: 'PUT', body: { ...collect(), draft } }); state.user.name = r.account.name; window.dispatchEvent(new CustomEvent('rp-title', { detail: r.title })); el.querySelector('#pf-sub').textContent = r.title || ROLE[r.account.role]; const nm = document.querySelector('#uc .who b'); if (nm) nm.textContent = r.account.name; el.querySelector('#pf-name').textContent = r.account.name;
+    try { if (readOrgs().some((j) => j._partial)) throw new Error('Tanggal organisasi: pilih bulan dan tahun sekaligus (atau kosongkan keduanya)'); if (readJobs().some((j) => j._partial)) throw new Error('Tanggal pekerjaan: pilih bulan dan tahun sekaligus (atau kosongkan keduanya)'); const r = await api('/profile' + Q, { method: 'PUT', body: { ...collect(), draft } }); if (!uid) { state.user.name = r.account.name; window.dispatchEvent(new CustomEvent('rp-title', { detail: r.title })); } el.querySelector('#pf-sub').textContent = r.title || ROLE[r.account.role]; const nm = uid ? null : document.querySelector('#uc .who b'); if (nm) nm.textContent = r.account.name; el.querySelector('#pf-name').textContent = r.account.name;
       el.querySelector('#pf-saved').textContent = 'Tersimpan ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }); toast(draft ? 'Progres tersimpan. Lengkapi sisanya lalu tekan Simpan Profil.' : 'Profil tersimpan'); }
     catch (x) { err.hidden = false; err.textContent = x.message; err.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   });
@@ -242,17 +244,17 @@ export default async function (el) {
   el.querySelectorAll('.pf-photo').forEach((card) => {
     const kind = card.dataset.kind; const prev = card.querySelector('[data-prev]'); const del = card.querySelector('[data-del]');
     const show = () => { prev.innerHTML = photos[kind] ? `<img src="${photoUrl(photos[kind])}?t=${Date.now()}" alt="">` : `<div class="pf-empty">${icon('image')}<span>Belum ada foto</span></div>`; del.hidden = !photos[kind];
-      if (kind === 'formal') { el.querySelector('#pf-av').innerHTML = photos.formal ? `<img src="${photoUrl(photos.formal)}?t=${Date.now()}" alt="">` : esc(ini); window.dispatchEvent(new CustomEvent('rp-avatar', { detail: photos.formal })); } progress(); };
+      if (kind === 'formal') { el.querySelector('#pf-av').innerHTML = photos.formal ? `<img src="${photoUrl(photos.formal)}?t=${Date.now()}" alt="">` : esc(ini); if (!uid) window.dispatchEvent(new CustomEvent('rp-avatar', { detail: photos.formal })); } progress(); };
     card.querySelector('[data-file]').addEventListener('change', async (e) => {
       const file = e.target.files[0]; e.target.value = ''; if (!file) return;
       if (file.size > MAX_UPLOAD) return toast('Ukuran foto maksimal 5 MB', 'error');
       prev.style.opacity = .5;
       try { const blob = await compress(file, kind === 'formal' ? 900 : 1400); const fd = new FormData(); fd.append('file', blob, 'foto.jpg');
-        const r = await fetch(`/api/profile/photo/${kind}`, { method: 'POST', body: fd, credentials: 'same-origin' }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Unggah gagal');
+        const r = await fetch(`/api/profile/photo/${kind}${Q}`, { method: 'POST', body: fd, credentials: 'same-origin' }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Unggah gagal');
         photos[kind] = j.file; show(); toast('Foto tersimpan'); } catch (x) { toast(x.message, 'error'); }
       prev.style.opacity = 1;
     });
-    del.addEventListener('click', async () => { const ok = await confirmBox({ title: 'Hapus foto?', message: 'Foto ini akan dihapus dari profil Anda.', danger: true, confirmText: 'Hapus' }); if (!ok) return; try { await api(`/profile/photo/${kind}`, { method: 'DELETE' }); photos[kind] = null; show(); toast('Foto dihapus'); } catch (x) { toast(x.message, 'error'); } });
+    del.addEventListener('click', async () => { const ok = await confirmBox({ title: 'Hapus foto?', message: 'Foto ini akan dihapus dari profil Anda.', danger: true, confirmText: 'Hapus' }); if (!ok) return; try { await api(`/profile/photo/${kind}${Q}`, { method: 'DELETE' }); photos[kind] = null; show(); toast('Foto dihapus'); } catch (x) { toast(x.message, 'error'); } });
   });
 
   /* ganti kata sandi */

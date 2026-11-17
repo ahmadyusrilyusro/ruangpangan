@@ -298,27 +298,34 @@ module.exports = function profileRouter() {
     const w = wil(); if (parent && !w.names.has(parent)) throw new HttpError(404, 'Wilayah tidak ditemukan');
     res.set('Cache-Control', 'private, max-age=3600'); res.json((w.kids.get(parent) || []).map(([kode, nama]) => ({ kode, nama })));
   });
-  r.get('/profile', async (req, res) => res.json(await view(req.user)));
+  /* administrator dapat membuka/mengubah profil pengguna lain lewat ?uid=ID; selain itu selalu profil sendiri */
+  r.use(async (req, res, next) => {
+    if (!/^\/profile(\/|$)/.test(req.path)) return next();
+    const id = Number(req.query.uid); req.tg = req.user;
+    if (req.user.role === 'admin' && id && id !== req.user.id) { const u = await q1('SELECT * FROM users WHERE id=?', id); if (!u) throw new HttpError(404, 'Pengguna tidak ditemukan'); req.tg = u; }
+    next();
+  });
+  r.get('/profile', async (req, res) => res.json(await view(req.tg)));
   r.put('/profile', async (req, res) => {
     const { full_name, data } = clean(req.body || {}); const t = nowStr();
-    const cur = await q1('SELECT photo_formal, photo_ceremony FROM user_profiles WHERE user_id=?', req.user.id);
-    const miss = missing(data, full_name || req.user.name, !!cur?.photo_formal, !!cur?.photo_ceremony);
+    const cur = await q1('SELECT photo_formal, photo_ceremony FROM user_profiles WHERE user_id=?', req.tg.id);
+    const miss = missing(data, full_name || req.tg.name, !!cur?.photo_formal, !!cur?.photo_ceremony);
     if (!req.body?.draft && miss.length) throw bad(`Lengkapi isian wajib: ${miss.slice(0, 8).join(', ')}${miss.length > 8 ? ` dan ${miss.length - 8} isian lainnya` : ''}`);
-    await run('INSERT INTO user_profiles(user_id,data,updated_at) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at', req.user.id, JSON.stringify(data), t);
-    if (full_name && full_name !== req.user.name) await run('UPDATE users SET name=? WHERE id=?', full_name, req.user.id);
-    await audit(req.user, 'UBAH', 'profil', req.user.username, null, req.ip);
-    res.json(await view(await q1('SELECT * FROM users WHERE id=?', req.user.id)));
+    await run('INSERT INTO user_profiles(user_id,data,updated_at) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at', req.tg.id, JSON.stringify(data), t);
+    if (full_name && full_name !== req.tg.name) await run('UPDATE users SET name=? WHERE id=?', full_name, req.tg.id);
+    await audit(req.user, 'UBAH', 'profil', req.tg.username, req.tg.id !== req.user.id ? { oleh_admin: true } : null, req.ip);
+    res.json(await view(await q1('SELECT * FROM users WHERE id=?', req.tg.id)));
   });
   r.post('/profile/photo/:kind', async (req, res, next) => { if (!COL[req.params.kind]) return next(new HttpError(404, 'Jenis foto tidak dikenal')); upload.single('file')(req, res, (e) => (e ? next(e.code === 'LIMIT_FILE_SIZE' ? bad('Ukuran foto maksimal 5 MB') : bad('Unggah gagal')) : next())); }, async (req, res) => {
     if (!req.file) throw bad('Foto tidak ditemukan'); const ext = IMG.sniff(req.file.buffer); if (!ext || ext === 'pdf') throw bad('Format foto harus JPG, PNG, HEIC, atau WEBP');
     const c = await IMG.compress(req.file.buffer, ext === 'gif' ? 'png' : ext, req.params.kind === 'formal' ? 1000 : 1400); const name = crypto.randomUUID() + '.' + c.ext; await storage.put(name, c.buffer);
-    const col = COL[req.params.kind]; const old = (await q1(`SELECT ${col} f FROM user_profiles WHERE user_id=?`, req.user.id))?.f; const t = nowStr();
-    await run(`INSERT INTO user_profiles(user_id,data,${col},updated_at) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET ${col}=excluded.${col}, updated_at=excluded.updated_at`, req.user.id, '{}', name, t);
-    rmFile(old); await audit(req.user, 'UNGGAH', 'foto profil', req.params.kind, null, req.ip); res.status(201).json({ file: name });
+    const col = COL[req.params.kind]; const old = (await q1(`SELECT ${col} f FROM user_profiles WHERE user_id=?`, req.tg.id))?.f; const t = nowStr();
+    await run(`INSERT INTO user_profiles(user_id,data,${col},updated_at) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET ${col}=excluded.${col}, updated_at=excluded.updated_at`, req.tg.id, '{}', name, t);
+    rmFile(old); await audit(req.user, 'UNGGAH', 'foto profil', req.params.kind, { pengguna: req.tg.username }, req.ip); res.status(201).json({ file: name });
   });
   r.delete('/profile/photo/:kind', async (req, res) => {
     const col = COL[req.params.kind]; if (!col) throw new HttpError(404, 'Jenis foto tidak dikenal');
-    const old = (await q1(`SELECT ${col} f FROM user_profiles WHERE user_id=?`, req.user.id))?.f; await run(`UPDATE user_profiles SET ${col}=NULL, updated_at=? WHERE user_id=?`, nowStr(), req.user.id); rmFile(old); res.json({ ok: true });
+    const old = (await q1(`SELECT ${col} f FROM user_profiles WHERE user_id=?`, req.tg.id))?.f; await run(`UPDATE user_profiles SET ${col}=NULL, updated_at=? WHERE user_id=?`, nowStr(), req.tg.id); rmFile(old); res.json({ ok: true });
   });
   return r;
 };
