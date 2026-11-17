@@ -100,6 +100,17 @@ function jobs(v) {
     return o.jabatan || o.perusahaan || o.tipe || o.mulai || prov ? o : null;
   }).filter(Boolean);
 }
+/* Organisasi lain di luar Ruang Pangan (opsional): maks. 10; tanggal 'YYYY-MM'; bila masih aktif, tanggal selesai dikosongkan. */
+function orgs(v) {
+  const list = Array.isArray(v) ? v : []; if (list.length > 10) throw bad('Maksimal 10 organisasi lain');
+  return list.map((e, i) => {
+    if (!e || typeof e !== 'object') return null; const n = i + 1;
+    const masih = !!e.masih; const mulai = ym(e.mulai, `Tanggal mulai organisasi #${n}`); const selesai = masih ? '' : ym(e.selesai, `Tanggal selesai organisasi #${n}`);
+    if (mulai && selesai && selesai < mulai) throw bad(`Tanggal selesai organisasi #${n} tidak boleh sebelum tanggal mulai`);
+    const o = { nama: str(e.nama, 150), posisi: str(e.posisi, 100), mulai, masih, selesai };
+    return o.nama || o.posisi || o.mulai ? o : null;
+  }).filter(Boolean);
+}
 function address(a, who) {
   if (!a || typeof a !== 'object') return null;
   const prov = place(a.prov, 'prov', null, `Provinsi (${who})`);
@@ -200,6 +211,7 @@ function clean(b) {
       peran: { organisasi: peranAktif.organisasi, department: peranAktif.department, team: peranAktif.team, posisi: peranAktif.posisi }, // peran kepengurusan aktif (dipakai untuk sebutan posisi)
       education: education(b.education),
       jobs: jobs(b.jobs),
+      orgs: orgs(b.orgs),
       address: { ktp, same_as_ktp: same, domisili: dom },
       social: { email, linkedin: linkedin(so.linkedin), instagram: handle(so.instagram, 'Instagram', 'instagram.com', 30), tiktok: handle(so.tiktok, 'TikTok', 'tiktok.com', 24) },
       emergency: { nama: str(em.nama, 100), hubungan: optEnum(em.hubungan, OPT.hubungan, 'Hubungan kontak darurat'), whatsapp: phone(em.whatsapp, 'Nomor WhatsApp kontak darurat') },
@@ -242,7 +254,7 @@ const normData = (raw) => {
   let d = {}; try { d = raw ? JSON.parse(raw) : {}; } catch (_) { d = {}; } d = upgrade(d);
   const edu = Array.isArray(d.education) ? d.education : d.education && typeof d.education === 'object' && d.education.jenjang ? [d.education] : [];
   const it = d.interests || {};
-  return { identity: d.identity || {}, peran: d.peran || {}, kepengurusan: d.kepengurusan, education: edu, jobs: Array.isArray(d.jobs) ? d.jobs : [], address: d.address || {}, social: d.social || {}, emergency: d.emergency || {}, interests: { ...it, hobi: Array.isArray(it.hobi) ? it.hobi : [] } };
+  return { identity: d.identity || {}, peran: d.peran || {}, kepengurusan: d.kepengurusan, education: edu, jobs: Array.isArray(d.jobs) ? d.jobs : [], orgs: Array.isArray(d.orgs) ? d.orgs : [], address: d.address || {}, social: d.social || {}, emergency: d.emergency || {}, interests: { ...it, hobi: Array.isArray(it.hobi) ? it.hobi : [] } };
 };
 async function progressRows() {
   const us = await q("SELECT u.id,u.username,u.name,u.role,u.member_no,p.data,p.photo_formal,p.photo_ceremony,p.updated_at FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.active=1 AND u.username<>'admin' ORDER BY u.name");
