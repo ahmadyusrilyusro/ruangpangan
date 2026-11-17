@@ -426,9 +426,9 @@ test('peran per kepengurusan: rentang awal–aktif, urutan, wajib lengkap, kompa
   // Mahavira → Aksanara: wajib Mahavira, Ghamakarta, Saivara, Aksanara
   const rng = { kepengurusan_awal: 'Mahavira', kepengurusan_aktif: 'Aksanara' };
   const part = await put(rng, [E('Mahavira'), E('Aksanara', { department: 'Executive', team: '', posisi: 'President' })]); assert.equal(part.status, 400); assert.match(part.body.error, /Kepengurusan Ghamakarta: Organisasi/); assert.match(part.body.error, /Kepengurusan Saivara/);
-  const all = await put(rng, [E('Aksanara', { department: 'Executive', team: '', posisi: 'President' }), E('Saivara'), E('Mahavira', { organisasi: 'Yayasan', department: 'Dewan Pembina', posisi: 'Anggota', team: '' }), E('Ghamakarta', { posisi: 'Vice President' })]);
+  const all = await put(rng, [E('Aksanara', { department: 'Executive', team: '', posisi: 'President' }), E('Saivara'), E('Mahavira', { organisasi: 'Yayasan', department: 'Dewan Pembina', posisi: 'Anggota', team: '' }), E('Ghamakarta', { posisi: 'Department Head' })]);
   assert.equal(all.status, 200); assert.deepEqual(all.body.profile.kepengurusan.map((e) => e.nama), ['Mahavira', 'Ghamakarta', 'Saivara', 'Aksanara'], 'disimpan berurutan');
-  assert.equal(all.body.profile.kepengurusan[1].team, '', 'Vice President tanpa team'); assert.equal(all.body.profile.kepengurusan[0].organisasi, 'Yayasan'); assert.equal(all.body.title, 'President');
+  assert.equal(all.body.profile.kepengurusan[1].team, '', 'Department Head tanpa team'); assert.equal(all.body.profile.kepengurusan[0].organisasi, 'Yayasan'); assert.equal(all.body.title, 'President');
   // Perdana → Aksanara: 7 kepengurusan
   const full7 = ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara', 'Aksanara'].map((n) => E(n)); const seven = await put({ kepengurusan_awal: 'Perdana', kepengurusan_aktif: 'Aksanara' }, full7); assert.equal(seven.status, 200); assert.equal(seven.body.profile.kepengurusan.length, 7);
   assert.equal((await put({ kepengurusan_awal: 'Perdana', kepengurusan_aktif: 'Aksanara' }, full7.slice(1))).status, 400, 'Perdana wajib');
@@ -437,6 +437,13 @@ test('peran per kepengurusan: rentang awal–aktif, urutan, wajib lengkap, kompa
   assert.equal((await put(rng, [E('Mahavira'), E('Mahavira'), E('Ghamakarta'), E('Saivara'), E('Aksanara')])).status, 400, 'ganda');
   assert.equal((await put({ kepengurusan_awal: 'Aksanara', kepengurusan_aktif: 'Mahavira' }, [E('Aksanara')])).status, 400, 'aktif tidak boleh sebelum awal');
   assert.equal((await put(rng, [E('Mahavira', { team: '' }), E('Ghamakarta'), E('Saivara'), E('Aksanara')])).status, 400, 'Team Member wajib punya team');
+  const lama = (kp, o) => put(rng, [E('Mahavira', o), E('Ghamakarta'), E('Saivara'), E('Aksanara')].map((x) => x));
+  assert.equal((await lama(0, { department: 'Executive', team: '', posisi: 'General Secretary' })).status, 200, 'Executive periode lama: General Secretary');
+  assert.equal((await lama(0, { department: 'Executive', team: '', posisi: 'General Treasurer' })).status, 200);
+  assert.equal((await lama(0, { posisi: 'Department Head', team: '' })).status, 200, 'Department Head tanpa team');
+  assert.equal((await lama(0, { posisi: 'Vice President' })).status, 400, 'Vice President non-Executive tidak ada di periode lama');
+  assert.equal((await put(rng, [E('Mahavira'), E('Ghamakarta'), E('Saivara'), E('Aksanara', { department: 'Executive', team: '', posisi: 'General Secretary' })])).status, 400, 'General Secretary hanya periode Perdana–Saivara');
+  assert.equal((await put(rng, [E('Mahavira'), E('Ghamakarta'), E('Saivara'), E('Aksanara', { posisi: 'Department Head', team: '' })])).status, 400, 'Department Head hanya periode Perdana–Saivara');
   assert.equal((await put(rng, [E('Mahavira', { posisi: 'President' }), E('Ghamakarta'), E('Saivara'), E('Aksanara')])).status, 400, 'President hanya di Executive');
   assert.equal((await put({ kepengurusan_awal: 'Aksanara', kepengurusan_aktif: 'Aksanara' }, [E('Aksanara', { organisasi: 'Yayasan', department: 'Dewan Pengawas', posisi: 'Ketua', team: '' })])).body.title, 'Ketua Dewan Pengawas');
   // data lama (angkatan_*, satu peran) tetap terbaca
@@ -498,9 +505,9 @@ test('kartu alumni: semua pendidikan dan pekerjaan ditampilkan, rumus Jenjang + 
   assert.equal(d.peran_rp, 'Team Leader · Talent Quality · Talent Management Ruang Pangan Aksanara', 'peran RP pada kepengurusan terakhir'); assert.deepEqual(d.pendidikan, ['S2 Informatika Universitas X (2022 - sekarang)', 'S1 Matematika Universitas Lampung (2017 - 2021)', 'SMA SMAN 2 Bandar Lampung (2014 - 2017)'], 'semua pendidikan, terbaru dulu');
   assert.deepEqual(d.pekerjaan, ['UI/UX Designer · PT Kreasi (2022 - sekarang)', 'Staf Admin · CV Maju (2020 - 2020)'], 'semua pekerjaan, yang masih berlangsung dulu');
   // aktif di Yayasan pada kepengurusan terakhir: peran Ruang Pangan yang ditampilkan = kepengurusan Ruang Pangan terakhir
-  const mix = { ...body, identity: { ...body.identity, kepengurusan_awal: 'Mahavira', kepengurusan_aktif: 'Aksanara' }, kepengurusan: [{ nama: 'Mahavira', organisasi: 'Ruang Pangan', department: 'Social Impact', team: 'Food Rescue and Food Drive', posisi: 'Team Member' }, { nama: 'Ghamakarta', organisasi: 'Ruang Pangan', department: 'Social Impact', posisi: 'Vice President' }, { nama: 'Saivara', organisasi: 'Yayasan', department: 'Dewan Pembina', posisi: 'Anggota' }, { nama: 'Aksanara', organisasi: 'Yayasan', department: 'Dewan Pengurus', posisi: 'Ketua' }] };
+  const mix = { ...body, identity: { ...body.identity, kepengurusan_awal: 'Mahavira', kepengurusan_aktif: 'Aksanara' }, kepengurusan: [{ nama: 'Mahavira', organisasi: 'Ruang Pangan', department: 'Social Impact', team: 'Food Rescue and Food Drive', posisi: 'Team Member' }, { nama: 'Ghamakarta', organisasi: 'Ruang Pangan', department: 'Social Impact', posisi: 'Department Head' }, { nama: 'Saivara', organisasi: 'Yayasan', department: 'Dewan Pembina', posisi: 'Anggota' }, { nama: 'Aksanara', organisasi: 'Yayasan', department: 'Dewan Pengurus', posisi: 'Ketua' }] };
   assert.equal((await call('PUT', '/api/profile', mix)).status, 200);
-  assert.equal((await call('GET', '/api/alumni/HDLRP2527')).body.peran_rp, 'Vice President · Social Impact Ruang Pangan Ghamakarta', 'entri Ruang Pangan terakhir, Yayasan dilewati');
+  assert.equal((await call('GET', '/api/alumni/HDLRP2527')).body.peran_rp, 'Department Head · Social Impact Ruang Pangan Ghamakarta', 'entri Ruang Pangan terakhir, Yayasan dilewati');
 });
 
 test('peran RP terakhir: President memakai format "President Ruang Pangan <kepengurusan>"', async () => {

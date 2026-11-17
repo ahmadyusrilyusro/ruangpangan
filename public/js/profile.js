@@ -42,7 +42,7 @@ const getAddr = (root) => ({ ...Object.fromEntries(LV.map((lv) => { const v = ro
 const SECTIONS_DONE = (v) => [
   ['Foto formal', !!v.photos.formal], ['Foto seremoni', !!v.photos.ceremony],
   ['Nama panggilan', !!v.i.nama_panggilan], ['Jenis kelamin', !!v.i.jenis_kelamin], ['Agama', !!v.i.agama], ['Tempat lahir', !!v.i.tempat_lahir], ['Tanggal lahir', !!v.i.tanggal_lahir], ['WhatsApp', !!v.i.whatsapp], ['Kepengurusan awal', !!v.i.kepengurusan_awal], ['Kepengurusan aktif', !!v.i.kepengurusan_aktif],
-  ['Peran di setiap kepengurusan', v.kneed.length > 0 && v.kneed.every((n) => { const e = v.k.find((x) => x.nama === n) || {}; const needTeam = e.organisasi === 'Ruang Pangan' && !!e.department && !!e.posisi && e.posisi !== 'Vice President' && e.department !== 'Executive'; return !!(e.organisasi && e.department && e.posisi && (e.team || !needTeam)); })],
+  ['Peran di setiap kepengurusan', v.kneed.length > 0 && v.kneed.every((n) => { const e = v.k.find((x) => x.nama === n) || {}; const lama = ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara'].includes(n); const needTeam = e.organisasi === 'Ruang Pangan' && !!e.department && !!e.posisi && e.posisi !== (lama ? 'Department Head' : 'Vice President') && e.department !== 'Executive'; return !!(e.organisasi && e.department && e.posisi && (e.team || !needTeam)); })],
   ['Pendidikan', v.e.length > 0 && v.e.every((x) => !!(x.mulai && (x.saat_ini || x.selesai)) && (x.jenjang === 'SMA' ? !!(x.nama_sma && x.kec) : !!(x.jenjang && x.universitas && x.fakultas && x.jurusan && x.prodi)))],
   ['Alamat KTP', !!(v.ktp.kel && v.ktp.alamat)], ['Alamat domisili', !!(v.same ? v.ktp.kel && v.ktp.alamat : v.dom.kel && v.dom.alamat)],
   ['Email', !!v.s.email], ['LinkedIn', !!v.s.linkedin], ['Instagram', !!v.s.instagram],
@@ -103,9 +103,10 @@ export default async function (el) {
     const sel = (k) => box.querySelector(`[data-p=${k}]`); const org = sel('organisasi').value; const depts = org ? O.departments[org] : [];
     const dept = depts.includes(cur.department ?? sel('department').value) ? (cur.department ?? sel('department').value) : '';
     sel('department').innerHTML = opts(depts, dept, org ? 'Pilih department…' : 'Pilih organisasi dulu…'); sel('department').disabled = !org;
-    const pos = org === 'Ruang Pangan' ? (dept ? O.posisi_rp[dept === 'Executive' ? 'Executive' : 'Lainnya'] : []) : org ? O.posisi[org] : [];
+    const lama = O.kepengurusan.indexOf(box.dataset.kep) <= O.kepengurusan.indexOf(O.kepengurusan_lama_sd); // Perdana s.d. Saivara
+    const pos = org === 'Ruang Pangan' ? (dept ? (lama ? O.posisi_rp_lama : O.posisi_rp)[dept === 'Executive' ? 'Executive' : 'Lainnya'] : []) : org ? O.posisi[org] : [];
     const p0 = pos.includes(cur.posisi ?? sel('posisi').value) ? (cur.posisi ?? sel('posisi').value) : ''; sel('posisi').innerHTML = opts(pos, p0, !org ? 'Pilih organisasi dulu…' : pos.length ? 'Pilih posisi…' : 'Pilih department dulu…'); sel('posisi').disabled = !pos.length;
-    const teams = org === 'Ruang Pangan' && dept && p0 && p0 !== 'Vice President' ? O.teams[dept] : []; box.querySelector('[data-team-w]').hidden = !teams.length;
+    const teams = org === 'Ruang Pangan' && dept && p0 && p0 !== (lama ? 'Department Head' : 'Vice President') ? O.teams[dept] : []; box.querySelector('[data-team-w]').hidden = !teams.length;
     const team = teams.includes(cur.team ?? sel('team').value) ? (cur.team ?? sel('team').value) : ''; sel('team').innerHTML = opts(teams, team, 'Pilih team…');
   }
   function addKep(nama) {

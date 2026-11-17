@@ -24,11 +24,14 @@ const YAYASAN_DEPTS = ['Dewan Pengurus', 'Dewan Pembina', 'Dewan Pengawas'];
 const ORGS = [{ value: 'Yayasan', label: 'Yayasan Harmoni Dampak Lestari Indonesia' }, { value: 'Ruang Pangan', label: 'Ruang Pangan' }];
 /* Ruang Pangan: Executive → President; department lain → Team Member/Team Leader/Vice President (Vice President tidak punya team) */
 const POSISI_RP = { Executive: ['President'], Lainnya: ['Team Member', 'Team Leader', 'Vice President'] };
-const posisiFor = (org, dept) => (org === 'Ruang Pangan' ? POSISI_RP[dept === 'Executive' ? 'Executive' : 'Lainnya'] : POSISI[org] || []);
+/* Periode Perdana s.d. Saivara memakai daftar posisi tersendiri; Aksanara memakai daftar di atas */
+const POSISI_RP_LAMA = { Executive: ['President', 'Vice President', 'General Secretary', 'General Treasurer'], Lainnya: ['Team Member', 'Team Leader', 'Department Head'] };
+const kpLama = (nama) => { const k = OPT.kepengurusan; return k.indexOf(nama) >= 0 && k.indexOf(nama) <= k.indexOf('Saivara'); };
+const posisiFor = (org, dept, nama) => (org === 'Ruang Pangan' ? (kpLama(nama) ? POSISI_RP_LAMA : POSISI_RP)[dept === 'Executive' ? 'Executive' : 'Lainnya'] : POSISI[org] || []);
 const POSISI = { 'Ruang Pangan': ['Team Member', 'Team Leader', 'Vice President', 'President'],
   Yayasan: ['Ketua', 'Sekretaris', 'Bendahara', 'Wakil Ketua', 'Wakil Sekretaris', 'Wakil Bendahara', 'Anggota'] };
 const OPT = {
-  organisasi: ORGS, teams: RP_TEAMS, posisi: POSISI, posisi_rp: POSISI_RP,
+  organisasi: ORGS, teams: RP_TEAMS, posisi: POSISI, posisi_rp: POSISI_RP, posisi_rp_lama: POSISI_RP_LAMA, kepengurusan_lama_sd: 'Saivara',
   departments: { 'Ruang Pangan': Object.keys(RP_TEAMS), Yayasan: YAYASAN_DEPTS },
   kepengurusan: ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara', 'Aksanara'], // urut dari yang paling awal
   jenjang: ['SMA', 'D3', 'D4', 'S1', 'S2'],
@@ -144,11 +147,13 @@ function linkedin(v) {
   return s;
 }
 const birthDate = (v) => { const x = str(v, 10); if (!x) return ''; if (!/^\d{4}-\d{2}-\d{2}$/.test(x) || isNaN(Date.parse(x)) || new Date(x).toISOString().slice(0, 10) !== x) throw bad('Tanggal lahir tidak valid'); if (x > todayStr() || +x.slice(0, 4) < 1930) throw bad('Tanggal lahir tidak valid'); return x; };
+/* posisi tanpa team: Vice President (Aksanara) dan Department Head (Perdana–Saivara) */
+const noTeam = (org, posisi, nama) => (kpLama(nama) ? posisi === 'Department Head' : posisi === 'Vice President');
 function peranEntry(e, nama) {
   const org = optEnum(e.organisasi, ORGS.map((o) => o.value), `Organisasi ${nama}`);
   const dept = org ? optEnum(e.department, OPT.departments[org], `Department ${nama}`) : '';
-  const posisi = org ? optEnum(e.posisi, posisiFor(org, dept), `Posisi ${nama}`) : '';
-  const team = org === 'Ruang Pangan' && dept && posisi && posisi !== 'Vice President' && RP_TEAMS[dept].length ? optEnum(e.team, RP_TEAMS[dept], `Team ${nama}`) : '';
+  const posisi = org ? optEnum(e.posisi, posisiFor(org, dept, nama), `Posisi ${nama}`) : '';
+  const team = org === 'Ruang Pangan' && dept && posisi && !noTeam(org, posisi, nama) && RP_TEAMS[dept].length ? optEnum(e.team, RP_TEAMS[dept], `Team ${nama}`) : '';
   return { organisasi: org, department: dept, team, posisi };
 }
 function kepengurusan(list, awal, aktif) {
@@ -165,7 +170,7 @@ function kepengurusan(list, awal, aktif) {
    Data lama (angkatan_*, satu objek peran) dinaikkan ke bentuk baru saat dibaca. */
 const KP = OPT.kepengurusan;
 const kpRange = (awal, aktif) => (KP.includes(awal) && KP.includes(aktif) && KP.indexOf(awal) <= KP.indexOf(aktif) ? KP.slice(KP.indexOf(awal), KP.indexOf(aktif) + 1) : []);
-const needsTeam = (e) => e.organisasi === 'Ruang Pangan' && !!e.department && !!e.posisi && e.posisi !== 'Vice President' && (RP_TEAMS[e.department] || []).length > 0;
+const needsTeam = (e) => e.organisasi === 'Ruang Pangan' && !!e.department && !!e.posisi && !noTeam(e.organisasi, e.posisi, e.nama) && (RP_TEAMS[e.department] || []).length > 0;
 function upgrade(d) {
   d = d || {}; const id = { ...(d.identity || {}) };
   id.kepengurusan_awal = id.kepengurusan_awal || id.angkatan_awal || ''; id.kepengurusan_aktif = id.kepengurusan_aktif || id.angkatan_aktif || ''; delete id.angkatan_awal; delete id.angkatan_aktif;
