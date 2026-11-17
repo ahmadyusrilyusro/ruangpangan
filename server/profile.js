@@ -176,7 +176,7 @@ function upgrade(d) {
 function missing(d, name, hasPhoto, hasCeremony) {
   const m = []; const need = (v, l) => { if (!v || (Array.isArray(v) && !v.length)) m.push(l); };
   need(hasPhoto, 'Foto formal'); need(hasCeremony, 'Foto seremoni'); need(name, 'Nama lengkap');
-  const i = d.identity; need(i.jenis_kelamin, 'Jenis kelamin'); need(i.agama, 'Agama'); need(i.whatsapp, 'Nomor WhatsApp'); need(i.tempat_lahir, 'Tempat lahir'); need(i.tanggal_lahir, 'Tanggal lahir'); need(i.kepengurusan_awal, 'Kepengurusan awal bergabung'); need(i.kepengurusan_aktif, 'Kepengurusan saat ini aktif');
+  const i = d.identity; need(i.nama_panggilan, 'Nama panggilan'); need(i.jenis_kelamin, 'Jenis kelamin'); need(i.agama, 'Agama'); need(i.whatsapp, 'Nomor WhatsApp'); need(i.tempat_lahir, 'Tempat lahir'); need(i.tanggal_lahir, 'Tanggal lahir'); need(i.kepengurusan_awal, 'Kepengurusan awal bergabung'); need(i.kepengurusan_aktif, 'Kepengurusan saat ini aktif');
   for (const nm of kpRange(i.kepengurusan_awal, i.kepengurusan_aktif)) { // setiap kepengurusan dalam rentang wajib terisi
     const e = (d.kepengurusan || []).find((x) => x.nama === nm) || {}; const x = (l) => `Kepengurusan ${nm}: ${l}`;
     need(e.organisasi, x('Organisasi')); need(e.department, x('Department')); need(e.posisi, x('Posisi')); if (needsTeam(e)) need(e.team, x('Team'));
@@ -206,7 +206,7 @@ function clean(b) {
   const dom = same ? (ktp ? { ...ktp } : null) : address(ad.domisili, 'alamat domisili');
   return { full_name: full,
     data: {
-      identity: { jenis_kelamin: optEnum(id.jenis_kelamin, OPT.jenis_kelamin, 'Jenis kelamin'), agama: optEnum(id.agama, OPT.agama, 'Agama'), tempat_lahir: str(id.tempat_lahir, 100), tanggal_lahir: birthDate(id.tanggal_lahir), whatsapp: phone(id.whatsapp, 'Nomor WhatsApp'), kepengurusan_awal: awal, kepengurusan_aktif: aktif },
+      identity: { nama_panggilan: str(id.nama_panggilan, 50), jenis_kelamin: optEnum(id.jenis_kelamin, OPT.jenis_kelamin, 'Jenis kelamin'), agama: optEnum(id.agama, OPT.agama, 'Agama'), tempat_lahir: str(id.tempat_lahir, 100), tanggal_lahir: birthDate(id.tanggal_lahir), whatsapp: phone(id.whatsapp, 'Nomor WhatsApp'), kepengurusan_awal: awal, kepengurusan_aktif: aktif },
       kepengurusan: kep,
       peran: { organisasi: peranAktif.organisasi, department: peranAktif.department, team: peranAktif.team, posisi: peranAktif.posisi }, // peran kepengurusan aktif (dipakai untuk sebutan posisi)
       education: education(b.education),

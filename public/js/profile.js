@@ -41,7 +41,7 @@ const getAddr = (root) => ({ ...Object.fromEntries(LV.map((lv) => { const v = ro
 
 const SECTIONS_DONE = (v) => [
   ['Foto formal', !!v.photos.formal], ['Foto seremoni', !!v.photos.ceremony],
-  ['Jenis kelamin', !!v.i.jenis_kelamin], ['Agama', !!v.i.agama], ['Tempat lahir', !!v.i.tempat_lahir], ['Tanggal lahir', !!v.i.tanggal_lahir], ['WhatsApp', !!v.i.whatsapp], ['Kepengurusan awal', !!v.i.kepengurusan_awal], ['Kepengurusan aktif', !!v.i.kepengurusan_aktif],
+  ['Nama panggilan', !!v.i.nama_panggilan], ['Jenis kelamin', !!v.i.jenis_kelamin], ['Agama', !!v.i.agama], ['Tempat lahir', !!v.i.tempat_lahir], ['Tanggal lahir', !!v.i.tanggal_lahir], ['WhatsApp', !!v.i.whatsapp], ['Kepengurusan awal', !!v.i.kepengurusan_awal], ['Kepengurusan aktif', !!v.i.kepengurusan_aktif],
   ['Peran di setiap kepengurusan', v.kneed.length > 0 && v.kneed.every((n) => { const e = v.k.find((x) => x.nama === n) || {}; const needTeam = e.organisasi === 'Ruang Pangan' && !!e.department && !!e.posisi && e.posisi !== 'Vice President' && e.department !== 'Executive'; return !!(e.organisasi && e.department && e.posisi && (e.team || !needTeam)); })],
   ['Pendidikan', v.e.length > 0 && v.e.every((x) => !!(x.mulai && (x.saat_ini || x.selesai)) && (x.jenjang === 'SMA' ? !!(x.nama_sma && x.kec) : !!(x.jenjang && x.universitas && x.fakultas && x.jurusan && x.prodi)))],
   ['Alamat KTP', !!(v.ktp.kel && v.ktp.alamat)], ['Alamat domisili', !!(v.same ? v.ktp.kel && v.ktp.alamat : v.dom.kel && v.dom.alamat)],
@@ -65,14 +65,14 @@ export default async function (el) {
     <div class="pf-prog"><div class="small muted">Kelengkapan profil</div><div class="pf-bar"><i id="pf-bar"></i></div><div class="small" id="pf-pct"></div></div></div>
   <div class="grid g2 pf-photos">${photoCard('formal', 'Foto Formal *', 'Dipakai sebagai foto profil. Disarankan rasio 4:5, wajah terlihat jelas.')}${photoCard('ceremony', 'Foto Seremoni *', 'Dipakai untuk keperluan ucapan (ulang tahun, penghargaan, dan sejenisnya).')}</div>
   <form id="pf" novalidate><div class="alert err" id="pf-err" hidden></div>
-  ${sec('Identitas', `<div class="fgrid">${f('Nama Lengkap *', inp('full_name', val('full_name', '') || d.account.name, { max: 100 }))}${f('Nomor ID', `<input class="in" value="${esc(d.account.member_no || '')}" placeholder="Belum terdaftar" readonly aria-readonly="true">`, '', d.account.member_no ? 'Ditetapkan pengurus, tidak dapat diubah.' : 'Nomor ID belum ditetapkan. Hubungi admin.')}
-    ${f('Jenis Kelamin', `<div class="chips pf-jk">${O.jenis_kelamin.map((k) => `<label class="chip-c"><input type="radio" name="identity.jenis_kelamin" value="${k}" ${val('identity.jenis_kelamin') === k ? 'checked' : ''}><span>${k}</span></label>`).join('')}</div>`, '', '', true)}
-    ${f('Agama *', `<select class="in" name="identity.agama">${opts(O.agama, val('identity.agama'), 'Pilih agama…')}</select>`)}
+  ${sec('Identitas', `<div class="fgrid">${f('Nama Lengkap *', inp('full_name', val('full_name', '') || d.account.name, { max: 100 }))}${f('Nama Panggilan *', inp('identity.nama_panggilan', val('identity.nama_panggilan'), { max: 50, ph: 'Nama yang biasa dipanggil' }))}${f('Nomor ID', `<input class="in" value="${esc(d.account.member_no || '')}" placeholder="Belum terdaftar" readonly aria-readonly="true">`, '', d.account.member_no ? 'Ditetapkan pengurus, tidak dapat diubah.' : 'Nomor ID belum ditetapkan. Hubungi admin.')}
     ${f('Nomor WhatsApp *', inp('identity.whatsapp', val('identity.whatsapp'), { type: 'tel', ph: '0812xxxxxxxx', max: 20 }), '', 'Format Indonesia, mis. 0812 3456 7890')}
+    ${f('Agama *', `<select class="in" name="identity.agama">${opts(O.agama, val('identity.agama'), 'Pilih agama…')}</select>`)}
+    ${f('Jenis Kelamin', `<div class="chips pf-jk">${O.jenis_kelamin.map((k) => `<label class="chip-c"><input type="radio" name="identity.jenis_kelamin" value="${k}" ${val('identity.jenis_kelamin') === k ? 'checked' : ''}><span>${k}</span></label>`).join('')}</div>`, '', '', true)}
     ${f('Tempat Lahir', inp('identity.tempat_lahir', val('identity.tempat_lahir'), { max: 100, ph: 'Kota/kabupaten tempat lahir' }), '', '', true)}
     ${f('Tanggal Lahir', `<input class="in" type="date" name="identity.tanggal_lahir" value="${esc(val('identity.tanggal_lahir'))}" min="1930-01-01" max="${new Date().toISOString().slice(0, 10)}">`, '', '', true)}
     ${f('Kepengurusan Awal Bergabung *', `<select class="in" name="identity.kepengurusan_awal">${opts(O.kepengurusan, val('identity.kepengurusan_awal'), 'Pilih kepengurusan…')}</select>`)}
-    ${f('Kepengurusan Saat Ini Aktif *', `<select class="in" name="identity.kepengurusan_aktif">${opts(O.kepengurusan, val('identity.kepengurusan_aktif') || D.kepengurusan_aktif, 'Pilih kepengurusan…')}</select>`)}</div>`)}
+    ${f('Kepengurusan Saat Ini Aktif / Terakhir *', `<select class="in" name="identity.kepengurusan_aktif">${opts(O.kepengurusan, val('identity.kepengurusan_aktif') || D.kepengurusan_aktif, 'Pilih kepengurusan…')}</select>`)}</div>`)}
   ${sec('Peran', `<p class="small muted" id="pf-kep-hint" style="margin:0 0 10px"></p><div id="pf-kep"></div>`)}
   ${sec('Pendidikan', `<div id="pf-edus"></div><button type="button" class="btn ghost sm" id="pf-edu-add" style="margin-top:12px">${icon('plus')} Tambah pendidikan</button>`)}
   ${sec('Organisasi Lain', `<p class="small muted" id="pf-orgs-empty" style="margin:0 0 10px">Belum ada organisasi lain (selain Ruang Pangan). Bagian ini boleh dikosongkan.</p><div id="pf-orgs"></div><button type="button" class="btn ghost sm" id="pf-org-add" style="margin-top:12px">${icon('plus')} Tambah Organisasi</button>`)}
@@ -207,7 +207,7 @@ export default async function (el) {
 
   const collect = () => {
     const g = (n) => form.querySelector(`[name="${n}"]`)?.value.trim() ?? '';
-    return { full_name: g('full_name'), identity: { jenis_kelamin: form.querySelector('[name="identity.jenis_kelamin"]:checked')?.value || '', agama: g('identity.agama'), tempat_lahir: g('identity.tempat_lahir'), tanggal_lahir: g('identity.tanggal_lahir'), whatsapp: g('identity.whatsapp'), kepengurusan_awal: g('identity.kepengurusan_awal'), kepengurusan_aktif: g('identity.kepengurusan_aktif') },
+    return { full_name: g('full_name'), identity: { nama_panggilan: g('identity.nama_panggilan'), jenis_kelamin: form.querySelector('[name="identity.jenis_kelamin"]:checked')?.value || '', agama: g('identity.agama'), tempat_lahir: g('identity.tempat_lahir'), tanggal_lahir: g('identity.tanggal_lahir'), whatsapp: g('identity.whatsapp'), kepengurusan_awal: g('identity.kepengurusan_awal'), kepengurusan_aktif: g('identity.kepengurusan_aktif') },
       kepengurusan: [...kepBox.querySelectorAll('[data-kep]')].map(readKep),
       jobs: readJobs().map(({ _partial, ...j }) => j),
       orgs: readOrgs().map(({ _partial, ...j }) => j),
