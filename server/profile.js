@@ -35,7 +35,7 @@ const OPT = {
   departments: { 'Ruang Pangan': Object.keys(RP_TEAMS), Yayasan: YAYASAN_DEPTS },
   kepengurusan: ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara', 'Aksanara'], // urut dari yang paling awal
   jenjang: ['SMA', 'D3', 'D4', 'S1', 'S2'],
-  universitas: ['Universitas Lampung', 'Institut Teknologi Sumatera', 'Universitas Islam Negeri Raden Intan Lampung', 'Politeknik Negeri Lampung', 'IIB Darmajaya', 'Universitas Teknokrat Indonesia', 'Universitas Malahayati', 'Universitas Bandar Lampung', 'Lainnya'],
+  universitas: ['Universitas Lampung', 'Institut Teknologi Sumatera', 'Universitas Islam Negeri Raden Intan Lampung', 'Politeknik Negeri Lampung', 'IIB Darmajaya', 'Universitas Teknokrat Indonesia', 'Universitas Malahayati', 'Universitas Bandar Lampung', 'Politeknik Kesehatan Tanjung Karang', 'Universitas Saburai', 'Lainnya'],
   hubungan: ['Ayah', 'Ibu', 'Saudara Kandung', 'Teman'],
   hobi: ['Membaca', 'Menulis', 'Memasak', 'Fotografi', 'Videografi', 'Desain Grafis', 'Musik', 'Menyanyi', 'Olahraga', 'Traveling', 'Berkebun', 'Menonton Film', 'Bermain Game', 'Berbicara di Depan Umum', 'Kegiatan Sosial', 'Kerajinan Tangan', 'Lainnya'],
   kendaraan: ['Ya', 'Tidak'],
