@@ -378,6 +378,6 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 .al-gate-card h3{margin:0 0 6px;font-size:20px;color:var(--primary)}.al-gate-card p{margin:0 0 12px;line-height:1.55}
 .al-gate-list{list-style:none;margin:0 0 16px;padding:10px 14px;background:#F2F5F2;border-radius:12px;text-align:left;font-size:13.5px}.al-gate-list li{padding:2px 0}.al-gate-list li::before{content:'•';color:var(--error);margin-right:8px}
 
-/* Executive (Perdana–Saivara): satu baris horizontal di bawah President; kotak memanjang mengikuti isi (tanpa scrollbar sendiri) */
-.rexec{width:max-content;box-sizing:border-box;margin:0 0 18px;padding:12px;border:1.5px solid #cddbd5;border-radius:14px;background:#f6f9f7}.rexec .dept-h{margin-bottom:12px}
-.rexec-b{display:grid;grid-template-columns:repeat(6,330px);gap:12px}.rexec .pcard{min-width:0}
+/* Executive (Perdana–Saivara): satu baris di bawah President, selalu di tengah bidang pandang (seperti President); nama boleh turun baris agar tidak keluar kotak */
+.rexec{position:sticky;left:26px;width:calc(100cqw - 52px);box-sizing:border-box;margin:0 0 18px;padding:12px;border:1.5px solid #cddbd5;border-radius:14px;background:#f6f9f7;overflow-x:auto}.rexec .dept-h{margin-bottom:12px}
+.rexec-b{display:grid;grid-template-columns:repeat(6,minmax(190px,1fr));gap:10px}.rexec .pcard{min-width:0;padding:10px}.rexec .pn,.rexec .pj{white-space:normal;overflow-wrap:anywhere}
