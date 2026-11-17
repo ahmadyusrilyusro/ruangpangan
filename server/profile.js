@@ -263,29 +263,31 @@ const normData = (raw) => {
 };
 async function progressRows() {
   const us = await q("SELECT u.id,u.username,u.name,u.role,u.member_no,p.data,p.photo_formal,p.photo_ceremony,p.updated_at FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.active=1 AND u.username<>'admin' ORDER BY u.name");
-  const rows = [];
+  const rows = []; const soBy = new Map(); // Struktur Organisasi Ruang Pangan per kepengurusan: nama yang tercantum di SO tersebut (bukan isian profil)
+  for (const o of await q("SELECT member_no, period FROM org_members WHERE org='Ruang Pangan' AND status='Aktif' AND member_no IS NOT NULL AND period IS NOT NULL")) { const k = OPT.kepengurusan.find((x) => o.period.toLowerCase().startsWith(x.toLowerCase())); if (k) { if (!soBy.has(o.member_no)) soBy.set(o.member_no, new Set()); soBy.get(o.member_no).add(k); } }
   for (const u of us) {
     const d = normData(u.data); const started = !!(u.data && Object.keys(JSON.parse(u.data)).length);
     const miss = missing(d, u.name, !!u.photo_formal, !!u.photo_ceremony); const title = await titleFor(u, u.data ? { data: u.data } : null);
     const job = d.jobs.length > 0 && d.jobs.every((j) => j.jabatan && j.perusahaan && j.tipe && j.mulai && (j.masih || j.selesai) && j.kec);
     const opt = { tiktok: !!d.social.tiktok, pekerjaan: job };
     rows.push({ id: u.id, name: u.name, username: u.username, member_no: u.member_no || '', title, status: !miss.length ? 'Lengkap' : (started || u.photo_formal ? 'Belum lengkap' : 'Belum mulai'),
-      kosong: miss.length, missing: miss, opsional_terisi: Object.values(opt).filter(Boolean).length, opt, updated_at: u.updated_at || null });
+      so: OPT.kepengurusan.filter((k) => soBy.get(u.member_no)?.has(k)), kosong: miss.length, missing: miss, opsional_terisi: Object.values(opt).filter(Boolean).length, opt, updated_at: u.updated_at || null });
   }
   return rows;
 }
+const bySo = (rows, so) => (OPT.kepengurusan.includes(so) ? rows.filter((x) => x.so.includes(so)) : rows);
 const ORDER = { 'Belum mulai': 0, 'Belum lengkap': 1, Lengkap: 2 };
 
 module.exports = function profileRouter() {
   const r = express.Router();
   const adminOnly = (req, res, next) => (req.user.role === 'admin' ? next() : next(new HttpError(403, 'Hanya untuk administrator')));
   r.get('/profile-progress', adminOnly, async (req, res) => {
-    const rows = (await progressRows()).sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.kosong - a.kosong || a.name.localeCompare(b.name, 'id'));
+    const rows = bySo(await progressRows(), req.query.so).sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.kosong - a.kosong || a.name.localeCompare(b.name, 'id'));
     const n = (s) => rows.filter((x) => x.status === s).length;
     res.json({ rows, summary: { total: rows.length, lengkap: n('Lengkap'), belum_lengkap: n('Belum lengkap'), belum_mulai: n('Belum mulai') } });
   });
   r.get('/profile-progress/export', adminOnly, async (req, res) => {
-    const rows = (await progressRows()).sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.name.localeCompare(b.name, 'id')); const n = (s) => rows.filter((x) => x.status === s).length;
+    const rows = bySo(await progressRows(), req.query.so).sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.name.localeCompare(b.name, 'id')); const n = (s) => rows.filter((x) => x.status === s).length;
     const col = (key, label, type = 'text') => ({ key, label, type });
     await sendDoc(res, { title: 'Pemantauan Kelengkapan Profil', summary: [{ label: 'Total pengguna', value: rows.length, type: 'num' }, { label: 'Lengkap', value: n('Lengkap'), type: 'num' }, { label: 'Belum lengkap', value: n('Belum lengkap'), type: 'num' }, { label: 'Belum mulai', value: n('Belum mulai'), type: 'num' }],
       sections: [{ title: 'Daftar pengguna', columns: [col('name', 'Nama'), col('username', 'Username'), col('member_no', 'Nomor ID'), col('title', 'Posisi'), col('status', 'Status'), col('kosong', 'Isian wajib kosong', 'num'), col('opsional_terisi', 'Opsional terisi (dari 2)', 'num'), col('updated_at', 'Terakhir diubah', 'datetime'), col('belum', 'Yang belum diisi')],

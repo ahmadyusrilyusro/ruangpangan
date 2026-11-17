@@ -402,6 +402,7 @@ test('pemantauan kelengkapan profil: khusus admin, status, isian kosong, ekspor'
   assert.equal((await call('GET', '/api/profile-progress')).status, 403, 'non-admin ditolak'); assert.equal((await call('GET', '/api/profile-progress/export?format=csv')).status, 403);
   await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
   const r = (await call('GET', '/api/profile-progress')).body; const s = r.summary;
+  { const so = async (n) => (await call('GET', '/api/profile-progress?so=' + n)).body.rows.length; assert.equal(await so('Aksanara'), 60, 'filter SO Aksanara'); assert.equal(await so('Saivara'), 57, 'filter SO Saivara'); assert.equal(await so('Perdana'), 0, 'belum ada data SO Perdana'); assert.equal((await call('GET', '/api/profile-progress')).body.rows.length, r.rows.length, 'tanpa filter = semua'); }
   assert.equal(s.total, s.lengkap + s.belum_lengkap + s.belum_mulai); assert.ok(s.total >= 79); assert.ok(!r.rows.some((x) => x.username === 'admin'), 'akun admin tidak dihitung');
   const alya = r.rows.find((x) => x.username === 'alyaadiandrajati'); assert.equal(alya.status, 'Lengkap'); assert.equal(alya.kosong, 0); assert.equal(alya.title, 'President');
   const other = r.rows.find((x) => x.username === 'devipermatasari'); assert.equal(other.status, 'Belum mulai'); assert.ok(other.kosong > 20 && other.missing.includes('Foto formal') && other.missing.includes('Tanggal lahir'));

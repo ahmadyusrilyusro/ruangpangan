@@ -61,18 +61,22 @@ async function audit(el) {
 async function profil(el) {
   el.innerHTML = '<div class="skeleton">Memuat dampak…</div>';
   let data; try { data = await api('/profile-progress'); } catch (e) { el.innerHTML = `<div class="card empty"><b>Gagal memuat</b>${esc(e.message)}</div>`; return; }
-  const S = data.summary; const st = { status: '', q: '' };
+  const S = data.summary; const st = { status: '', q: '', so: '' }; const KP = ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara', 'Aksanara'];
   const pill = (s) => `<span class="badge ${s === 'Lengkap' ? 'b-ok' : s === 'Belum lengkap' ? 'b-gold' : 'b-warn'}">${esc(s)}</span>`;
   el.innerHTML = `<div class="grid g4" style="margin-bottom:14px">${[['Total pengguna', S.total, ''], ['Lengkap', S.lengkap, 'ok'], ['Belum lengkap', S.belum_lengkap, 'gold'], ['Belum mulai', S.belum_mulai, 'warn']].map(([l, v, c]) => `<div class="card" style="padding:14px 16px"><div class="small muted">${l}</div><div style="font-size:26px;font-weight:700">${v}</div>${S.total && l !== 'Total pengguna' ? `<div class="small muted">${Math.round((v / S.total) * 100)}%</div>` : ''}</div>`).join('')}</div>
     <div class="toolbar"><div class="search">${icon('search')}<input class="in" id="pp-q" placeholder="Cari nama, username, atau posisi…"></div>
-      <div><select class="in" id="pp-s">${opts(['Belum mulai', 'Belum lengkap', 'Lengkap'], '', 'Semua status')}</select></div><div class="sp"></div>
-      <a class="btn ghost" href="/api/profile-progress/export?format=xlsx">${icon('download')} Excel</a><a class="btn ghost" href="/api/profile-progress/export?format=csv">${icon('download')} CSV</a></div>
+      <div><select class="in" id="pp-s">${opts(['Belum mulai', 'Belum lengkap', 'Lengkap'], '', 'Semua status')}</select></div>
+      <div><select class="in" id="pp-so" title="Nama yang tercantum di Struktur Organisasi Ruang Pangan pada kepengurusan tersebut">${opts(KP, '', 'Semua Struktur Organisasi')}</select></div><div class="sp"></div>
+      <span class="small muted" id="pp-n"></span><a class="btn ghost" id="pp-x" href="#">${icon('download')} Excel</a><a class="btn ghost" id="pp-c" href="#">${icon('download')} CSV</a></div>
     <div class="card" style="padding:0;overflow:auto"><table class="t"><thead><tr><th>Nama</th><th>Posisi</th><th>Status</th><th>Wajib kosong</th><th>Yang belum diisi</th><th>Terakhir diubah</th></tr></thead><tbody id="pp-b"></tbody></table></div>
     <p class="small muted" style="margin-top:10px">Wajib kosong = jumlah isian wajib yang belum terisi. Pekerjaan dan TikTok bersifat opsional dan tidak dihitung.</p>`;
-  const draw = () => {
-    const q = st.q.toLowerCase(); const rows = data.rows.filter((r) => (!st.status || r.status === st.status) && (!q || `${r.name} ${r.username} ${r.title} ${r.member_no}`.toLowerCase().includes(q)));
+  let draw = () => {
+    const q = st.q.toLowerCase(); const rows = data.rows.filter((r) => (!st.status || r.status === st.status) && (!st.so || (r.so || []).includes(st.so)) && (!q || `${r.name} ${r.username} ${r.title} ${r.member_no}`.toLowerCase().includes(q)));
     el.querySelector('#pp-b').innerHTML = rows.length ? rows.map((r) => `<tr><td><b>${esc(r.name)}</b><div class="small muted">${esc(r.username)}${r.member_no ? ' · ' + esc(r.member_no) : ''}</div></td><td>${esc(r.title || '–')}</td><td>${pill(r.status)}</td><td>${r.kosong || '–'}</td>
       <td class="small">${r.missing.length ? esc(r.missing.slice(0, 3).join(', ')) + (r.missing.length > 3 ? ` <span class="muted" title="${esc(r.missing.join(', '))}">+${r.missing.length - 3} lainnya</span>` : '') : '<span class="muted">Semua terisi</span>'}</td><td class="small nowrap">${r.updated_at ? fmtDT(r.updated_at) : '–'}</td></tr>`).join('') : '<tr><td colspan="6" class="muted" style="padding:20px;text-align:center">Tidak ada data.</td></tr>';
   };
+  const links = () => { const qs = (f) => `/api/profile-progress/export?format=${f}${st.so ? '&so=' + encodeURIComponent(st.so) : ''}`; el.querySelector('#pp-x').href = qs('xlsx'); el.querySelector('#pp-c').href = qs('csv'); };
+  const draw0 = draw; draw = () => { draw0(); links(); const k = data.rows.filter((r) => (!st.status || r.status === st.status) && (!st.so || (r.so || []).includes(st.so)) && (!st.q || `${r.name} ${r.username} ${r.title} ${r.member_no}`.toLowerCase().includes(st.q.toLowerCase()))).length; el.querySelector('#pp-n').textContent = `${k} pengguna`; };
+  el.querySelector('#pp-so').onchange = (e) => { st.so = e.target.value; draw(); };
   el.querySelector('#pp-q').oninput = (e) => { st.q = e.target.value; draw(); }; el.querySelector('#pp-s').onchange = (e) => { st.status = e.target.value; draw(); }; draw();
 }
