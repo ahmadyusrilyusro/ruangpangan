@@ -12,7 +12,7 @@ const contact = (ic, label, val, href) => `<div class="alc-row"><span class="alc
 
 async function openCard(no) {
   const d = await api('/alumni/' + encodeURIComponent(no)); const k = d.kontak; const v = (x) => (x ? esc(x) : '<span class="muted">–</span>'); const list = (a) => (a && a.length ? `<ul class="alc-list">${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<span class="muted">–</span>');
-  modal('Kartu Alumni', `<div class="alc"><div class="alc-top"><div class="alc-photo">${d.photo ? `<img src="${photoUrl(d.photo)}" alt="Foto ${esc(d.name)}">` : `<span>${esc(initials(d.name))}</span>`}</div>
+  modal('Kartu Alumni', `<div class="alc"><div class="alc-top${d.in_memoriam ? ' alc-mem' : ''}">${d.in_memoriam ? '<img class="alc-ribbon" src="/img/pita-hitam.png" alt="Pita hitam: telah berpulang" title="Turut berduka cita" width="44" height="53">' : ''}<div class="alc-photo">${d.photo ? `<img src="${photoUrl(d.photo)}" alt="Foto ${esc(d.name)}">` : `<span>${esc(initials(d.name))}</span>`}</div>
       <div class="alc-id"><div class="alc-name">${esc(d.name)}</div><div class="alc-no">${esc(d.member_no)}</div>${tag(d.status)}</div></div>
     <dl class="alc-kv"><dt>Nomor ID RP</dt><dd>${esc(d.member_no)}</dd><dt>Angkatan Awal Bergabung</dt><dd>${v(d.angkatan)}</dd><dt>Peran Ruang Pangan Terakhir</dt><dd>${v(d.peran_rp)}</dd>
       <dt>Pendidikan Terkini</dt><dd>${list(d.pendidikan)}</dd><dt>Pekerjaan Terkini</dt><dd>${list(d.pekerjaan)}</dd></dl>
