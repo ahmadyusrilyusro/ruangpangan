@@ -131,7 +131,7 @@ export default async function (el, { tab } = {}) {
   kAwal.addEventListener('change', renderKep); kAktif.addEventListener('change', renderKep); renderKep();
   form.querySelector('.pf-hobi').addEventListener('change', () => { form.querySelector('#pf-hobi-lain').hidden = !form.querySelector('.pf-hobi input[value="Lainnya"]').checked; });
   wireAddr(ktp); wireAddr(dom);
-  const lock = (on) => dom.querySelectorAll('select,input,textarea').forEach((x) => (x.disabled = on));
+  const lock = (on) => dom.querySelectorAll('select,input,textarea').forEach((x) => { if (x !== same) x.disabled = on; }); // kotak "Sama dengan alamat KTP" ada di dalam blok domisili: jangan ikut dikunci agar bisa di-uncheck
   const sync = async () => { if (!same.checked) return; await setAddr(dom, getAddr(ktp)); lock(true); };
   await setAddr(ktp, val('address.ktp', null)); await setAddr(dom, val('address.domisili', null)); if (same.checked) await sync();
   same.addEventListener('change', async () => { if (same.checked) await sync(); else lock(false); progress(); });
