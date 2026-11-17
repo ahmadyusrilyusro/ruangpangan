@@ -3,7 +3,7 @@ import { meta, openForm } from './directory.js';
 
 const AKSARA = { 'Governance & Strategy': 'ga', 'Public Relation': 'pa', 'Talent Management': 'ta', 'Social Impact': 'sa', 'Media and Creative': 'ma' }; // aksara Lampung = huruf awal nama department
 const deptIc = (div) => (AKSARA[div] ? `<span class="vp-ic aksara"><img src="/img/aksara/${AKSARA[div]}-ic.webp" alt="Aksara ${esc(div)}" width="36" height="36"></span>` : `<span class="vp-ic">${icon(VP_ICON[div] || 'users')}</span>`);
-const VP_ICON = { 'Governance & Strategy': 'shield', 'Talent Management': 'users', 'Social Impact': 'leaf', 'Public Relation': 'briefcase', 'Media and Creative': 'camera' };
+const VP_ICON = { 'Governance & Strategy': 'shield', 'Talent Management': 'users', 'Social Impact': 'leaf', 'Public Relation': 'briefcase', 'Media and Creative': 'camera', Executive: 'shield' };
 const by = (rows, k) => { const m = new Map(); for (const r of rows) { const key = r[k] || ''; if (!m.has(key)) m.set(key, []); m.get(key).push(r); } return m; };
 const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 const photoSrc = (u) => { if (!u) return ''; const m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]+)/); return m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w300` : u; };
@@ -56,8 +56,10 @@ export async function ruangPangan(el) {
     const perLabel = list.find((r) => r.position === 'President')?.period || list[0].period || per;
     const pres = list.find((r) => r.position === 'President'); const vps = list.filter((r) => r.position === 'Vice President');
     const divs = [...by(list.filter((r) => r.position !== 'President'), 'division').keys()].filter(Boolean);
-    const order = [...vps.map((v) => v.division), ...divs.filter((d) => !vps.some((v) => v.division === d))];
-    const dept = (div) => { const vp = vps.find((v) => v.division === div); const inDiv = list.filter((r) => r.division === div && r.position !== 'Vice President');
+    const order = [...vps.map((v) => v.division), ...divs.filter((d) => !vps.some((v) => v.division === d))].sort((a, b) => (b === 'Executive') - (a === 'Executive'));
+    const HEAD = ['Vice President', 'Department Head']; // Aksanara: Vice President; Perdana–Saivara: Department Head
+    const dept = (div) => { const vp = vps.find((v) => v.division === div) || list.find((r) => r.division === div && r.position === 'Department Head'); const inDiv = list.filter((r) => r.division === div && !HEAD.includes(r.position));
+      if (div === 'Executive') return `<div class="dept" style="--n:1"><div class="dept-h">${deptIc(div)}<span>${esc(div)}</span></div><div class="dept-teams"><div class="team"><div class="tlist">${inDiv.map((r) => pc(r, 'lead')).join('')}</div></div></div></div>`;
       const teams = [...by(inDiv, 'team').entries()]; const n = Math.max(1, teams.length);
       return `<div class="dept" style="--n:${n}"><div class="dept-h">${deptIc(div)}<span>${esc(div)}</span></div><div class="dept-vp">${vp ? pc(vp, 'lead') : ''}</div>
         <div class="dept-teams">${teams.map(([team, mem], i) => { const lead = mem.filter((r) => r.position === 'Team Leader'); const rest = mem.filter((r) => r.position !== 'Team Leader');

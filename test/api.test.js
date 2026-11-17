@@ -187,7 +187,8 @@ test('modul direktori: CRUD, validasi, RBAC, siklus struktur, project masuk dash
   assert.equal((await call('GET', '/api/dir/struktur/' + one.id)).body.photo_url, 'https://drive.google.com/file/d/ABC_123/view');
   assert.equal((await call('POST', '/api/dir/struktur', { name: 'Baru', position: 'Ketua' })).status, 400, 'struktur (org) wajib');
   assert.equal((await call('POST', '/api/dir/struktur', { name: 'Baru', position: 'President', org: 'Ruang Pangan', period: 'Aksanara 2027/2028' })).status, 201);
-  assert.equal((await call('GET', '/api/dir/struktur/distinct/period')).body.length, 2);
+  assert.equal((await call('GET', '/api/dir/struktur/distinct/period')).body.length, 3, 'Saivara, Aksanara, dan satu periode baru');
+  const sv = (await call('GET', '/api/dir/struktur?all=1&org=Ruang%20Pangan&period=Saivara%202025%2F2026')).body; assert.equal(sv.total, 57, 'struktur Saivara 2025/2026'); assert.equal(sv.rows.filter((r) => r.position === 'Department Head').length, 4); assert.equal(sv.rows.filter((r) => r.position === 'Team Leader').length, 10); assert.equal(sv.rows.filter((r) => r.division === 'Executive').length, 6); assert.equal(sv.rows.filter((r) => r.position === 'President').length, 1);
   assert.equal((await call('POST', '/api/dir/alumni', { name: 'Budi', email: 'bukan-email' })).status, 400);
   assert.equal((await call('POST', '/api/dir/event', { name: 'E', event_type: 'Publik', event_date: '2026-12-05', doc_url: 'javascript:alert(1)' })).status, 400, 'url harus http(s)');
   await call('POST', '/api/auth/login', { username: 'exec1', password: 'password1' });

@@ -110,6 +110,37 @@ async function seedOrg() {
     for (const [team, lead, members] of teams) { add('Ruang Pangan', lead, 'Team Leader', { division: div, team, period: P }); for (const m of members) add('Ruang Pangan', m, 'Team Member', { division: div, team, period: P }); } }
   for (const [org, name, position, o, no] of rows) await run('INSERT INTO org_members(code,name,org,position,division,team,period,sort_no,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)', await nextCode('STR'), name, org, position, o.division || null, o.team || null, o.period || null, no, 'Aktif', ts, ts);
 }
+/* ---- struktur Ruang Pangan Saivara 2025/2026 (sekali per database; dari bagan resmi) ---- */
+const SAIVARA = {
+  executive: [['Zedriansyah', 'President'], ['Muhammad Dhefath Raihan', 'Vice President External'], ['Muhammad Azmi Ghulam Zaky', 'Vice President Internal'], ['Muhammad Retdhito Nozaputra', 'General Secretary 1'], ['Nara Yaumi Azka', 'General Secretary 2'], ['Muhammad Muammar Raychan', 'General Treasurer 1'], ['Tryolla Putri Noor Harvani', 'General Treasurer 2']],
+  departments: [
+    ['Social Impact', 'Salma Salsabila', [
+      ['Food Creative Campaign', 'Hikmah Rojabiyah', ['Regita Amelia Winarta', 'Brigitta Chery Pradita', 'Massara Hannifa', 'Ravi Nur Alfarizie']],
+      ['Food Back to Nature and Gleaning', 'Rosa Arum Kinasih', ['M. Zikriyan', 'Niken Ayu Caila Putri', 'Raihan Eka Darma', 'Danah Mutiara']],
+      ['Food Rescue and Food Drive', 'Carlos Roberto', ['Nurul Refiah', 'Annisa Nur’aini Agustin', 'Syifa Binar Sayekti', 'Alya Najwa Ramadhani']]]],
+    ['Talent Management', 'Alya Adi Andrajati', [
+      ['Talent Analytics', 'Calista Raihana Chandra', ['Addin Hidayatul Khasanah', 'Dafit Permana', 'Dhaifira Zalfadhia Hadyansa']],
+      ['Talent Quality', 'Nurfeyza Ayuna Chandra', ['Azizah Nurul Fahmi Kurnia', 'Muhammad Rasyad Hilmy', 'Muhammad Bob Ivan', 'Dela Nur Anggraini Putri']],
+      ['Talent Experience', 'Amelda Shalsabila Putri', ['Zaskia Syahlaa', 'Nova Fitriani', 'Nazila Azzahra', 'Robi Nopandi']]]],
+    ['Public Relation', 'Ilham Abi Yansyah', [
+      ['Outreach Relation and Partnership', 'Ali Akbar Raksa Gandi', ['Kayla Zalfa Nasywa Thalita', 'Alya Syahiera Kamania', 'Bunga Syavira Arip', 'Rahmat Hidayat']],
+      ['Business Development', 'Tegar Ryamizard', ['Amanda Ramadhani', 'Devi Permatasari', 'Syafa Riza Azahra', 'Kiki Novilia Andrianes Putri']]]],
+    ['Media and Creative', 'Atania Bilqis', [
+      ['Design Creative', 'Ashwa Nur Afifah', ['Khanum Nuraini Dameria', 'Susana', 'Bagus Kurniawan']],
+      ['Social Media Specialist', 'Rizqiana Amaliya Putri', ['Cahayassa Pratama', 'Abyan Arif Kurniawan']]]],
+  ],
+};
+async function seedSaivara() {
+  if ((await getSettings()).seed_saivara === '1') return;
+  const P = 'Saivara 2025/2026'; const ts = nowStr(); let n = (await q1('SELECT COALESCE(MAX(sort_no),0) m FROM org_members')).m;
+  const add = async (name, position, division, team) => run('INSERT INTO org_members(code,name,org,position,division,team,period,sort_no,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)', await nextCode('STR'), name, 'Ruang Pangan', position, division || null, team || null, P, ++n, 'Aktif', ts, ts);
+  for (const [name, pos] of SAIVARA.executive) await add(name, pos, pos === 'President' ? null : 'Executive', null);
+  for (const [div, head, teams] of SAIVARA.departments) {
+    await add(head, 'Department Head', div, null);
+    for (const [team, lead, members] of teams) { await add(lead, 'Team Leader', div, team); for (const m of members) await add(m, 'Team Member', div, team); }
+  }
+  await setSetting('seed_saivara', '1');
+}
 onInit(async () => {
   await initTables();
   /* dua agenda contoh (sekali): satu project dan satu event, agar halaman Agenda dan Homepage langsung terisi */
@@ -130,6 +161,8 @@ onInit(async () => {
   });
   await run("UPDATE org_members SET position='Team Member' WHERE org='Ruang Pangan' AND position='Anggota'");
   await seedMemberUsers();
+  await tx(seedSaivara);
+
 });
 
 async function clean(m, body, id = 0) {

@@ -231,7 +231,7 @@ const rmFile = (f) => { if (f && /^[a-f0-9-]{36}\.(jpg|png|webp)$/.test(f)) stor
 
 const GROUP_DEPT = { Pembina: 'Dewan Pembina', Pengawas: 'Dewan Pengawas', Pengurus: 'Dewan Pengurus' };
 async function defaultsFor(user) {
-  const m = await q1("SELECT * FROM org_members WHERE lower(name)=lower(?) AND status='Aktif' ORDER BY (org='Ruang Pangan' AND period LIKE 'Aksanara%') DESC, id LIMIT 1", user.name);
+  const m = await q1("SELECT * FROM org_members WHERE lower(name)=lower(?) AND status='Aktif' AND (org='Yayasan' OR period LIKE 'Aksanara%') ORDER BY (org='Ruang Pangan' AND period LIKE 'Aksanara%') DESC, id LIMIT 1", user.name);
   const none = { full_name: user.name, organisasi: '', department: '', team: '', posisi: '', kepengurusan_aktif: '' };
   if (!m) return none;
   if (m.org === 'Yayasan') {
