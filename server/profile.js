@@ -291,7 +291,7 @@ module.exports = function profileRouter() {
     res.json(await view(await q1('SELECT * FROM users WHERE id=?', req.user.id)));
   });
   r.post('/profile/photo/:kind', async (req, res, next) => { if (!COL[req.params.kind]) return next(new HttpError(404, 'Jenis foto tidak dikenal')); upload.single('file')(req, res, (e) => (e ? next(e.code === 'LIMIT_FILE_SIZE' ? bad('Ukuran foto maksimal 5 MB') : bad('Unggah gagal')) : next())); }, async (req, res) => {
-    if (!req.file) throw bad('Foto tidak ditemukan'); const ext = IMG.sniff(req.file.buffer); if (!ext || ext === 'pdf') throw bad('Format foto harus JPG, PNG, atau WEBP');
+    if (!req.file) throw bad('Foto tidak ditemukan'); const ext = IMG.sniff(req.file.buffer); if (!ext || ext === 'pdf') throw bad('Format foto harus JPG, PNG, HEIC, atau WEBP');
     const c = await IMG.compress(req.file.buffer, ext === 'gif' ? 'png' : ext, req.params.kind === 'formal' ? 1000 : 1400); const name = crypto.randomUUID() + '.' + c.ext; await storage.put(name, c.buffer);
     const col = COL[req.params.kind]; const old = (await q1(`SELECT ${col} f FROM user_profiles WHERE user_id=?`, req.user.id))?.f; const t = nowStr();
     await run(`INSERT INTO user_profiles(user_id,data,${col},updated_at) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET ${col}=excluded.${col}, updated_at=excluded.updated_at`, req.user.id, '{}', name, t);

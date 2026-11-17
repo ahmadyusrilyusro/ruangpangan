@@ -225,7 +225,7 @@ api.put('/foods/:id', ADMIN, async (req, res) => {
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: IMG.MAX_BYTES, files: 1 } });
 api.post('/upload', WRITE, async (req, res, next) => upload.single('file')(req, res, (e) => (e ? next(e.code === 'LIMIT_FILE_SIZE' ? bad('Ukuran berkas maksimal 5 MB') : bad('Unggah gagal')) : next())), async (req, res) => {
   if (!req.file) throw bad('Berkas tidak ditemukan');
-  const ext0 = IMG.sniff(req.file.buffer); if (!ext0) throw bad('Format berkas harus JPG, PNG, WEBP, GIF, atau PDF'); const ext = ext0;
+  const ext0 = IMG.sniff(req.file.buffer); if (!ext0) throw bad('Format berkas harus JPG, PNG, HEIC, WEBP, GIF, atau PDF'); const ext = ext0;
   if (ext === 'pdf' && req.body.kind !== 'receipt') throw bad('PDF hanya diperbolehkan untuk bukti terima');
   const c = await IMG.compress(req.file.buffer, ext, 1600); const name = crypto.randomUUID() + '.' + c.ext; await storage.put(name, c.buffer);
   await audit(req.user, 'UNGGAH', 'berkas', name, null, ip(req)); res.status(201).json({ file: name });

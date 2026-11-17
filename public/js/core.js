@@ -84,19 +84,26 @@ export async function api(url, { method = 'GET', body, key } = {}) {
 }
 export const MAX_UPLOAD = 5 * 1024 * 1024; // batas per foto (sebelum dikompres)
 /* kompres di browser agar unggahan kecil (batas body fungsi serverless ±4,5 MB); server tetap mengompres ulang menjadi WebP */
+const isHeic = (f) => /^image\/hei[cf]/i.test(f.type || '') || /\.hei[cf]$/i.test(f.name || '');
+let heicLib;
+async function heicToJpeg(file) { // HEIC/HEIF tidak didukung semua browser: konversi ke JPEG (pustaka dimuat saat dibutuhkan)
+  if (!window.heic2any) await (heicLib || (heicLib = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/vendor/heic2any.min.js'; s.onload = ok; s.onerror = () => no(new Error('Gagal memuat pengonversi HEIC')); document.head.append(s); })));
+  const out = await window.heic2any({ blob: file, toType: 'image/jpeg', quality: 0.86 });
+  return Array.isArray(out) ? out[0] : out;
+}
+const decode = (blob) => new Promise((ok, no) => { const url = URL.createObjectURL(blob); const i = new Image(); i.onload = () => { URL.revokeObjectURL(url); ok(i); }; i.onerror = () => { URL.revokeObjectURL(url); no(new Error('Berkas bukan gambar yang valid')); }; i.src = url; });
 export async function compressImage(file, max = 1600) {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Berkas bukan gambar yang valid')); i.src = url; });
-    const k = Math.min(1, max / Math.max(img.width, img.height)); const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
-    const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(img, 0, 0, cv.width, cv.height);
-    return await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.86));
-  } finally { URL.revokeObjectURL(url); }
+  let img;
+  if (isHeic(file)) { try { img = await decode(file); } catch (_) { img = await decode(await heicToJpeg(file).catch(() => { throw new Error('Foto HEIC tidak dapat diproses; coba ekspor sebagai JPG'); })); } }
+  else { try { img = await decode(file); } catch (e) { img = await decode(await heicToJpeg(file).catch(() => { throw e; })); } } // jaga-jaga: HEIC dengan tipe/ekstensi keliru
+  const k = Math.min(1, max / Math.max(img.width, img.height)); const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+  const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(img, 0, 0, cv.width, cv.height);
+  return await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.86));
 }
 export async function upload(file, kind = 'photo') {
   if (file.size > MAX_UPLOAD) throw new Error('Ukuran berkas maksimal 5 MB');
-  if (/^image\/(jpeg|png|webp)$/.test(file.type)) { try { file = await compressImage(file); } catch (_) { /* biarkan server yang menolak */ } }
-  const fd = new FormData(); fd.append('kind', kind); fd.append('file', file, file.name || 'foto.jpg');
+  if (/^image\/(jpeg|png|webp|hei[cf])/i.test(file.type) || /\.(jpe?g|png|webp|hei[cf])$/i.test(file.name || '')) { try { file = await compressImage(file); } catch (_) { /* biarkan server yang menolak */ } }
+  const fd = new FormData(); fd.append('kind', kind); fd.append('file', file, /\.hei[cf]$/i.test(file.name || '') ? 'foto.jpg' : (file.name || 'foto.jpg'));
   const r = await fetch('/api/upload', { method: 'POST', body: fd, credentials: 'same-origin' });
   const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Unggah gagal'); return d.file;
 }
@@ -156,7 +163,7 @@ export const gallery = (files) => (files?.length ? `<div class="thumbs">${files.
 /* pemilih foto/berkas — kembalikan {get(), pending()} */
 export function photoPicker(el, { initial = [], max = 5, kind = 'photo', label = 'Unggah foto' } = {}) {
   let files = [...initial]; let uploading = 0;
-  const accept = kind === 'receipt' ? 'image/jpeg,image/png,image/webp,image/gif,application/pdf' : 'image/jpeg,image/png,image/webp,image/gif';
+  const accept = kind === 'receipt' ? 'image/*,.heic,.heif,application/pdf' : 'image/*,.heic,.heif';
   el.innerHTML = `<div class="thumbs"></div><label class="drop" style="margin-top:8px">${icon('image')} <span>${esc(label)} (maks. ${max}, 5 MB)</span><input type="file" accept="${accept}" capture="environment" hidden multiple></label><div class="small" style="color:var(--error)" data-err></div>`;
   const list = el.querySelector('.thumbs'), inp = el.querySelector('input'), err = el.querySelector('[data-err]');
   const draw = () => { list.innerHTML = files.map((f, i) => `<div class="thumb">${f.endsWith('.pdf') ? 'PDF' : `<img src="${photoUrl(f)}" alt="">`}<button type="button" data-i="${i}" aria-label="Hapus">×</button></div>`).join('') + (uploading ? '<div class="thumb">…</div>' : ''); };
