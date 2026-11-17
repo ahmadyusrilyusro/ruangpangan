@@ -296,7 +296,7 @@ module.exports = function profileRouter() {
     const { full_name, data } = clean(req.body || {}); const t = nowStr();
     const cur = await q1('SELECT photo_formal, photo_ceremony FROM user_profiles WHERE user_id=?', req.user.id);
     const miss = missing(data, full_name || req.user.name, !!cur?.photo_formal, !!cur?.photo_ceremony);
-    if (miss.length) throw bad(`Lengkapi isian wajib: ${miss.slice(0, 8).join(', ')}${miss.length > 8 ? ` dan ${miss.length - 8} isian lainnya` : ''}`);
+    if (!req.body?.draft && miss.length) throw bad(`Lengkapi isian wajib: ${miss.slice(0, 8).join(', ')}${miss.length > 8 ? ` dan ${miss.length - 8} isian lainnya` : ''}`);
     await run('INSERT INTO user_profiles(user_id,data,updated_at) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at', req.user.id, JSON.stringify(data), t);
     if (full_name && full_name !== req.user.name) await run('UPDATE users SET name=? WHERE id=?', full_name, req.user.id);
     await audit(req.user, 'UBAH', 'profil', req.user.username, null, req.ip);

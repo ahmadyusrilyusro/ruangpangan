@@ -85,7 +85,7 @@ export default async function (el) {
   ${sec('Minat', `<label class="f">Hobi <span class="req">*</span></label><div class="chips pf-hobi">${O.hobi.map((h) => `<label class="chip-c"><input type="checkbox" value="${esc(h)}" ${(P.interests?.hobi || []).includes(h) ? 'checked' : ''}><span>${esc(h)}</span></label>`).join('')}</div>
     <div id="pf-hobi-lain" style="margin-top:12px" ${(P.interests?.hobi || []).includes('Lainnya') ? '' : 'hidden'}>${f('Hobi Lainnya (isi sendiri) *', inp('interests.hobi_lain', val('interests.hobi_lain'), { max: 100, ph: 'Tulis hobi Anda' }))}</div>
     <div class="fgrid" style="margin-top:16px">${f('Apakah Memiliki Kendaraan Pribadi? *', `<div class="chips pf-kend">${O.kendaraan.map((k) => `<label class="chip-c"><input type="radio" name="interests.kendaraan" value="${k}" ${val('interests.kendaraan') === k ? 'checked' : ''}><span>${k}</span></label>`).join('')}</div>`, 'full')}${f('Karir Impian *', inp('interests.karir_impian', val('interests.karir_impian'), { max: 100 }))}${f('Kalimat Motivasi *', `<textarea class="in" name="interests.motivasi" maxlength="200" placeholder="Maksimal 200 karakter">${esc(val('interests.motivasi'))}</textarea>`, 'full')}</div>`)}
-  <div class="pf-save"><span class="small muted" id="pf-saved">${d.updated_at ? 'Terakhir disimpan ' + esc(d.updated_at.slice(8, 10) + '/' + d.updated_at.slice(5, 7) + '/' + d.updated_at.slice(0, 4) + ' ' + d.updated_at.slice(11, 16)) : 'Belum pernah disimpan'}</span><button class="btn" id="pf-ok" type="submit">Simpan Profil</button></div></form>
+  <div class="pf-save"><span class="small muted" id="pf-saved">${d.updated_at ? 'Terakhir disimpan ' + esc(d.updated_at.slice(8, 10) + '/' + d.updated_at.slice(5, 7) + '/' + d.updated_at.slice(0, 4) + ' ' + d.updated_at.slice(11, 16)) : 'Belum pernah disimpan'}</span><button class="btn ghost" id="pf-draft" type="button">Simpan Sementara</button><button class="btn" id="pf-ok" type="submit" disabled title="Tersedia setelah semua isian wajib terisi (100%)">Simpan Profil</button></div></form>
   <section class="card pf-sec" style="margin-top:20px"><h3><span class="pf-l">${icon('shield')}</span>Keamanan: Ganti Kata Sandi</h3><div class="alert err" id="pw-err" hidden></div><div class="fgrid">${f('Kata sandi saat ini', '<input class="in" type="password" id="cp0" autocomplete="current-password">', 'full')}${f('Kata sandi baru (min. 8 karakter)', '<input class="in" type="password" id="cp1" autocomplete="new-password">', 'full')}${f('Ulangi kata sandi baru', '<input class="in" type="password" id="cp2" autocomplete="new-password">', 'full')}</div><button class="btn mt" id="pw-ok" type="button">Simpan Kata Sandi</button></section>`;
 
   const form = el.querySelector('#pf'); const ktp = form.querySelector('[data-addr=ktp]'), dom = form.querySelector('[data-addr=dom]'); const same = form.querySelector('#pf-same');
@@ -223,15 +223,19 @@ export default async function (el) {
     const items = SECTIONS_DONE({ photos, i: c.identity, k: c.kepengurusan, kneed: kpRange(), e: c.education, ktp: { kel: c.address.ktp.kel, alamat: c.address.ktp.alamat }, dom: { kel: c.address.domisili?.kel, alamat: c.address.domisili?.alamat }, same: c.address.same_as_ktp, jobs: c.jobs, s: c.social, em: c.emergency, hobi: c.interests.hobi, it: { karir: c.interests.karir_impian, motivasi: c.interests.motivasi, kendaraan: c.interests.kendaraan } });
     void addrDone; const n = items.filter((x) => x[1]).length, pct = Math.round((n / items.length) * 100);
     el.querySelector('#pf-bar').style.width = pct + '%'; el.querySelector('#pf-pct').textContent = `${pct}% (${n} dari ${items.length} bagian terisi)`;
+    el.querySelector('#pf-ok').disabled = pct < 100;
   };
   form.addEventListener('input', progress); form.addEventListener('change', progress); progress();
 
-  form.onsubmit = (e) => { e.preventDefault(); busy(el.querySelector('#pf-ok'), async () => {
+  const save = (btn, draft) => busy(btn, async () => {
     const err = el.querySelector('#pf-err'); err.hidden = true;
-    try { if (readOrgs().some((j) => j._partial)) throw new Error('Tanggal organisasi: pilih bulan dan tahun sekaligus (atau kosongkan keduanya)'); if (readJobs().some((j) => j._partial)) throw new Error('Tanggal pekerjaan: pilih bulan dan tahun sekaligus (atau kosongkan keduanya)'); const r = await api('/profile', { method: 'PUT', body: collect() }); state.user.name = r.account.name; window.dispatchEvent(new CustomEvent('rp-title', { detail: r.title })); el.querySelector('#pf-sub').textContent = r.title || ROLE[r.account.role]; const nm = document.querySelector('#uc .who b'); if (nm) nm.textContent = r.account.name; el.querySelector('#pf-name').textContent = r.account.name;
-      el.querySelector('#pf-saved').textContent = 'Tersimpan ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }); toast('Profil tersimpan'); }
+    try { if (readOrgs().some((j) => j._partial)) throw new Error('Tanggal organisasi: pilih bulan dan tahun sekaligus (atau kosongkan keduanya)'); if (readJobs().some((j) => j._partial)) throw new Error('Tanggal pekerjaan: pilih bulan dan tahun sekaligus (atau kosongkan keduanya)'); const r = await api('/profile', { method: 'PUT', body: { ...collect(), draft } }); state.user.name = r.account.name; window.dispatchEvent(new CustomEvent('rp-title', { detail: r.title })); el.querySelector('#pf-sub').textContent = r.title || ROLE[r.account.role]; const nm = document.querySelector('#uc .who b'); if (nm) nm.textContent = r.account.name; el.querySelector('#pf-name').textContent = r.account.name;
+      el.querySelector('#pf-saved').textContent = 'Tersimpan ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }); toast(draft ? 'Progres tersimpan. Lengkapi sisanya lalu tekan Simpan Profil.' : 'Profil tersimpan'); }
     catch (x) { err.hidden = false; err.textContent = x.message; err.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
-  }); };
+  });
+  form.onsubmit = (e) => { e.preventDefault(); save(el.querySelector('#pf-ok'), false); };
+  el.querySelector('#pf-draft').addEventListener('click', () => save(el.querySelector('#pf-draft'), true));
+
 
   /* foto */
   el.querySelectorAll('.pf-photo').forEach((card) => {
