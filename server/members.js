@@ -38,6 +38,8 @@ onInit(async () => {
   await run('ALTER TABLE users ADD COLUMN IF NOT EXISTS member_no TEXT');
   await run('CREATE UNIQUE INDEX IF NOT EXISTS ux_users_member_no ON users(member_no) WHERE member_no IS NOT NULL');
   for (const r of REGISTRY) await run('INSERT INTO member_registry(member_no,name) VALUES(?,?) ON CONFLICT(member_no) DO UPDATE SET name=excluded.name', r.id, r.name);
+  /* HDLRP2324 kini milik Yosnita Anggriani; Heika Sazaki dipindah ke HDLRP2365: akun Heika (username dan profil) ikut pindah nomor, lalu akun Yosnita dibuat di bawah. Sekali jalan (kondisi nomor lama). */
+  await run("UPDATE users SET member_no='HDLRP2365' WHERE member_no='HDLRP2324' AND name='Heika Sazaki' AND NOT EXISTS (SELECT 1 FROM users x WHERE x.member_no='HDLRP2365')");
   const taken = new Set((await q('SELECT member_no FROM users WHERE member_no IS NOT NULL')).map((x) => x.member_no));
   for (const u of await q("SELECT id,name FROM users WHERE member_no IS NULL AND username<>'admin' ORDER BY id")) {
     const m = matchName(u.name); if (!m || taken.has(m.id)) continue;

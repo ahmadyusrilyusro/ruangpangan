@@ -260,7 +260,7 @@ test('akun anggota: semua nama struktur Yayasan + Ruang Pangan Aksanara punya pe
   const roleOf = (nm) => members.find((u) => u.name === nm).role;
   assert.equal(roleOf('Alya Adi Andrajati'), 'executive', 'President Aksanara'); assert.equal(roleOf('Devi Permatasari'), 'executive', 'Vice President'); assert.equal(roleOf('Kayla Zalfa Nasywa Thalita'), 'reguler', 'Team Member Aksanara'); assert.equal(roleOf('Tegar Ryamizard'), 'reguler', 'Team Leader');
   assert.equal(roleOf('Ahyarudin'), 'alumni', 'hanya di Yayasan = alumni'); assert.equal(roleOf('Zulfa Salsabila Khaer'), 'alumni');
-  assert.equal(members.filter((u) => u.role === 'executive').length, 6); assert.equal(members.filter((u) => u.role === 'alumni').length, 126);
+  assert.equal(members.filter((u) => u.role === 'executive').length, 6); assert.equal(members.filter((u) => u.role === 'alumni').length, 127);
   const r = await call('POST', '/api/auth/login', { username: 'alyaadiandrajati', password: 'bertumbuh' }); assert.equal(r.status, 200); assert.equal(r.body.user.must_change_password, true);
   assert.equal((await call('POST', '/api/foods', {})).status, 403, 'executive tidak boleh mengubah data makanan'); assert.equal((await call('POST', '/api/partners', {})).status, 400, 'executive boleh mitra');
   await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
@@ -324,7 +324,7 @@ test('profil anggota: wilayah berantai, validasi, normalisasi, foto, dan pemakai
 
 test('Nomor ID anggota: registri resmi, pencocokan nama, admin dapat menetapkan manual', async () => {
   const M = require('../server/members');
-  assert.equal(M.REGISTRY.length, 186);
+  assert.equal(M.REGISTRY.length, 187);
   const exp = { 'Ahmad Yusril': 'HDLRP2005', 'Reza Latansya': 'HDLRP2001', 'Aprizal Anugrah P.': 'HDLRP2629', 'M. Rafli Firmansyah': 'HDLRP2628', 'Arini Dzuriati': 'HDLRP2218', 'Kayla Zalfa Nasywa Thalita': 'HDLRP2516' };
   for (const [n, id] of Object.entries(exp)) assert.equal(M.matchName(n)?.id, id, n);
   assert.equal(M.matchName('Nama Tidak Ada Sama Sekali'), null); assert.equal(M.matchName('Muhammad'), null, 'ambigu tidak ditetapkan');
@@ -479,15 +479,15 @@ test('dokumen dan aset: dua sub-halaman, tanpa filter; aset CRUD', async () => {
   assert.equal((await call('POST', '/api/dir/prosedur', { title: 'Perjanjian Kerja Sama', category: 'Legal & Perjanjian' })).status, 201, 'kategori dokumen baru');
 });
 
-test('direktori alumni: 186 kartu urut nomor anggota, status Aktif/Alumni, angkatan, detail kartu', async () => {
+test('direktori alumni: 187 kartu urut nomor anggota, status Aktif/Alumni, angkatan, detail kartu', async () => {
   await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
-  const r = (await call('GET', '/api/alumni')).body; assert.equal(r.rows.length, 186); assert.equal(r.total, 186);
-  assert.deepEqual(r.rows.map((x) => x.member_no), [...r.rows.map((x) => x.member_no)].sort(), 'urut nomor anggota'); assert.equal(r.rows[0].member_no, 'HDLRP2001'); assert.equal(r.rows[185].member_no, 'HDLRP2629');
+  const r = (await call('GET', '/api/alumni')).body; assert.equal(r.rows.length, 187); assert.equal(r.total, 187);
+  assert.deepEqual(r.rows.map((x) => x.member_no), [...r.rows.map((x) => x.member_no)].sort(), 'urut nomor anggota'); assert.equal(r.rows[0].member_no, 'HDLRP2001'); assert.equal(r.rows[186].member_no, 'HDLRP2629');
   assert.deepEqual(r.angkatan, ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara', 'Aksanara']);
   const by = (no) => r.rows.find((x) => x.member_no === no);
   assert.equal(by('HDLRP2362').status, 'Aktif', 'President Aksanara'); assert.equal(by('HDLRP2601').status, 'Aktif', 'Team Member Aksanara'); assert.equal(by('HDLRP2002').status, 'Alumni', 'hanya di Yayasan = alumni'); assert.equal(by('HDLRP2005').status, 'Alumni', 'Ketua Pengurus Yayasan = alumni'); assert.equal(by('HDLRP2006').status, 'Alumni', 'tidak ada di struktur terkini');
   assert.equal(r.aktif, r.rows.filter((x) => x.status === 'Aktif').length); assert.ok(r.aktif >= 55 && r.aktif <= 60, 'aktif = anggota struktur Ruang Pangan Aksanara: ' + r.aktif);
-  for (const [no, ang] of [['HDLRP2001', 'Perdana'], ['HDLRP2016', 'Perdana'], ['HDLRP2201', 'Bhavana'], ['HDLRP2225', 'Bhavana'], ['HDLRP2301', 'Naladhipa'], ['HDLRP2327', 'Naladhipa'], ['HDLRP2328', 'Mahavira'], ['HDLRP2364', 'Mahavira'], ['HDLRP2401', 'Ghamakarta'], ['HDLRP2417', 'Ghamakarta'], ['HDLRP2501', 'Saivara'], ['HDLRP2535', 'Saivara'], ['HDLRP2601', 'Aksanara'], ['HDLRP2629', 'Aksanara']]) { if (no === 'HDLRP2362') continue; assert.equal(by(no).angkatan, ang, no); }
+  for (const [no, ang] of [['HDLRP2001', 'Perdana'], ['HDLRP2016', 'Perdana'], ['HDLRP2201', 'Bhavana'], ['HDLRP2225', 'Bhavana'], ['HDLRP2301', 'Naladhipa'], ['HDLRP2327', 'Naladhipa'], ['HDLRP2328', 'Mahavira'], ['HDLRP2364', 'Mahavira'], ['HDLRP2365', 'Naladhipa'], ['HDLRP2401', 'Ghamakarta'], ['HDLRP2417', 'Ghamakarta'], ['HDLRP2501', 'Saivara'], ['HDLRP2535', 'Saivara'], ['HDLRP2601', 'Aksanara'], ['HDLRP2629', 'Aksanara']]) { if (no === 'HDLRP2362') continue; assert.equal(by(no).angkatan, ang, no); }
   assert.equal(by('HDLRP2005').name, 'Ahmad Yusril Yusro', 'nama akun yang sudah diperbarui dipakai'); assert.equal(by('HDLRP2005').angkatan, 'Perdana', 'angkatan mengikuti nomor anggota, bukan isian profil (profil menulis Aksanara)'); assert.equal(by('HDLRP2002').angkatan, 'Perdana');
   assert.ok(by('HDLRP2005').photo, 'foto profil tampil di kartu'); assert.equal(by('HDLRP2224').photo, null);
   const d = (await call('GET', '/api/alumni/HDLRP2005')).body;
@@ -534,7 +534,7 @@ test('Direktori Alumni terkunci sampai profil 100% (admin dikecualikan)', async 
 test('akun untuk seluruh alumni + masuk memakai Nomor ID RP', async () => {
   await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
   const us = (await call('GET', '/api/users')).body.rows; const withNo = us.filter((u) => u.member_no);
-  const M = require('../server/members'); assert.equal(M.REGISTRY.length, 186);
+  const M = require('../server/members'); assert.equal(M.REGISTRY.length, 187);
   const have = new Set(withNo.map((u) => u.member_no)); const miss = M.REGISTRY.filter((r) => !have.has(r.id)); assert.ok(miss.length <= 1, 'semua anggota registri punya akun (kecuali yang dikosongkan tes): ' + miss.map((x) => x.id));
   assert.equal(new Set(us.map((u) => u.username)).size, us.length, 'username unik');
   const alum = us.find((u) => u.member_no === 'HDLRP2224'); assert.equal(alum.name, 'Zulfa Salsabila Khaer'); assert.equal(alum.username, 'zulfasalsabilakhaer'); assert.equal(alum.role, 'alumni');

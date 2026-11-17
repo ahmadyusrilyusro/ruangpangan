@@ -9,7 +9,8 @@ const { KP, FORMAT } = require('./members');
 
 /* Angkatan bergabung selalu mengikuti rentang nomor anggota (pembagian resmi), bukan isian profil. */
 const COHORTS = [[2001, 2016, 'Perdana'], [2201, 2225, 'Bhavana'], [2301, 2327, 'Naladhipa'], [2328, 2364, 'Mahavira'], [2401, 2417, 'Ghamakarta'], [2501, 2535, 'Saivara'], [2601, 2629, 'Aksanara']];
-const cohortFromNo = (no) => { const n = Number(String(no).slice(5)); return (COHORTS.find(([a, b]) => n >= a && n <= b) || [])[2] || ''; };
+const COHORT_OVERRIDE = { HDLRP2365: 'Naladhipa' }; // Heika Sazaki: nomor di luar rentang, tetap angkatan Naladhipa
+const cohortFromNo = (no) => { if (COHORT_OVERRIDE[no]) return COHORT_OVERRIDE[no]; const n = Number(String(no).slice(5)); return (COHORTS.find(([a, b]) => n >= a && n <= b) || [])[2] || ''; };
 
 const SQL = `SELECT r.member_no, r.name reg_name, u.name user_name, p.data, p.photo_formal,
     EXISTS(SELECT 1 FROM org_members o WHERE o.member_no=r.member_no AND o.status='Aktif' AND (o.org='Ruang Pangan' AND o.period LIKE 'Aksanara%')) aktif
