@@ -65,7 +65,11 @@ onInit(async () => {
     });
   }
   // setelah seluruh akun bermigrasi: hanya empat kewenangan yang sah
-  await run('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_kewenangan_check');
-  await run("ALTER TABLE users ADD CONSTRAINT users_kewenangan_check CHECK (role IN ('admin','executive','reguler','alumni'))");
+  // idempoten dan aman bila beberapa instance serverless menjalankan inisialisasi bersamaan (tanpa DROP lalu ADD)
+  await run(`DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='users_kewenangan_check' AND conrelid='users'::regclass) THEN
+      ALTER TABLE users ADD CONSTRAINT users_kewenangan_check CHECK (role IN ('admin','executive','reguler','alumni'));
+    END IF;
+  EXCEPTION WHEN duplicate_object THEN NULL; END $$`);
 });
 module.exports = { usernameFrom, DEFAULT_PASSWORD, matchName, norm, REGISTRY, FORMAT: /^HDLRP\d{4}$/, KP: ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara', 'Aksanara'] };
