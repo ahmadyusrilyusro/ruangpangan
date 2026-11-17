@@ -381,3 +381,6 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 /* Executive (Perdana–Saivara): satu baris di bawah President, selalu di tengah bidang pandang (seperti President); nama boleh turun baris agar tidak keluar kotak */
 .rexec{position:sticky;left:26px;width:calc(100cqw - 52px);box-sizing:border-box;margin:0 0 18px;padding:12px;border:1.5px solid #cddbd5;border-radius:14px;background:#f6f9f7;overflow-x:auto}.rexec .dept-h{margin-bottom:12px}
 .rexec-b{display:grid;grid-template-columns:repeat(6,minmax(190px,1fr));gap:10px}.rexec .pcard{min-width:0;padding:10px}.rexec .pn,.rexec .pj{white-space:normal;overflow-wrap:anywhere}
+
+/* pita hitam: alumni yang telah berpulang */
+.al-card{position:relative}.al-mem{border-color:#3a3a3a}.al-ribbon{position:absolute;top:-9px;left:-7px;width:24px;height:auto;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));pointer-events:none;z-index:1}

@@ -4,7 +4,7 @@ import { api, esc, icon, modal, empty, photoUrl } from './core.js';
    Filter: kotak pencarian dan Angkatan Bergabung. Klik kartu untuk melihat kartu alumni (detail). */
 const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 const tag = (s) => `<span class="badge ${s === 'Aktif' ? 'b-ok' : 'b-gray'} al-tag">${esc(s)}</span>`;
-const card = (r) => `<div class="pcard al-card" data-no="${esc(r.member_no)}" role="button" tabindex="0" aria-label="Lihat kartu alumni ${esc(r.name)}"><div class="pav">${r.photo ? `<img src="${photoUrl(r.photo)}" alt="" loading="lazy">` : esc(initials(r.name))}</div>
+const card = (r) => `<div class="pcard al-card${r.in_memoriam ? ' al-mem' : ''}" data-no="${esc(r.member_no)}" role="button" tabindex="0" aria-label="Lihat kartu alumni ${esc(r.name)}">${r.in_memoriam ? '<img class="al-ribbon" src="/img/pita-hitam.png" alt="Pita hitam: telah berpulang" title="Turut berduka cita" width="24" height="29">' : ''}<div class="pav">${r.photo ? `<img src="${photoUrl(r.photo)}" alt="" loading="lazy">` : esc(initials(r.name))}</div>
   <div class="pinfo"><div class="pn">${esc(r.name)}</div><div class="pj">${esc(r.member_no)}</div></div>${tag(r.status)}</div>`;
 
 function waLink(no) { const d = String(no).replace(/\D/g, ''); return d ? `https://wa.me/${d}` : ''; }

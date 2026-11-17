@@ -10,6 +10,7 @@ const { KP, FORMAT } = require('./members');
 /* Angkatan bergabung selalu mengikuti rentang nomor anggota (pembagian resmi), bukan isian profil. */
 const COHORTS = [[2001, 2016, 'Perdana'], [2201, 2225, 'Bhavana'], [2301, 2327, 'Naladhipa'], [2328, 2364, 'Mahavira'], [2401, 2417, 'Ghamakarta'], [2501, 2535, 'Saivara'], [2601, 2629, 'Aksanara']];
 const COHORT_OVERRIDE = { HDLRP2365: 'Naladhipa' }; // Heika Sazaki: nomor di luar rentang, tetap angkatan Naladhipa
+const IN_MEMORIAM = new Set(['HDLRP2308']); // alumni yang telah berpulang (Redi Yansah): kartu diberi pita hitam
 const cohortFromNo = (no) => { if (COHORT_OVERRIDE[no]) return COHORT_OVERRIDE[no]; const n = Number(String(no).slice(5)); return (COHORTS.find(([a, b]) => n >= a && n <= b) || [])[2] || ''; };
 
 const SQL = `SELECT r.member_no, r.name reg_name, u.name user_name, p.data, p.photo_formal,
@@ -19,7 +20,7 @@ const parse = (raw) => { try { return upgrade(raw ? JSON.parse(raw) : {}); } cat
 
 function base(r) {
   const d = parse(r.data);
-  return { d, row: { member_no: r.member_no, name: r.user_name || r.reg_name, status: r.aktif ? 'Aktif' : 'Alumni', angkatan: cohortFromNo(r.member_no), photo: r.photo_formal || null } };
+  return { d, row: { member_no: r.member_no, name: r.user_name || r.reg_name, status: r.aktif ? 'Aktif' : 'Alumni', angkatan: cohortFromNo(r.member_no), photo: r.photo_formal || null, ...(IN_MEMORIAM.has(r.member_no) ? { in_memoriam: true } : {}) } };
 }
 const year = (ym) => (ym ? ym.slice(0, 4) : '');
 const span = (mulai, selesai, saat) => (mulai ? ` (${year(mulai)} - ${saat ? 'sekarang' : year(selesai) || '…'})` : '');
