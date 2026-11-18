@@ -25,7 +25,7 @@ const ORGS = [{ value: 'Yayasan', label: 'Yayasan Harmoni Dampak Lestari Indones
 /* Ruang Pangan: Executive → President; department lain → Team Member/Team Leader/Vice President (Vice President tidak punya team) */
 const POSISI_RP = { Executive: ['President'], Lainnya: ['Team Member', 'Team Leader', 'Vice President'] };
 /* Periode Perdana s.d. Saivara memakai daftar posisi tersendiri; Aksanara memakai daftar di atas */
-const POSISI_RP_LAMA = { Executive: ['President', 'Vice President', 'General Secretary', 'General Treasurer'], Lainnya: ['Team Member', 'Team Leader', 'Department Head'] };
+const POSISI_RP_LAMA = { Executive: ['President', 'Vice President', 'General Secretary', 'General Treasurer'], Lainnya: ['Team Member', 'Team Leader', 'Department Head', 'Vice Department Head'] };
 const kpLama = (nama) => { const k = OPT.kepengurusan; return k.indexOf(nama) >= 0 && k.indexOf(nama) <= k.indexOf('Saivara'); };
 const posisiFor = (org, dept, nama) => (org === 'Ruang Pangan' ? (kpLama(nama) ? POSISI_RP_LAMA : POSISI_RP)[dept === 'Executive' ? 'Executive' : 'Lainnya'] : POSISI[org] || []);
 const POSISI = { 'Ruang Pangan': ['Team Member', 'Team Leader', 'Vice President', 'President'],
@@ -159,7 +159,7 @@ function linkedin(v) {
 }
 const birthDate = (v) => { const x = str(v, 10); if (!x) return ''; if (!/^\d{4}-\d{2}-\d{2}$/.test(x) || isNaN(Date.parse(x)) || new Date(x).toISOString().slice(0, 10) !== x) throw bad('Tanggal lahir tidak valid'); if (x > todayStr() || +x.slice(0, 4) < 1930) throw bad('Tanggal lahir tidak valid'); return x; };
 /* posisi tanpa team: Vice President (Aksanara) dan Department Head (Perdana–Saivara) */
-const noTeam = (org, posisi, nama) => (kpLama(nama) ? posisi === 'Department Head' : posisi === 'Vice President');
+const noTeam = (org, posisi, nama) => (kpLama(nama) ? ['Department Head', 'Vice Department Head'].includes(posisi) : posisi === 'Vice President');
 function peranEntry(e, nama) {
   const org = optEnum(e.organisasi, ORGS.map((o) => o.value), `Organisasi ${nama}`);
   const dept = org ? optEnum(e.department, OPT.departments[org], `Department ${nama}`) : '';

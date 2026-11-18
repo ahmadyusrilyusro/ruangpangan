@@ -396,7 +396,7 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 
 /* Executive (Saivara): di tengah bidang pandang seperti President (tanpa scroll), 3 kolom × 2 baris agar nama dan posisi masing-masing satu baris */
 .rexec.rexec-wide{position:sticky;left:26px;width:calc(100cqw - 52px);max-width:none}
-.rexec-wide .rexec-b{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.rexec-wide .rexec-b{grid-template-columns:repeat(var(--c,3),minmax(0,1fr));gap:12px}
 .rexec-wide .pcard{padding:10px 12px;gap:12px}.rexec-wide .pav{width:46px;height:46px;font-size:15px}
 .rexec-wide .pn,.rexec-wide .pj{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rexec-wide .pn{font-size:13.5px}.rexec-wide .pj{font-size:12px}
 /* Executive di layar sempit (HP/tablet kecil): tersusun ke bawah, satu kolom, agar nama dan posisi terbaca */
@@ -404,3 +404,6 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 @media(max-width:899px){.rexec-wide .rexec-b{grid-template-columns:minmax(0,1fr)}}
 @container (max-width: 899px){.rexec-wide .pn,.rexec-wide .pj{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word}}
 @media(max-width:899px){.rexec-wide .pn,.rexec-wide .pj{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word}}
+
+/* Vice Department Head tampil di bawah Department Head */
+.dept-vp{flex-direction:column;align-items:center;gap:8px}

@@ -90,6 +90,23 @@ onInit(async () => {
       await setSetting('seed_perdana', '1');
     });
   }
+  /* struktur Ruang Pangan kepengurusan Naladhipa (sekali per database; tanpa tahun karena belum diketahui). Nama mengikuti registri anggota. */
+  if ((await getSettings()).seed_naladhipa !== '1') {
+    const P = 'Naladhipa'; const ts = nowStr(); let n = (await q1('SELECT COALESCE(MAX(sort_no),0) m FROM org_members')).m;
+    const add = async (name, no, position, division) => run('INSERT INTO org_members(code,name,org,position,division,period,member_no,sort_no,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)', await nextCode('STR'), name, 'Ruang Pangan', position, division, P, no, ++n, 'Aktif', ts, ts);
+    await tx(async () => {
+      await add('Azzahra Sefta Soleha', 'HDLRP2013', 'President', null); await add('Siti Maryani', 'HDLRP2210', 'General Secretary', 'Executive'); await add('Az Zahra Fithri Salsabia', 'HDLRP2221', 'General Treasurer', 'Executive');
+      const D = [['Talent Management', null, null, [['Arini Dzuriati Fayza', 'HDLRP2218'], ['Safromi', 'HDLRP2205'], ['Friski Fahira', 'HDLRP2326'], ['Mutia Rahmanita', 'HDLRP2225'], ['Muhammad Alfian Jamal', 'HDLRP2325']]],
+        ['Public Relation', ['Salsabila Maharani', 'HDLRP2215'], ['Maula Arifatuzzakiyah', 'HDLRP2208'], [['Azetya Ayu Prasasti', 'HDLRP2303'], ['Afra Syadza', 'HDLRP2301'], ['Lusia Dhea Mutiara', 'HDLRP2302'], ['Winengsih Sri Rahayu', 'HDLRP2305'], ['Naufal Akmal Raihan', 'HDLRP2304'], ['Andre Setiawan', 'HDLRP2307'], ['Eko Ramadhan', 'HDLRP2309'], ['Stevani Fifi', 'HDLRP2306'], ['Redi Yansah', 'HDLRP2308']]],
+        ['Social Impact', ['Yoga Adit Ramadhani', 'HDLRP2207'], ['Siti Amanda Anisatuz Zahra', 'HDLRP2206'], [['Arum Zahara', 'HDLRP2319'], ['Cahaya Salsabia', 'HDLRP2321'], ['Iqbal Zulkarnain', 'HDLRP2320'], ['Rizki Pebrianto', 'HDLRP2323'], ['Andru Fakhrial Saleh', 'HDLRP2322'], ['Eka Safitri', 'HDLRP2318'], ['Muhammad Varhisky', 'HDLRP2327']]],
+        ['Media & Creative', ['Jovanca Imtinan', 'HDLRP2313'], ['Annisa Lutfiya Effendi', 'HDLRP2314'], [['Tina Pratiwi', 'HDLRP2316'], ['Andrean Johandra', 'HDLRP2317'], ['Rini Apriliyani', 'HDLRP2312'], ['Yosnita Anggriani', 'HDLRP2324'], ['Lutifa Ayu Fakhira', 'HDLRP2315']]]];
+      for (const [div, head, vice, members] of D) {
+        if (head) await add(head[0], head[1], 'Department Head', div); if (vice) await add(vice[0], vice[1], 'Vice Department Head', div);
+        for (const [name, no] of members) await add(name, no, 'Team Member', div);
+      }
+      await setSetting('seed_naladhipa', '1');
+    });
+  }
   /* penyesuaian data yang sudah ada (idempoten, aman diulang): Perdana tanpa Koordinator dan dengan periode lengkap; nama department "Media and Creative" → "Media & Creative" */
   await run("DELETE FROM org_members WHERE period LIKE 'Perdana%' AND position='Koordinator'");
   await run("UPDATE org_members SET period='Perdana September 2020 - Desember 2021' WHERE period='Perdana'");
