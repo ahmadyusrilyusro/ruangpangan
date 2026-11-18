@@ -2,7 +2,7 @@
 /* Direktori Alumni: 1 anggota = 1 kartu, urut nomor anggota. Sumber: registri nomor anggota resmi (member_registry),
    dilengkapi profil pengguna (foto, pendidikan, pekerjaan, kontak) bila anggota sudah punya akun dan mengisi profilnya. */
 const express = require('express');
-const { q, q1 } = require('./db');
+const { q, q1, getSettings } = require('./db');
 const { HttpError } = require('./logic');
 const { upgrade, completeness } = require('./profile');
 const { KP, FORMAT } = require('./members');
@@ -19,6 +19,8 @@ const SQL = `SELECT r.member_no, r.name reg_name, u.name user_name, p.data, p.ph
   FROM member_registry r LEFT JOIN users u ON u.member_no=r.member_no AND u.active=1 LEFT JOIN user_profiles p ON p.user_id=u.id`;
 const parse = (raw) => { try { return upgrade(raw ? JSON.parse(raw) : {}); } catch (_) { return upgrade({}); } };
 
+/* label status yang dapat diubah admin (Pengaturan › Aplikasi); kode status di data tetap Aktif/Alumni/Gagal */
+const labels = async () => { const s = await getSettings(); return { Aktif: s.label_aktif, Alumni: s.label_alumni, Gagal: s.label_gagal, ket_gagal: s.ket_gagal }; };
 function base(r) {
   const d = parse(r.data);
   return { d, row: { member_no: r.member_no, name: r.user_name || r.reg_name, status: GAGAL.has(r.member_no) ? 'Gagal' : r.aktif ? 'Aktif' : 'Alumni', angkatan: cohortFromNo(r.member_no), photo: r.photo_formal || null, ...(IN_MEMORIAM.has(r.member_no) ? { in_memoriam: true } : {}) } };
@@ -59,13 +61,13 @@ module.exports = function alumniRouter() {
   r.use('/alumni', async (req, res, next) => { const g = await gate(req); if (g.complete) return next(); res.status(403).json({ error: 'Direktori Alumni terbuka setelah profil Anda lengkap 100%.', locked: true, kosong: g.kosong }); });
   r.get('/alumni', async (req, res) => {
     const rows = (await q(SQL + ' ORDER BY r.member_no')).map((x) => base(x).row);
-    res.json({ rows, angkatan: KP, total: rows.length, aktif: rows.filter((x) => x.status === 'Aktif').length });
+    res.json({ labels: await labels(), rows, angkatan: KP, total: rows.length, aktif: rows.filter((x) => x.status === 'Aktif').length });
   });
   r.get('/alumni/:no', async (req, res) => {
     if (!FORMAT.test(req.params.no)) throw new HttpError(404, 'Anggota tidak ditemukan');
     const x = await q1(SQL + ' WHERE r.member_no=?', req.params.no); if (!x) throw new HttpError(404, 'Anggota tidak ditemukan');
     const { d, row } = base(x); const so = d.social || {};
-    res.json({ ...row, peran_rp: peranRuangPangan(d.kepengurusan || []), pendidikan: pendidikan(d.education || []), pencapaian: pencapaian(d.achievements || []), ...(GAGAL.has(row.member_no) ? { keterangan: 'Gagal Berkomitmen' } : {}), pekerjaan: pekerjaan(d.jobs || []), profil_terisi: !!(x.data && x.data !== '{}'),
+    res.json({ ...row, peran_rp: peranRuangPangan(d.kepengurusan || []), pendidikan: pendidikan(d.education || []), pencapaian: pencapaian(d.achievements || []), labels: await labels(), ...(GAGAL.has(row.member_no) ? { keterangan: (await labels()).ket_gagal } : {}), pekerjaan: pekerjaan(d.jobs || []), profil_terisi: !!(x.data && x.data !== '{}'),
       motivasi: (d.interests && d.interests.motivasi) || '', kontak: { email: so.email || '', linkedin: so.linkedin || '', instagram: so.instagram || '', whatsapp: d.identity.whatsapp || '' } });
   });
   return r;

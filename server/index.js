@@ -394,6 +394,7 @@ api.put('/settings', ADMIN, async (req, res) => {
   }
   if (b.hist_cutoff !== undefined) await setSetting('hist_cutoff', dateOnly(b.hist_cutoff, 'Tanggal batas rekap', true));
   for (const k of ['factor_co2e', 'factor_rupiah']) if (b[k] !== undefined) await setSetting(k, num(String(b[k]).replace(',', '.'), 'Faktor konversi', { min: 0 }));
+  for (const [key, max] of [['label_aktif', 30], ['label_alumni', 30], ['label_gagal', 30], ['ket_gagal', 60]]) if (b[key] !== undefined) { const v = str(b[key], max + 1); if (!v) throw bad('Label status tidak boleh kosong'); if (v.length > max) throw bad(`Label status maksimal ${max} karakter`); await setSetting(key, v); }
   if (b.hist_period !== undefined) await setSetting('hist_period', str(b.hist_period, 80)); if (b.hist_title !== undefined) await setSetting('hist_title', str(b.hist_title, 80));
   await audit(req.user, 'UBAH', 'pengaturan', 'aplikasi', null, ip(req)); res.json(await getSettings());
 });

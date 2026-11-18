@@ -3,17 +3,19 @@ import { api, esc, icon, modal, empty, photoUrl } from './core.js';
 /* Direktori Alumni: 1 anggota = 1 kartu (ukuran sama dengan kartu Struktur Organisasi), urut nomor anggota.
    Filter: kotak pencarian dan Angkatan Bergabung. Klik kartu untuk melihat kartu alumni (detail). */
 const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-const tag = (s) => `<span class="badge ${s === 'Aktif' ? 'b-ok' : s === 'Gagal' || s === 'Gagal Berkomitmen' ? 'b-fail' : 'b-gray'} al-tag">${esc(s)}</span>`;
-const card = (r) => `<div class="pcard al-card${r.in_memoriam ? ' al-mem' : ''}" data-no="${esc(r.member_no)}" role="button" tabindex="0" aria-label="Lihat kartu alumni ${esc(r.name)}">${r.in_memoriam ? '<img class="al-ribbon" src="/img/pita-hitam.png" alt="Pita hitam: telah berpulang" title="Turut berduka cita" width="24" height="29">' : ''}<div class="pav">${r.photo ? `<img src="${photoUrl(r.photo)}" alt="" loading="lazy">` : esc(initials(r.name))}</div>
+let LBL = { Aktif: 'Aktif', Alumni: 'Alumni', Gagal: 'Gagal' }; // label status dari Pengaturan (diisi dari respons API)
+const tag = (s, text) => `<span class="badge ${s === 'Aktif' ? 'b-ok' : s === 'Gagal' ? 'b-fail' : 'b-gray'} al-tag">${esc(text || LBL[s] || s)}</span>`;
+const desc = () => `Seluruh anggota Ruang Pangan berdasarkan nomor anggota. Berlabel <b>${esc(LBL.Aktif)}</b> bila tercantum di struktur Ruang Pangan Aksanara; selebihnya (termasuk yang hanya di struktur Yayasan) berlabel <b>${esc(LBL.Alumni)}</b>.`;
+const card = (r) => `<div class="pcard al-card${r.in_memoriam ? ' al-mem' : ''}" data-no="${esc(r.member_no)}" role="button" tabindex="0" aria-label="Lihat kartu keanggotaan ${esc(r.name)}">${r.in_memoriam ? '<img class="al-ribbon" src="/img/pita-hitam.png" alt="Pita hitam: telah berpulang" title="Turut berduka cita" width="24" height="29">' : ''}<div class="pav">${r.photo ? `<img src="${photoUrl(r.photo)}" alt="" loading="lazy">` : esc(initials(r.name))}</div>
   <div class="pinfo"><div class="pn">${esc(r.name)}</div><div class="pj">${esc(r.member_no)}</div></div>${tag(r.status)}</div>`;
 
 function waLink(no) { const d = String(no).replace(/\D/g, ''); return d ? `https://wa.me/${d}` : ''; }
 const contact = (ic, label, val, href) => `<div class="alc-row"><span class="alc-ic">${ic}</span><span class="alc-l">${esc(label)}</span>${val ? (href ? `<a class="alc-v" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(val)}</a>` : `<span class="alc-v">${esc(val)}</span>`) : '<span class="alc-v muted">–</span>'}</div>`;
 
 async function openCard(no) {
-  const d = await api('/alumni/' + encodeURIComponent(no)); const k = d.kontak; const v = (x) => (x ? esc(x) : '<span class="muted">–</span>'); const list = (a) => (a && a.length ? `<ul class="alc-list">${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<span class="muted">–</span>');
-  modal('Kartu Alumni', `<div class="alc"><div class="alc-top${d.in_memoriam ? ' alc-mem' : ''}">${d.in_memoriam ? '<img class="alc-ribbon" src="/img/pita-hitam.png" alt="Pita hitam: telah berpulang" title="Turut berduka cita" width="44" height="53">' : ''}<div class="alc-photo">${d.photo ? `<img src="${photoUrl(d.photo)}" alt="Foto ${esc(d.name)}">` : `<span>${esc(initials(d.name))}</span>`}</div>
-      <div class="alc-id"><div class="alc-name">${esc(d.name)}</div><div class="alc-no">${esc(d.member_no)}</div>${tag(d.keterangan || d.status)}</div></div>
+  const d = await api('/alumni/' + encodeURIComponent(no)); if (d.labels) LBL = { ...LBL, ...d.labels }; const k = d.kontak; const v = (x) => (x ? esc(x) : '<span class="muted">–</span>'); const list = (a) => (a && a.length ? `<ul class="alc-list">${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<span class="muted">–</span>');
+  modal('Kartu Keanggotaan Ruang Pangan', `<div class="alc"><div class="alc-top${d.in_memoriam ? ' alc-mem' : ''}">${d.in_memoriam ? '<img class="alc-ribbon" src="/img/pita-hitam.png" alt="Pita hitam: telah berpulang" title="Turut berduka cita" width="44" height="53">' : ''}<div class="alc-photo">${d.photo ? `<img src="${photoUrl(d.photo)}" alt="Foto ${esc(d.name)}">` : `<span>${esc(initials(d.name))}</span>`}</div>
+      <div class="alc-id"><div class="alc-name">${esc(d.name)}</div><div class="alc-no">${esc(d.member_no)}</div>${tag(d.status, d.keterangan)}</div></div>
     <dl class="alc-kv"><dt>Nomor ID RP</dt><dd>${esc(d.member_no)}</dd><dt>Angkatan Awal Bergabung</dt><dd>${v(d.angkatan)}</dd><dt>Peran Ruang Pangan Terakhir</dt><dd>${v(d.peran_rp)}</dd>
       <dt>Riwayat Pendidikan</dt><dd>${list(d.pendidikan)}</dd><dt>Riwayat Pencapaian</dt><dd>${list(d.pencapaian)}</dd><dt>Riwayat Pekerjaan</dt><dd>${list(d.pekerjaan)}</dd></dl>
     <div class="alc-h">Kontak</div>${contact(icon('mail'), 'Email', k.email, k.email ? 'mailto:' + k.email : '')}${contact(icon('linkedin'), 'LinkedIn', k.linkedin ? k.linkedin.replace(/^https?:\/\/(www\.)?/, '') : '', /^https:\/\//.test(k.linkedin) ? k.linkedin : '')}
@@ -33,10 +35,10 @@ function locked(el, g) {
 }
 
 export default async function (el) {
-  el.innerHTML = '<div class="pagehead"><div><h2>Direktori Alumni</h2><p>Seluruh anggota Ruang Pangan berdasarkan nomor anggota. Berlabel <b>Aktif</b> bila tercantum di struktur Ruang Pangan Aksanara; selebihnya (termasuk yang hanya di struktur Yayasan) berlabel <b>Alumni</b>.</p></div></div><div class="skeleton">Memuat dampak…</div>';
+  el.innerHTML = '<div class="pagehead"><div><h2>Direktori Alumni</h2></div></div><div class="skeleton">Memuat dampak…</div>';
   const g = await api('/alumni/akses'); if (g.locked) return locked(el, g);
-  const data = await api('/alumni'); const st = { q: '', angkatan: '' };
-  el.innerHTML = `<div class="pagehead"><div><h2>Direktori Alumni</h2><p>Seluruh anggota Ruang Pangan berdasarkan nomor anggota. Berlabel <b>Aktif</b> bila tercantum di struktur Ruang Pangan Aksanara; selebihnya (termasuk yang hanya di struktur Yayasan) berlabel <b>Alumni</b>.</p></div></div>
+  const data = await api('/alumni'); if (data.labels) LBL = { ...LBL, ...data.labels }; const st = { q: '', angkatan: '' };
+  el.innerHTML = `<div class="pagehead"><div><h2>Direktori Alumni</h2><p>${desc()}</p></div></div>
     <div class="toolbar"><div class="search">${icon('search')}<input class="in" id="al-q" placeholder="Cari nama atau nomor anggota…" autocomplete="off"></div>
       <div><label class="f">Angkatan Bergabung</label><select class="in" id="al-a"><option value="">Semua</option>${data.angkatan.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join('')}</select></div><div class="sp"></div><div class="small muted" id="al-n"></div></div>
     <div class="al-grid" id="al-g"></div>`;

@@ -185,7 +185,9 @@ const DEFAULT_SETTINGS = { org_name: 'Ruang Pangan', org_city: 'Lampung, Indones
   // Rekap historis berlaku s.d. tanggal ini; transaksi aplikasi SESUDAH tanggal ini ditambahkan ke capaian kumulatif
   hist_cutoff: '2026-10-31',
   // Faktor konversi (dapat diubah admin). Nilai awal = rasio dari rekap historis: 9.839 kg CO2e / 3.963 kg dan Rp542,9 juta / 3.963 kg
-  factor_co2e: '2.483', factor_rupiah: '136990' };
+  factor_co2e: '2.483', factor_rupiah: '136990',
+  // Label status pada Direktori Alumni (dapat diubah admin di Pengaturan › Aplikasi)
+  label_aktif: 'Aktif', label_alumni: 'Alumni', label_gagal: 'Gagal', ket_gagal: 'Gagal Berkomitmen di Ruang Pangan' };
 async function getSettings() {
   const s = { ...DEFAULT_SETTINGS };
   for (const r of await q('SELECT key,value FROM settings')) s[r.key] = r.value;
