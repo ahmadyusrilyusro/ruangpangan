@@ -68,7 +68,7 @@ export async function ruangPangan(el) {
     return `<div class="card rbox"><div class="rinner"><div class="rhead"><div class="rtitle"><h3>Struktur Organisasi Ruang Pangan</h3><div class="rper">${esc(perLabel)}</div></div>
       ${pres || !founders.length ? `<div class="pres">${pres ? pc(pres, 'lead big') : '<span class="muted">–</span>'}</div>` : ''}</div>
       ${founders.length ? `<div class="rexec rfounders"><div class="dept-h">${deptIc('Founders')}<span>Founders</span></div><div class="rexec-b">${founders.map((r) => pc(r, 'lead')).join('')}</div></div>` : ''}
-      ${exec.length ? `<div class="rexec"><div class="dept-h">${deptIc('Executive')}<span>Executive</span></div><div class="rexec-b">${exec.map((r) => pc(r, 'lead')).join('')}</div></div>` : ''}
+      ${exec.length ? `<div class="rexec rexec-wide"><div class="dept-h">${deptIc('Executive')}<span>Executive</span></div><div class="rexec-b">${exec.map((r) => pc(r, 'lead')).join('')}</div></div>` : ''}
       <div class="rgrid">${order.map(dept).join('')}</div></div></div>`;
   };
   const fillPeriods = (rows) => { // periode di data yang tidak diawali nama kepengurusan mana pun tetap bisa dipilih
