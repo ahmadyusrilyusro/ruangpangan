@@ -394,8 +394,8 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 @media(max-width:1500px){.rexec .pcard{gap:8px;padding:8px}.rexec .pav{width:30px;height:30px;font-size:11px}}
 @media(max-width:820px){.rexec-b{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
-/* Executive (Saivara): kotak dilebarkan agar nama dan posisi masing-masing satu baris; sejajar dengan kotak department (ikut digeser bersama bagan) */
-.rexec.rexec-wide{position:static;width:max-content;max-width:none}
-.rexec-wide .rexec-b{grid-template-columns:repeat(6,320px)}
+/* Executive (Saivara): di tengah bidang pandang seperti President (tanpa scroll), 3 kolom × 2 baris agar nama dan posisi masing-masing satu baris */
+.rexec.rexec-wide{position:sticky;left:26px;width:calc(100cqw - 52px);max-width:none}
+.rexec-wide .rexec-b{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .rexec-wide .pcard{padding:10px 12px;gap:12px}.rexec-wide .pav{width:46px;height:46px;font-size:15px}
-.rexec-wide .pn,.rexec-wide .pj{white-space:nowrap;font-size:inherit}.rexec-wide .pn{font-size:13.5px}.rexec-wide .pj{font-size:12px}
+.rexec-wide .pn,.rexec-wide .pj{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rexec-wide .pn{font-size:13.5px}.rexec-wide .pj{font-size:12px}
