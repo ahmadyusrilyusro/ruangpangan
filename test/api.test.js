@@ -600,13 +600,18 @@ test('organisasi lain: pertanyaan Ya/Tidak wajib, maks. 5, dikosongkan bila Tida
   assert.equal((await put({ orgs_ada: 'tidak', achievements: [] })).status, 200); assert.ok(!(await miss()).some((x) => /ncapaian/.test(x)));
 });
 
-test('label status Direktori Alumni dapat diubah admin di Pengaturan', async () => {
+test('label status Direktori Alumni per pengguna: admin mengubah di Ubah Pengguna, otomatis bila kosong', async () => {
   assert.equal((await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' })).status, 200);
-  const before = (await call('GET', '/api/alumni')).body.labels; assert.deepEqual(before, { Aktif: 'Aktif', Alumni: 'Alumni', Gagal: 'Gagal', ket_gagal: 'Gagal Berkomitmen di Ruang Pangan' });
-  const base = (await call('GET', '/api/settings')).body; const put = (b) => call('PUT', '/api/settings', { org_name: base.org_name, org_city: base.org_city, near_exp_days: base.near_exp_days, ...b });
-  assert.equal((await put({ label_alumni: '' })).status, 400, 'tidak boleh kosong'); assert.equal((await put({ label_aktif: 'x'.repeat(31) })).status, 400, 'maks. 30');
-  assert.equal((await put({ label_aktif: 'Pengurus Aktif', label_alumni: 'Purna', label_gagal: 'Tidak Lanjut', ket_gagal: 'Tidak menuntaskan komitmen' })).status, 200);
-  const l = (await call('GET', '/api/alumni')).body; assert.equal(l.labels.Aktif, 'Pengurus Aktif'); assert.equal(l.labels.Alumni, 'Purna'); assert.equal(l.rows.find((x) => x.member_no === 'HDLRP2209').status, 'Gagal', 'kode status tetap');
-  const d = (await call('GET', '/api/alumni/HDLRP2209')).body; assert.equal(d.keterangan, 'Tidak menuntaskan komitmen'); assert.equal(d.labels.Gagal, 'Tidak Lanjut');
-  assert.equal((await put(before.ket_gagal ? { label_aktif: 'Aktif', label_alumni: 'Alumni', label_gagal: 'Gagal', ket_gagal: 'Gagal Berkomitmen di Ruang Pangan' } : {})).status, 200);
+  const users = async () => (await call('GET', '/api/users')).body.rows; const u = (await users()).find((x) => x.member_no === 'HDLRP2210'); assert.ok(u);
+  assert.equal(u.label, 'Alumni'); assert.equal(u.dir_label, null, 'otomatis');
+  const g = (await users()).find((x) => x.member_no === 'HDLRP2209'); assert.equal(g.label, 'Gagal'); assert.equal(g.dir_label, 'Gagal', 'awal: delapan orang berlabel Gagal');
+  const put = (x, lb) => call('PUT', '/api/users/' + x.id, { name: x.name, member_no: x.member_no, email: x.email || '', role: x.role, active: !!x.active, dir_label: lb });
+  assert.equal((await put(u, 'Keren')).status, 400, 'hanya Aktif/Alumni/Gagal');
+  assert.equal((await put(u, 'Gagal')).status, 200); assert.equal((await call('GET', '/api/alumni')).body.rows.find((x) => x.member_no === 'HDLRP2210').status, 'Gagal');
+  assert.equal((await call('GET', '/api/alumni/HDLRP2210')).body.keterangan, 'Gagal Berkomitmen di Ruang Pangan');
+  assert.equal((await put(u, 'Aktif')).status, 200); assert.equal((await call('GET', '/api/alumni')).body.rows.find((x) => x.member_no === 'HDLRP2210').status, 'Aktif');
+  assert.equal((await put(g, '')).status, 200); const g2 = (await users()).find((x) => x.member_no === 'HDLRP2209'); assert.equal(g2.dir_label, null); assert.equal(g2.label, 'Alumni', 'kosong = kembali otomatis');
+  assert.equal((await put(u, '')).status, 200);
+  // PUT tanpa dir_label (mis. ubah kewenangan) tidak mengubah label
+  assert.equal((await put(g, 'Gagal')).status, 200); assert.equal((await call('PUT', '/api/users/' + g.id, { name: g.name, member_no: g.member_no, email: g.email || '', role: 'alumni', active: true })).status, 200); assert.equal((await users()).find((x) => x.member_no === 'HDLRP2209').dir_label, 'Gagal');
 });

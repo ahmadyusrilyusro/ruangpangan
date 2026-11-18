@@ -4,7 +4,7 @@
    "Aprizal Anugrah P." = Aprizal Anugrah Pratama), (3) selisih ejaan kecil. Hanya hasil TUNGGAL yang dipakai; sisanya dibiarkan kosong
    agar admin menetapkannya manual di Pengaturan > Pengguna. */
 const bcrypt = require('bcryptjs');
-const { onInit, q, run, tx, nowStr } = require('./db');
+const { onInit, q, run, tx, nowStr, getSettings, setSetting } = require('./db');
 const REGISTRY = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'data', 'members.json'), 'utf8'));
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -45,6 +45,8 @@ onInit(async () => {
     const m = matchName(u.name); if (!m || taken.has(m.id)) continue;
     taken.add(m.id); await run('UPDATE users SET member_no=? WHERE id=?', m.id, u.id);
   }
+  /* label status di Direktori Alumni per pengguna (Aktif/Alumni/Gagal); kosong = otomatis (Aktif bila di struktur Aksanara, selain itu Alumni). Diubah admin di Pengaturan › Pengguna. */
+  await run('DO $$ BEGIN ALTER TABLE users ADD COLUMN IF NOT EXISTS dir_label TEXT; EXCEPTION WHEN duplicate_column THEN NULL; END $$'); // aman bila beberapa instance serverless start bersamaan
   /* struktur organisasi ↔ akun: foto profil ditautkan lewat Nomor ID (bukan hanya kesamaan nama, karena nama di profil dapat diperbarui) */
   await run('ALTER TABLE org_members ADD COLUMN IF NOT EXISTS member_no TEXT');
   for (const o of await q('SELECT id,name FROM org_members WHERE member_no IS NULL')) { const m = matchName(o.name); if (m) await run('UPDATE org_members SET member_no=? WHERE id=?', m.id, o.id); }
@@ -73,5 +75,10 @@ onInit(async () => {
       ALTER TABLE users ADD CONSTRAINT users_kewenangan_check CHECK (role IN ('admin','executive','reguler','alumni'));
     END IF;
   EXCEPTION WHEN duplicate_object THEN NULL; END $$`);
+  /* penanda awal (sekali), dijalankan setelah semua akun anggota tersedia */
+  if ((await getSettings()).seed_gagal !== '1') { // awal (sekali): delapan anggota yang gagal berkomitmen
+    await run("UPDATE users SET dir_label='Gagal' WHERE dir_label IS NULL AND member_no IN ('HDLRP2209','HDLRP2201','HDLRP2214','HDLRP2311','HDLRP2504','HDLRP2415','HDLRP2513','HDLRP2365')");
+    await setSetting('seed_gagal', '1');
+  }
 });
 module.exports = { usernameFrom, DEFAULT_PASSWORD, matchName, norm, REGISTRY, FORMAT: /^HDLRP\d{4}$/, KP: ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara', 'Aksanara'] };

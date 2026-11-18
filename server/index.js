@@ -394,11 +394,10 @@ api.put('/settings', ADMIN, async (req, res) => {
   }
   if (b.hist_cutoff !== undefined) await setSetting('hist_cutoff', dateOnly(b.hist_cutoff, 'Tanggal batas rekap', true));
   for (const k of ['factor_co2e', 'factor_rupiah']) if (b[k] !== undefined) await setSetting(k, num(String(b[k]).replace(',', '.'), 'Faktor konversi', { min: 0 }));
-  for (const [key, max] of [['label_aktif', 30], ['label_alumni', 30], ['label_gagal', 30], ['ket_gagal', 60]]) if (b[key] !== undefined) { const v = str(b[key], max + 1); if (!v) throw bad('Label status tidak boleh kosong'); if (v.length > max) throw bad(`Label status maksimal ${max} karakter`); await setSetting(key, v); }
   if (b.hist_period !== undefined) await setSetting('hist_period', str(b.hist_period, 80)); if (b.hist_title !== undefined) await setSetting('hist_title', str(b.hist_title, 80));
   await audit(req.user, 'UBAH', 'pengaturan', 'aplikasi', null, ip(req)); res.json(await getSettings());
 });
-api.get('/users', ADMIN, async (req, res) => res.json({ rows: await q('SELECT u.id,u.username,u.email,u.name,u.role,u.active,u.member_no,u.created_at,(SELECT photo_formal FROM user_profiles WHERE user_id=u.id) photo FROM users u ORDER BY u.name') }));
+api.get('/users', ADMIN, async (req, res) => res.json({ rows: await q("SELECT u.id,u.username,u.email,u.name,u.role,u.active,u.member_no,u.created_at,u.dir_label,COALESCE(u.dir_label, CASE WHEN EXISTS(SELECT 1 FROM org_members o WHERE o.member_no=u.member_no AND o.status='Aktif' AND o.org='Ruang Pangan' AND o.period LIKE 'Aksanara%') THEN 'Aktif' ELSE 'Alumni' END) label,(SELECT photo_formal FROM user_profiles WHERE user_id=u.id) photo FROM users u ORDER BY u.name") }));
 const userEmail = async (v, id = 0) => {
   const e = str(v, 120).toLowerCase(); if (!e) return null;
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw bad('Format email tidak valid');
@@ -432,6 +431,7 @@ api.put('/users/:id', ADMIN, async (req, res) => {
   const b = req.body; const role = oneOf(b.role, KEWENANGAN, 'Kewenangan'); const active = b.active ? 1 : 0; const email = await userEmail(b.email, u.id);
   if (u.id === req.user.id && (role !== 'admin' || !active)) throw bad('Anda tidak dapat menurunkan kewenangan atau menonaktifkan akun sendiri');
   await run('UPDATE users SET name=?, role=?, active=?, email=?, member_no=? WHERE id=?', need(b.name, 'Nama', 100), role, active, email, b.member_no === undefined ? u.member_no : await memberNo(b.member_no, u.id), u.id);
+  if (b.dir_label !== undefined) { const lb = str(b.dir_label, 10); if (lb && !['Aktif', 'Alumni', 'Gagal'].includes(lb)) throw bad('Label harus Aktif, Alumni, atau Gagal'); await run('UPDATE users SET dir_label=? WHERE id=?', lb || null, u.id); }
   if (b.password) { if (String(b.password).length < 8) throw bad('Kata sandi minimal 8 karakter'); await run('UPDATE users SET password_hash=?, must_change_password=1 WHERE id=?', bcrypt.hashSync(b.password, 10), u.id); }
   await audit(req.user, 'UBAH', 'pengguna', u.username, { role, active, email, reset_password: !!b.password }, ip(req)); res.json({ id: u.id });
 });
