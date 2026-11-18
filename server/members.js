@@ -78,18 +78,23 @@ onInit(async () => {
   /* struktur Ruang Pangan kepengurusan Perdana (sekali per database; tanpa tahun karena belum diketahui): Founders, lalu tiga department.
      Nomor ID ditetapkan langsung (nama di bagan lebih lengkap daripada di registri). */
   if ((await getSettings()).seed_perdana !== '1') {
-    const P = 'Perdana'; const ts = nowStr(); let n = (await q1('SELECT COALESCE(MAX(sort_no),0) m FROM org_members')).m;
+    const P = 'Perdana September 2020 - Desember 2021'; const ts = nowStr(); let n = (await q1('SELECT COALESCE(MAX(sort_no),0) m FROM org_members')).m;
     const add = async (name, no, position, division) => run('INSERT INTO org_members(code,name,org,position,division,period,member_no,sort_no,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)', await nextCode('STR'), name, 'Ruang Pangan', position, division, P, no, ++n, 'Aktif', ts, ts);
     await tx(async () => {
       await add('Ahyarudin', 'HDLRP2002', 'Co Founder', 'Founders'); await add('Reza Latansya', 'HDLRP2001', 'Founder', 'Founders'); await add('Elci Oktaria', 'HDLRP2003', 'Co Founder', 'Founders');
       for (const [div, list] of [['Social Impact', [['Dimas Ferdiansyah', 'HDLRP2006'], ['Denis Anelka', 'HDLRP2004'], ['Dian Anjar Sari', 'HDLRP2007'], ['Ahmad Yusril', 'HDLRP2005']]],
         ['Public Relation', [['Sahrul Ari Irawan', 'HDLRP2008'], ['Wahyu Pratama', 'HDLRP2009'], ['Muhammad Rian Hidayat', 'HDLRP2010'], ['Arda Kurnia', 'HDLRP2011']]],
-        ['Media and Creative', [['Elci Oktaria', 'HDLRP2003', 'Koordinator'], ['Ade Asep Kurnia', 'HDLRP2012'], ['Azzahra Sefta Soleha', 'HDLRP2013'], ['Dira Nurul Aini', 'HDLRP2014'], ['Meirda Yanti', 'HDLRP2015']]]]) {
+        ['Media & Creative', [['Ade Asep Kurnia', 'HDLRP2012'], ['Azzahra Sefta Soleha', 'HDLRP2013'], ['Dira Nurul Aini', 'HDLRP2014'], ['Meirda Yanti', 'HDLRP2015']]]]) {
         for (const [name, no, pos] of list) await add(name, no, pos || 'Team Member', div);
       }
       await setSetting('seed_perdana', '1');
     });
   }
+  /* penyesuaian data yang sudah ada (idempoten, aman diulang): Perdana tanpa Koordinator dan dengan periode lengkap; nama department "Media and Creative" → "Media & Creative" */
+  await run("DELETE FROM org_members WHERE period LIKE 'Perdana%' AND position='Koordinator'");
+  await run("UPDATE org_members SET period='Perdana September 2020 - Desember 2021' WHERE period='Perdana'");
+  await run("UPDATE org_members SET division='Media & Creative' WHERE division='Media and Creative'");
+  await run("UPDATE user_profiles SET data=REPLACE(data, 'Media and Creative', 'Media & Creative') WHERE data LIKE '%Media and Creative%'");
   /* penanda awal (sekali), dijalankan setelah semua akun anggota tersedia */
   if ((await getSettings()).seed_gagal !== '1') { // awal (sekali): delapan anggota yang gagal berkomitmen
     await run("UPDATE users SET dir_label='Gagal' WHERE dir_label IS NULL AND member_no IN ('HDLRP2209','HDLRP2201','HDLRP2214','HDLRP2311','HDLRP2504','HDLRP2415','HDLRP2513','HDLRP2365')");

@@ -17,7 +17,7 @@ const RP_TEAMS = {
   'Talent Management': ['Talent Analytic & Acquisition', 'Talent Quality', 'Talent Experience'],
   'Social Impact': ['Food Sustainability & Campaign', 'Food Rescue and Food Drive'],
   'Public Relation': ['Business Development', 'Outreach Relations and Partnership'],
-  'Media and Creative': ['Social Media Specialist', 'Design Creative'],
+  'Media & Creative': ['Social Media Specialist', 'Design Creative'],
   Executive: [],
 };
 const YAYASAN_DEPTS = ['Dewan Pengurus', 'Dewan Pembina', 'Dewan Pengawas'];

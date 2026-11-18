@@ -104,7 +104,7 @@ async function seedOrg() {
     ['Talent Management', 'Nazila Azzahra', [['Talent Analytic & Acquisition', 'Dela Nur Anggraini Putri', ['Dhaifira Zalfadhia Hadyansa', 'Syaqira Hammam', 'M. Mufid Akbar', 'M. Rafli Firmansyah']], ['Talent Quality', 'Azizah Nurul Fahmi Kurnia', ['Al Ikhsan Prasetyo', 'Jennifer Alberta W.', 'Reyhan Atthariq', 'Sofi Amalia Yusika']], ['Talent Experience', 'Nova Fitriani', ['M. Fachri Primatama', 'Tanqila Adiba', 'Flora Bintang A.', 'Malik Badruzzaman']]]],
     ['Social Impact', 'Massara Hannifa', [['Food Sustainability & Campaign', 'Ravi Nur Alfarizie', ['Regita Amelia Winarta', 'Danah Mutiara', 'Muhammad Bob Ivan', 'Brigitta Chery', 'Siti Anisa Mariam', 'Govin Gautama', 'Allysa Jasmine P.', 'Damai Syafiqa']], ['Food Rescue and Food Drive', "Annisa Nur'aini Agustin", ['Niken Ayu Caila Putri', 'M. Fabiean Putra', 'Rio Fernando', 'Citra Ayu Maharani']]]],
     ['Public Relation', 'Devi Permatasari', [['Business Development', 'Carlos Roberto', ['Syafa Riza Azahra', 'Zaskia Syahlaa', 'Masella Putriana', 'Vidky Rafly S.']], ['Outreach Relations and Partnership', 'Rahmat Hidayat', ['Khanum Nuraini Dameria', 'Rannisa Rizkiana P.', 'Selvy Amelia', 'Dwi Bayu Tata S.']]]],
-    ['Media and Creative', 'Rizqiana Amaliya Putri', [['Social Media Specialist', 'Cahayassa Pratama', ['Abyan Arif Kurniawan', 'Tiara Aprilia', 'Nashita Shafiyah']], ['Design Creative', 'Ashwa Nur Afifah', ['M. Hanif Zaidil', 'Nabila Hidayatullah', 'Septi Uli Artha P.']]]],
+    ['Media & Creative', 'Rizqiana Amaliya Putri', [['Social Media Specialist', 'Cahayassa Pratama', ['Abyan Arif Kurniawan', 'Tiara Aprilia', 'Nashita Shafiyah']], ['Design Creative', 'Ashwa Nur Afifah', ['M. Hanif Zaidil', 'Nabila Hidayatullah', 'Septi Uli Artha P.']]]],
   ];
   for (const [div, vp, teams] of VP) { add('Ruang Pangan', vp, 'Vice President', { division: div, period: P });
     for (const [team, lead, members] of teams) { add('Ruang Pangan', lead, 'Team Leader', { division: div, team, period: P }); for (const m of members) add('Ruang Pangan', m, 'Team Member', { division: div, team, period: P }); } }
@@ -125,7 +125,7 @@ const SAIVARA = {
     ['Public Relation', 'Ilham Abi Yansyah', [
       ['Outreach Relation and Partnership', 'Ali Akbar Raksa Gandi', ['Kayla Zalfa Nasywa Thalita', 'Alya Syahiera Kamania', 'Bunga Syavira Arip', 'Rahmat Hidayat']],
       ['Business Development', 'Tegar Ryamizard', ['Amanda Ramadhani', 'Devi Permatasari', 'Syafa Riza Azahra', 'Kiki Novilia Andrianes Putri']]]],
-    ['Media and Creative', 'Atania Bilqis', [
+    ['Media & Creative', 'Atania Bilqis', [
       ['Design Creative', 'Ashwa Nur Afifah', ['Khanum Nuraini Dameria', 'Susana', 'Bagus Kurniawan']],
       ['Social Media Specialist', 'Rizqiana Amaliya Putri', ['Cahayassa Pratama', 'Abyan Arif Kurniawan']]]],
   ],
