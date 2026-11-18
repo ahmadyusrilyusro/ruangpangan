@@ -77,10 +77,12 @@ onInit(async () => {
   EXCEPTION WHEN duplicate_object THEN NULL; END $$`);
   /* struktur Ruang Pangan kepengurusan Perdana (sekali per database; tanpa tahun karena belum diketahui): Founders, lalu tiga department.
      Nomor ID ditetapkan langsung (nama di bagan lebih lengkap daripada di registri). */
-  if ((await getSettings()).seed_perdana !== '1') {
+  { // pemeriksaan penanda dilakukan di dalam transaksi (terkunci) agar instance serverless yang start bersamaan tidak memasukkan data dua kali
     const P = 'Perdana September 2020 - Desember 2021'; const ts = nowStr(); let n = (await q1('SELECT COALESCE(MAX(sort_no),0) m FROM org_members')).m;
     const add = async (name, no, position, division) => run('INSERT INTO org_members(code,name,org,position,division,period,member_no,sort_no,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)', await nextCode('STR'), name, 'Ruang Pangan', position, division, P, no, ++n, 'Aktif', ts, ts);
     await tx(async () => {
+      if ((await getSettings()).seed_perdana === '1') return;
+      n = (await q1('SELECT COALESCE(MAX(sort_no),0) m FROM org_members')).m;
       await add('Ahyarudin', 'HDLRP2002', 'Co Founder', 'Founders'); await add('Reza Latansya', 'HDLRP2001', 'Founder', 'Founders'); await add('Elci Oktaria', 'HDLRP2003', 'Co Founder', 'Founders');
       for (const [div, list] of [['Social Impact', [['Dimas Ferdiansyah', 'HDLRP2006'], ['Denis Anelka', 'HDLRP2004'], ['Dian Anjar Sari', 'HDLRP2007'], ['Ahmad Yusril', 'HDLRP2005']]],
         ['Public Relation', [['Sahrul Ari Irawan', 'HDLRP2008'], ['Wahyu Pratama', 'HDLRP2009'], ['Muhammad Rian Hidayat', 'HDLRP2010'], ['Arda Kurnia', 'HDLRP2011']]],
@@ -91,10 +93,12 @@ onInit(async () => {
     });
   }
   /* struktur Ruang Pangan kepengurusan Naladhipa (sekali per database; tanpa tahun karena belum diketahui). Nama mengikuti registri anggota. */
-  if ((await getSettings()).seed_naladhipa !== '1') {
+  { // pemeriksaan penanda dilakukan di dalam transaksi (terkunci) agar instance serverless yang start bersamaan tidak memasukkan data dua kali
     const P = 'Naladhipa'; const ts = nowStr(); let n = (await q1('SELECT COALESCE(MAX(sort_no),0) m FROM org_members')).m;
     const add = async (name, no, position, division) => run('INSERT INTO org_members(code,name,org,position,division,period,member_no,sort_no,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)', await nextCode('STR'), name, 'Ruang Pangan', position, division, P, no, ++n, 'Aktif', ts, ts);
     await tx(async () => {
+      if ((await getSettings()).seed_naladhipa === '1') return;
+      n = (await q1('SELECT COALESCE(MAX(sort_no),0) m FROM org_members')).m;
       await add('Azzahra Sefta Soleha', 'HDLRP2013', 'President', null); await add('Siti Maryani', 'HDLRP2210', 'General Secretary', 'Executive'); await add('Az Zahra Fithri Salsabia', 'HDLRP2221', 'General Treasurer', 'Executive');
       const D = [['Talent Management', null, null, [['Arini Dzuriati Fayza', 'HDLRP2218'], ['Safromi', 'HDLRP2205'], ['Friski Fahira', 'HDLRP2326'], ['Mutia Rahmanita', 'HDLRP2225'], ['Muhammad Alfian Jamal', 'HDLRP2325']]],
         ['Public Relation', ['Salsabila Maharani', 'HDLRP2215'], ['Maula Arifatuzzakiyah', 'HDLRP2208'], [['Azetya Ayu Prasasti', 'HDLRP2303'], ['Afra Syadza', 'HDLRP2301'], ['Lusia Dhea Mutiara', 'HDLRP2302'], ['Winengsih Sri Rahayu', 'HDLRP2305'], ['Naufal Akmal Raihan', 'HDLRP2304'], ['Andre Setiawan', 'HDLRP2307'], ['Eko Ramadhan', 'HDLRP2309'], ['Stevani Fifi', 'HDLRP2306'], ['Redi Yansah', 'HDLRP2308']]],
@@ -107,6 +111,9 @@ onInit(async () => {
       await setSetting('seed_naladhipa', '1');
     });
   }
+  /* bersihkan baris ganda pada struktur yang di-seed (Perdana, Naladhipa, Saivara) akibat inisialisasi bersamaan; sisakan baris paling awal (idempoten) */
+  await tx(() => run(`DELETE FROM org_members a USING org_members b WHERE a.id > b.id AND a.org='Ruang Pangan' AND b.org=a.org AND (a.period LIKE 'Perdana%' OR a.period LIKE 'Naladhipa%' OR a.period LIKE 'Saivara%')
+    AND COALESCE(a.period,'')=COALESCE(b.period,'') AND a.name=b.name AND COALESCE(a.position,'')=COALESCE(b.position,'') AND COALESCE(a.division,'')=COALESCE(b.division,'') AND COALESCE(a.team,'')=COALESCE(b.team,'')`));
   /* penyesuaian data yang sudah ada (idempoten, aman diulang): Perdana tanpa Koordinator dan dengan periode lengkap; nama department "Media and Creative" → "Media & Creative" */
   await run("DELETE FROM org_members WHERE period LIKE 'Perdana%' AND position='Koordinator'");
   await run("UPDATE org_members SET period='Perdana September 2020 - Desember 2021' WHERE period='Perdana'");
