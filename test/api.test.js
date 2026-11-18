@@ -18,7 +18,7 @@ const uploadFormal = async () => { const f = await uploadPhoto('formal'); await 
 const fullBody = async () => {
   const prov = (await call('GET', '/api/wilayah')).body.find((x) => x.nama === 'Lampung'); const kab = (await call('GET', '/api/wilayah?parent=18')).body.find((x) => x.nama === 'Kota Bandar Lampung');
   const kec = (await call('GET', '/api/wilayah?parent=' + kab.kode)).body[0]; const kel = (await call('GET', '/api/wilayah?parent=' + kec.kode)).body[0]; const A = { prov, kab, kec, kel, kode_pos: '35145', alamat: 'Jl. Contoh No. 1' };
-  return { identity: { nama_panggilan: 'Alya', jenis_kelamin: 'Perempuan', agama: 'Islam', tempat_lahir: 'Bandar Lampung', tanggal_lahir: '2001-05-17', whatsapp: '0812 3456 7890', kepengurusan_awal: 'Aksanara', kepengurusan_aktif: 'Aksanara' }, kepengurusan: [{ nama: 'Aksanara', organisasi: 'Ruang Pangan', department: 'Executive', posisi: 'President' }],
+  return { orgs_ada: 'tidak', identity: { nama_panggilan: 'Alya', jenis_kelamin: 'Perempuan', agama: 'Islam', tempat_lahir: 'Bandar Lampung', tanggal_lahir: '2001-05-17', whatsapp: '0812 3456 7890', kepengurusan_awal: 'Aksanara', kepengurusan_aktif: 'Aksanara' }, kepengurusan: [{ nama: 'Aksanara', organisasi: 'Ruang Pangan', department: 'Executive', posisi: 'President' }],
     education: [{ jenjang: 'S1', universitas: 'Universitas Lampung', fakultas: 'FMIPA', jurusan: 'Matematika', prodi: 'S1 Matematika', mulai: '2019-08', saat_ini: true }], address: { ktp: A, same_as_ktp: true },
     social: { email: 'a@example.com', linkedin: 'linkedin.com/in/a', instagram: '@a' }, emergency: { nama: 'Ibu', hubungan: 'Ibu', whatsapp: '0813 1111 2222' }, interests: { hobi: ['Membaca'], karir_impian: 'Wirausaha sosial', motivasi: 'Berbagi itu indah', kendaraan: 'Ya' } };
 };
@@ -275,7 +275,7 @@ test('profil anggota: wilayah berantai, validasi, normalisasi, foto, dan pemakai
   assert.equal((await call('GET', '/api/wilayah?parent=99.99')).status, 404); assert.equal((await call('GET', '/api/wilayah?parent=abc')).status, 400);
   const g = (await call('GET', '/api/profile')).body; assert.equal(g.account.member_no, 'HDLRP2362', 'Nomor ID given dari registri'); assert.equal(g.profile, null); assert.deepEqual([g.defaults.organisasi, g.defaults.department, g.defaults.posisi, g.defaults.kepengurusan_aktif], ['Ruang Pangan', 'Executive', 'President', 'Aksanara']); assert.ok(g.options.universitas.includes('Universitas Malahayati') && g.options.universitas.includes('IIB Darmajaya')); assert.equal(g.defaults.full_name, 'Alya Adi Andrajati'); assert.ok(g.options.universitas.includes('Institut Teknologi Sumatera'));
   const A = { prov: lampung, kab: bdl, kec: kec[0], kel: kel[0], kode_pos: '35145', alamat: 'Jl. Contoh No. 1' };
-  const body = { full_name: 'Alya Adi Andrajati', identity: { ...{ nama_panggilan: 'Alya', jenis_kelamin: 'Perempuan', agama: 'Katolik', tempat_lahir: 'Bandar Lampung', tanggal_lahir: '2001-05-17' }, member_id: 'HACK-1', whatsapp: '0812 3456 7890', kepengurusan_awal: 'Saivara', kepengurusan_aktif: 'Aksanara' }, kepengurusan: [{ nama: 'Saivara', organisasi: 'Ruang Pangan', department: 'Social Impact', team: 'Food Rescue and Food Drive', posisi: 'Team Member' }, { nama: 'Aksanara', organisasi: 'Ruang Pangan', department: 'Executive', team: 'Talent Quality', posisi: 'President' }], education: [{ jenjang: 'SMA', nama_sma: 'SMAN 2 Bandar Lampung', prov: lampung, kab: bdl, kec: kec[0], mulai: '2016-07', selesai: '2019-06' }, { jenjang: 'S1', universitas: 'Lainnya', universitas_lain: 'Universitas X', fakultas: 'Teknik', jurusan: 'Informatika', prodi: 'Teknik Informatika', mulai: '2019-08', saat_ini: true }],
+  const body = { orgs_ada: 'tidak', full_name: 'Alya Adi Andrajati', identity: { ...{ nama_panggilan: 'Alya', jenis_kelamin: 'Perempuan', agama: 'Katolik', tempat_lahir: 'Bandar Lampung', tanggal_lahir: '2001-05-17' }, member_id: 'HACK-1', whatsapp: '0812 3456 7890', kepengurusan_awal: 'Saivara', kepengurusan_aktif: 'Aksanara' }, kepengurusan: [{ nama: 'Saivara', organisasi: 'Ruang Pangan', department: 'Social Impact', team: 'Food Rescue and Food Drive', posisi: 'Team Member' }, { nama: 'Aksanara', organisasi: 'Ruang Pangan', department: 'Executive', team: 'Talent Quality', posisi: 'President' }], education: [{ jenjang: 'SMA', nama_sma: 'SMAN 2 Bandar Lampung', prov: lampung, kab: bdl, kec: kec[0], mulai: '2016-07', selesai: '2019-06' }, { jenjang: 'S1', universitas: 'Lainnya', universitas_lain: 'Universitas X', fakultas: 'Teknik', jurusan: 'Informatika', prodi: 'Teknik Informatika', mulai: '2019-08', saat_ini: true }],
     address: { ktp: A, same_as_ktp: true }, social: { email: 'alya@example.com', linkedin: 'linkedin.com/in/alya', instagram: '@alya.ruangpangan', tiktok: 'https://www.tiktok.com/@alya_rp' }, emergency: { nama: 'Ibu Alya', hubungan: 'Ibu', whatsapp: '+6281399999999' }, interests: { hobi: ['Membaca', 'Lainnya'], hobi_lain: 'Panjat tebing', kendaraan: 'Ya', karir_impian: 'Social entrepreneur', motivasi: 'Berbagi itu menyenangkan' } };
   const put = (b) => call('PUT', '/api/profile', b);
   const dr = await put({ ...body, draft: true }); assert.equal(dr.status, 200, 'simpan sementara boleh walau belum lengkap (tanpa foto)'); assert.equal(dr.body.profile.identity.whatsapp, '+6281234567890');
@@ -580,4 +580,21 @@ test('status Gagal di direktori alumni, riwayat pencapaian, dan batas 5 pendidik
   assert.deepEqual((await call('GET', '/api/alumni/HDLRP2224')).body.pencapaian, ['Juara 5 (2019)', 'Juara 4 (2018)', 'Juara 3 (2017)', 'Juara 2 (2016)', 'Juara 1 (2015)']);
   assert.equal((await put({ jobs: Array.from({ length: 6 }, () => ({ jabatan: 'A' })) })).status, 400, 'maks. 5 pekerjaan');
   assert.equal((await put({ education: Array.from({ length: 6 }, () => ({ jenjang: 'SMA' })) })).status, 400, 'maks. 5 pendidikan');
+});
+
+test('organisasi lain: pertanyaan Ya/Tidak wajib, maks. 5, dikosongkan bila Tidak; pencapaian tetap opsional', async () => {
+  assert.equal((await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' })).status, 200);
+  const t = (await call('GET', '/api/users')).body.rows.find((u) => u.member_no === 'HDLRP2224'); const url = '/api/profile?uid=' + t.id;
+  const miss = async () => { const r = await call('GET', '/api/profile-progress'); return r.body.rows.find((x) => x.id === t.id).missing; };
+  const put = (b) => call('PUT', url, { full_name: t.name, draft: true, ...b });
+  assert.equal((await put({ orgs_ada: '' })).status, 200); assert.ok((await miss()).includes('Organisasi lain: pilih Ya atau Tidak'), 'belum dijawab = belum lengkap');
+  assert.equal((await put({ orgs_ada: 'mungkin' })).status, 400, 'hanya ya/tidak');
+  assert.equal((await put({ orgs_ada: 'ya', orgs: [] })).status, 200); assert.ok((await miss()).includes('Organisasi lain: isi minimal satu organisasi'), 'Ya tanpa isian = belum lengkap');
+  const O = (n) => Array.from({ length: n }, (_, i) => ({ nama: 'Org ' + (i + 1), posisi: 'Anggota', mulai: '2020-01', masih: true }));
+  assert.equal((await put({ orgs_ada: 'ya', orgs: O(6) })).status, 400, 'maks. 5 organisasi lain');
+  assert.equal((await put({ orgs_ada: 'ya', orgs: O(5) })).status, 200); assert.ok(!(await miss()).some((x) => x.startsWith('Organisasi lain')), 'Ya + 5 organisasi lengkap');
+  assert.equal((await put({ orgs_ada: 'ya', orgs: [{ nama: 'Org', posisi: 'Ketua' }] })).status, 200); assert.ok((await miss()).some((x) => /Organisasi lain 1: Tanggal mulai/.test(x)));
+  const tdk = await put({ orgs_ada: 'tidak', orgs: O(3) }); assert.equal(tdk.status, 200); assert.deepEqual(tdk.body.profile.orgs, [], 'Tidak mengosongkan daftar'); assert.equal(tdk.body.profile.orgs_ada, 'tidak'); assert.ok(!(await miss()).some((x) => x.startsWith('Organisasi lain')));
+  // pencapaian opsional: kosong tidak mengganggu
+  assert.equal((await put({ orgs_ada: 'tidak', achievements: [] })).status, 200); assert.ok(!(await miss()).some((x) => /ncapaian/.test(x)));
 });

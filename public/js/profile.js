@@ -42,6 +42,7 @@ const getAddr = (root) => ({ ...Object.fromEntries(LV.map((lv) => { const v = ro
 const SECTIONS_DONE = (v) => [
   ['Foto formal', !!v.photos.formal], ['Foto seremoni', !!v.photos.ceremony],
   ['Nama panggilan', !!v.i.nama_panggilan], ['Jenis kelamin', !!v.i.jenis_kelamin], ['Agama', !!v.i.agama], ['Tempat lahir', !!v.i.tempat_lahir], ['Tanggal lahir', !!v.i.tanggal_lahir], ['WhatsApp', !!v.i.whatsapp], ['Kepengurusan awal', !!v.i.kepengurusan_awal], ['Kepengurusan aktif', !!v.i.kepengurusan_aktif],
+  ['Organisasi lain', v.orgAda === 'tidak' || (v.orgAda === 'ya' && v.orgs.length > 0 && v.orgs.every((o) => !!(o.nama && o.posisi && o.mulai && (o.masih || o.selesai))))],
   ['Peran di setiap kepengurusan', v.kneed.length > 0 && v.kneed.every((n) => { const e = v.k.find((x) => x.nama === n) || {}; const lama = ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara'].includes(n); const needTeam = e.organisasi === 'Ruang Pangan' && !!e.department && !!e.posisi && e.posisi !== (lama ? 'Department Head' : 'Vice President') && e.department !== 'Executive'; return !!(e.organisasi && e.department && e.posisi && (e.team || !needTeam)); })],
   ['Pendidikan', v.e.length > 0 && v.e.every((x) => !!(x.mulai && (x.saat_ini || x.selesai)) && (x.jenjang === 'SMA' ? !!(x.nama_sma && x.kec) : !!(x.jenjang && x.universitas && x.fakultas && x.jurusan && x.prodi)))],
   ['Alamat KTP', !!(v.ktp.kel && v.ktp.alamat)], ['Alamat domisili', !!(v.same ? v.ktp.kel && v.ktp.alamat : v.dom.kel && v.dom.alamat)],
@@ -77,7 +78,8 @@ export default async function (el, { tab } = {}) {
     ${f('Kepengurusan Saat Ini Aktif / Terakhir *', `<select class="in" name="identity.kepengurusan_aktif">${opts(O.kepengurusan, val('identity.kepengurusan_aktif') || D.kepengurusan_aktif, 'Pilih kepengurusan…')}</select>`)}</div>`)}
   ${sec('Peran', `<p class="small muted" id="pf-kep-hint" style="margin:0 0 10px"></p><div id="pf-kep"></div>`)}
   ${sec('Pendidikan', `<div id="pf-edus"></div><button type="button" class="btn ghost sm" id="pf-edu-add" style="margin-top:12px">${icon('plus')} Tambah pendidikan</button>`)}
-  ${sec('Organisasi Lain', `<p class="small muted" id="pf-orgs-empty" style="margin:0 0 10px">Belum ada organisasi lain (selain Ruang Pangan). Bagian ini boleh dikosongkan.</p><div id="pf-orgs"></div><button type="button" class="btn ghost sm" id="pf-org-add" style="margin-top:12px">${icon('plus')} Tambah Organisasi</button>`)}
+  ${sec('Organisasi Lain', `<label class="f">Apakah memiliki organisasi lain (selain Ruang Pangan)? <span class="req">*</span></label><div class="chips pf-orgq">${[['ya', 'Ya'], ['tidak', 'Tidak']].map(([v, l]) => `<label class="chip-c"><input type="radio" name="orgs_ada" value="${v}" ${(P.orgs_ada || '') === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
+    <div id="pf-orgs-wrap" hidden style="margin-top:14px"><div id="pf-orgs"></div><button type="button" class="btn ghost sm" id="pf-org-add" style="margin-top:12px">${icon('plus')} Tambah Organisasi</button></div>`)}
   ${sec('Pekerjaan', `<p class="small muted" id="pf-jobs-empty" style="margin:0 0 10px">Belum ada riwayat pekerjaan. Bagian ini boleh dikosongkan.</p><div id="pf-jobs"></div><button type="button" class="btn ghost sm" id="pf-job-add" style="margin-top:12px">${icon('plus')} Tambah pekerjaan</button>`)}
   ${sec('Pencapaian dan Penghargaan', `<p class="small muted" id="pf-ach-empty" style="margin:0 0 10px">Belum ada pencapaian atau penghargaan. Bagian ini boleh dikosongkan (maksimal 5).</p><div id="pf-ach"></div><button type="button" class="btn ghost sm" id="pf-ach-add" style="margin-top:12px">${icon('plus')} Tambah Pencapaian</button>`)}
   ${sec('Alamat', `${addrHtml('ktp', 'Alamat Asal atau Sesuai dengan KTP', val('address.ktp', null))}
@@ -196,14 +198,17 @@ export default async function (el, { tab } = {}) {
     ${f('Tanggal Mulai', ymSel('mulai', e.mulai))}
     <div data-selesai ${e.masih ? 'hidden' : ''}>${f('Tanggal Selesai', ymSel('selesai', e.selesai))}</div>
     <div class="full"><label class="chk" style="margin:0"><input type="checkbox" data-f="masih" ${e.masih ? 'checked' : ''}> Masih aktif</label></div></div></div>`;
-  const orgNum = () => { const all = orgBox.querySelectorAll('[data-org]'); all.forEach((b, i) => { b.querySelector('[data-n]').textContent = `Organisasi ${i + 1}`; }); form.querySelector('#pf-orgs-empty').hidden = all.length > 0; };
+  const orgNum = () => { const all = orgBox.querySelectorAll('[data-org]'); all.forEach((b, i) => { b.querySelector('[data-n]').textContent = `Organisasi ${i + 1}`; }); form.querySelector('#pf-org-add').hidden = all.length >= 5; };
   const addOrg = (e = {}) => {
     const wrap = document.createElement('div'); wrap.innerHTML = orgHtml(e); const box = wrap.firstElementChild; orgBox.appendChild(box); orgNum();
     box.querySelector('[data-f=masih]').addEventListener('change', (ev) => { box.querySelector('[data-selesai]').hidden = ev.target.checked; if (ev.target.checked) box.querySelectorAll('[data-f^=selesai]').forEach((x) => (x.value = '')); });
     box.querySelector('[data-odel]').addEventListener('click', () => { box.remove(); orgNum(); });
   };
   for (const e of Array.isArray(P.orgs) ? P.orgs : []) addOrg(e);
-  form.querySelector('#pf-org-add').addEventListener('click', () => { if (orgBox.children.length >= 10) return toast('Maksimal 10 organisasi lain', 'error'); addOrg({}); });
+  const orgAda = () => form.querySelector('[name=orgs_ada]:checked')?.value || '';
+  const syncOrgs = () => { const ya = orgAda() === 'ya'; form.querySelector('#pf-orgs-wrap').hidden = !ya; if (ya && !orgBox.children.length) addOrg({}); };
+  form.querySelectorAll('[name=orgs_ada]').forEach((r) => r.addEventListener('change', () => { syncOrgs(); progress(); })); syncOrgs();
+  form.querySelector('#pf-org-add').addEventListener('click', () => { if (orgBox.children.length >= 5) return toast('Maksimal 5 organisasi lain', 'error'); addOrg({}); progress(); });
   const readOrgs = () => [...orgBox.querySelectorAll('[data-org]')].map((b) => { const v = (k) => b.querySelector(`[data-f=${k}]`)?.value.trim() ?? '';
     const dt = (c) => (v(c + '-y') && v(c + '-m') ? `${v(c + '-y')}-${v(c + '-m')}` : ''); const part = (c) => !!v(c + '-y') !== !!v(c + '-m'); const masih = b.querySelector('[data-f=masih]').checked;
     return { nama: v('nama'), posisi: v('posisi'), mulai: dt('mulai'), masih, selesai: masih ? '' : dt('selesai'), _partial: part('mulai') || (!masih && part('selesai')) }; });
@@ -227,7 +232,7 @@ export default async function (el, { tab } = {}) {
     return { full_name: g('full_name'), identity: { nama_panggilan: g('identity.nama_panggilan'), jenis_kelamin: form.querySelector('[name="identity.jenis_kelamin"]:checked')?.value || '', agama: g('identity.agama'), tempat_lahir: g('identity.tempat_lahir'), tanggal_lahir: g('identity.tanggal_lahir'), whatsapp: g('identity.whatsapp'), kepengurusan_awal: g('identity.kepengurusan_awal'), kepengurusan_aktif: g('identity.kepengurusan_aktif') },
       kepengurusan: [...kepBox.querySelectorAll('[data-kep]')].map(readKep),
       jobs: readJobs().map(({ _partial, ...j }) => j),
-      orgs: readOrgs().map(({ _partial, ...j }) => j),
+      orgs_ada: orgAda(), orgs: orgAda() === 'ya' ? readOrgs().map(({ _partial, ...j }) => j) : [],
       achievements: readAch(),
       education: [...eduBox.querySelectorAll('[data-edu]')].map((b) => { const v = (k) => b.querySelector(`[data-f=${k}]`)?.value.trim() ?? ''; const lv = (k) => { const x = b.querySelector(`[data-sma] [data-lv=${k}]`)?.value; return x ? { kode: x } : null; };
         const dt = (c) => (v(c + '-y') && v(c + '-m') ? `${v(c + '-y')}-${v(c + '-m')}` : ''); const saat = b.querySelector('[data-f=saat_ini]').checked; const per = { mulai: dt('mulai'), saat_ini: saat, selesai: saat ? '' : dt('selesai') };
@@ -238,7 +243,7 @@ export default async function (el, { tab } = {}) {
   };
   const progress = () => {
     const c = collect(); const addrDone = (a) => !!(a.kel && a.alamat);
-    const items = SECTIONS_DONE({ photos, i: c.identity, k: c.kepengurusan, kneed: kpRange(), e: c.education, ktp: { kel: c.address.ktp.kel, alamat: c.address.ktp.alamat }, dom: { kel: c.address.domisili?.kel, alamat: c.address.domisili?.alamat }, same: c.address.same_as_ktp, jobs: c.jobs, s: c.social, em: c.emergency, hobi: c.interests.hobi, it: { karir: c.interests.karir_impian, motivasi: c.interests.motivasi, kendaraan: c.interests.kendaraan } });
+    const items = SECTIONS_DONE({ orgAda: c.orgs_ada, orgs: c.orgs, photos, i: c.identity, k: c.kepengurusan, kneed: kpRange(), e: c.education, ktp: { kel: c.address.ktp.kel, alamat: c.address.ktp.alamat }, dom: { kel: c.address.domisili?.kel, alamat: c.address.domisili?.alamat }, same: c.address.same_as_ktp, jobs: c.jobs, s: c.social, em: c.emergency, hobi: c.interests.hobi, it: { karir: c.interests.karir_impian, motivasi: c.interests.motivasi, kendaraan: c.interests.kendaraan } });
     void addrDone; const n = items.filter((x) => x[1]).length, pct = Math.round((n / items.length) * 100);
     el.querySelector('#pf-bar').style.width = pct + '%'; el.querySelector('#pf-pct').textContent = `${pct}% (${n} dari ${items.length} bagian terisi)`;
     el.querySelector('#pf-ok').disabled = pct < 100;
@@ -247,7 +252,7 @@ export default async function (el, { tab } = {}) {
 
   const save = (btn, draft) => busy(btn, async () => {
     const err = el.querySelector('#pf-err'); err.hidden = true;
-    try { if (readOrgs().some((j) => j._partial)) throw new Error('Tanggal organisasi: pilih bulan dan tahun sekaligus (atau kosongkan keduanya)'); if (readJobs().some((j) => j._partial)) throw new Error('Tanggal pekerjaan: pilih bulan dan tahun sekaligus (atau kosongkan keduanya)'); const r = await api('/profile' + Q, { method: 'PUT', body: { ...collect(), draft } }); if (!uid) { state.user.name = r.account.name; window.dispatchEvent(new CustomEvent('rp-title', { detail: r.title })); } el.querySelector('#pf-sub').textContent = r.title || ROLE[r.account.role]; const nm = uid ? null : document.querySelector('#uc .who b'); if (nm) nm.textContent = r.account.name; el.querySelector('#pf-name').textContent = r.account.name;
+    try { if (orgAda() === 'ya' && readOrgs().some((j) => j._partial)) throw new Error('Tanggal organisasi: pilih bulan dan tahun sekaligus (atau kosongkan keduanya)'); if (readJobs().some((j) => j._partial)) throw new Error('Tanggal pekerjaan: pilih bulan dan tahun sekaligus (atau kosongkan keduanya)'); const r = await api('/profile' + Q, { method: 'PUT', body: { ...collect(), draft } }); if (!uid) { state.user.name = r.account.name; window.dispatchEvent(new CustomEvent('rp-title', { detail: r.title })); } el.querySelector('#pf-sub').textContent = r.title || ROLE[r.account.role]; const nm = uid ? null : document.querySelector('#uc .who b'); if (nm) nm.textContent = r.account.name; el.querySelector('#pf-name').textContent = r.account.name;
       el.querySelector('#pf-saved').textContent = 'Tersimpan ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }); toast(draft ? 'Progres tersimpan. Lengkapi sisanya lalu tekan Simpan Profil.' : 'Profil tersimpan'); }
     catch (x) { err.hidden = false; err.textContent = x.message; err.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   });

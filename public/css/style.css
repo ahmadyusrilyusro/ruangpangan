@@ -386,6 +386,6 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 .al-card{position:relative}.al-mem{border-color:#3a3a3a}.al-ribbon{position:absolute;top:-18px;right:-4px;width:22px;height:auto;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));pointer-events:none;z-index:1}
 .alc-top.alc-mem{position:relative}.alc-ribbon{position:absolute;top:-4px;right:0;width:44px;height:auto;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3));pointer-events:none}
 
-/* status Gagal (Gagal Berkomitmen): garis tepi merah gelap; kutipan motivasi di kartu alumni */
-.al-fail{border-color:#8b1a1a;box-shadow:0 0 0 .5px #8b1a1a}.badge.b-fail{background:#fbe9e7;color:#8b1a1a}
+/* status Gagal (Gagal Berkomitmen): badge merah muda; kutipan motivasi di kartu alumni */
+.badge.b-fail{background:#fbe9e7;color:#8b1a1a}
 .alc-quote{margin:16px 0 0;padding:12px 14px;background:var(--primary-l);border-left:3px solid var(--primary);border-radius:8px;color:var(--primary);font-style:italic;font-size:13.5px;line-height:1.5}

@@ -116,7 +116,7 @@ function achievements(v) {
 }
 /* Organisasi lain di luar Ruang Pangan (opsional): maks. 10; tanggal 'YYYY-MM'; bila masih aktif, tanggal selesai dikosongkan. */
 function orgs(v) {
-  const list = Array.isArray(v) ? v : []; if (list.length > 10) throw bad('Maksimal 10 organisasi lain');
+  const list = Array.isArray(v) ? v : []; if (list.length > 5) throw bad('Maksimal 5 organisasi lain');
   return list.map((e, i) => {
     if (!e || typeof e !== 'object') return null; const n = i + 1;
     const masih = !!e.masih; const mulai = ym(e.mulai, `Tanggal mulai organisasi #${n}`); const selesai = masih ? '' : ym(e.selesai, `Tanggal selesai organisasi #${n}`);
@@ -186,7 +186,7 @@ function upgrade(d) {
   d = d || {}; const id = { ...(d.identity || {}) };
   id.kepengurusan_awal = id.kepengurusan_awal || id.angkatan_awal || ''; id.kepengurusan_aktif = id.kepengurusan_aktif || id.angkatan_aktif || ''; delete id.angkatan_awal; delete id.angkatan_aktif;
   const kep = Array.isArray(d.kepengurusan) ? d.kepengurusan : (d.peran && d.peran.posisi && id.kepengurusan_aktif ? [{ nama: id.kepengurusan_aktif, ...d.peran }] : []);
-  return { ...d, identity: id, kepengurusan: kep };
+  return { ...d, identity: id, kepengurusan: kep, orgs_ada: d.orgs_ada || (Array.isArray(d.orgs) && d.orgs.length ? 'ya' : '') };
 }
 /* semua isian wajib kecuali: seluruh section Pekerjaan dan TikTok. Mengembalikan daftar isian yang masih kosong. */
 function missing(d, name, hasPhoto, hasCeremony) {
@@ -202,6 +202,12 @@ function missing(d, name, hasPhoto, hasCeremony) {
     if (e.jenjang === 'SMA') { need(e.nama_sma, x('Nama SMA')); need(e.prov, x('Provinsi')); need(e.kab, x('Kota/Kabupaten')); need(e.kec, x('Kecamatan')); }
     else if (e.jenjang) { need(e.universitas, x('Universitas')); if (e.universitas === 'Lainnya') need(e.universitas_lain, x('Nama universitas')); need(e.fakultas, x('Fakultas')); need(e.jurusan, x('Jurusan')); need(e.prodi, x('Program studi')); }
     if (e.jenjang) { need(e.mulai, x('Tanggal mulai')); if (!e.saat_ini) need(e.selesai, x('Tanggal selesai')); } });
+  /* Organisasi lain: pertanyaan Ya/Tidak wajib dijawab; bila Ya, minimal satu organisasi dengan isian lengkap */
+  if (!d.orgs_ada) m.push('Organisasi lain: pilih Ya atau Tidak');
+  else if (d.orgs_ada === 'ya') {
+    if (!d.orgs.length) m.push('Organisasi lain: isi minimal satu organisasi');
+    d.orgs.forEach((o, k) => { const x = (l) => `Organisasi lain ${k + 1}: ${l}`; need(o.nama, x('Nama organisasi')); need(o.posisi, x('Posisi')); need(o.mulai, x('Tanggal mulai')); if (!o.masih) need(o.selesai, x('Tanggal selesai')); });
+  }
   const addr = (a, l) => { a = a || {}; need(a.prov, `${l}: Provinsi`); need(a.kab, `${l}: Kota/Kabupaten`); need(a.kec, `${l}: Kecamatan`); need(a.kel, `${l}: Kelurahan`); need(a.kode_pos, `${l}: Kode pos`); need(a.alamat, `${l}: Alamat lengkap`); };
   addr(d.address.ktp, 'Alamat KTP'); if (!d.address.same_as_ktp) addr(d.address.domisili, 'Alamat domisili');
   need(d.social.email, 'Email'); need(d.social.linkedin, 'LinkedIn'); need(d.social.instagram, 'Instagram');
@@ -211,6 +217,7 @@ function missing(d, name, hasPhoto, hasCeremony) {
 }
 function clean(b) {
   const id = b.identity || {}, ad = b.address || {}, so = b.social || {}, em = b.emergency || {}, it = b.interests || {};
+  const orgsAda = optEnum(b.orgs_ada, ['ya', 'tidak'], 'Organisasi lain') || (Array.isArray(b.orgs) && b.orgs.length ? 'ya' : ''); // jawaban kosong tetapi ada isian = Ya
   const full = str(b.full_name, 100); if (full && full.length < 2) throw bad('Nama lengkap terlalu pendek');
   const awal = optEnum(id.kepengurusan_awal ?? id.angkatan_awal, KP, 'Kepengurusan awal bergabung'), aktif = optEnum(id.kepengurusan_aktif ?? id.angkatan_aktif, KP, 'Kepengurusan saat ini aktif');
   if (awal && aktif && KP.indexOf(awal) > KP.indexOf(aktif)) throw bad('Kepengurusan saat ini aktif tidak boleh sebelum kepengurusan awal bergabung');
@@ -227,7 +234,8 @@ function clean(b) {
       peran: { organisasi: peranAktif.organisasi, department: peranAktif.department, team: peranAktif.team, posisi: peranAktif.posisi }, // peran kepengurusan aktif (dipakai untuk sebutan posisi)
       education: education(b.education),
       jobs: jobs(b.jobs),
-      orgs: orgs(b.orgs),
+      orgs_ada: orgsAda,
+      orgs: orgsAda === 'tidak' ? [] : orgs(b.orgs),
       achievements: achievements(b.achievements),
       address: { ktp, same_as_ktp: same, domisili: dom },
       social: { email, linkedin: linkedin(so.linkedin), instagram: handle(so.instagram, 'Instagram', 'instagram.com', 30), tiktok: handle(so.tiktok, 'TikTok', 'tiktok.com', 24) },
@@ -271,7 +279,7 @@ const normData = (raw) => {
   let d = {}; try { d = raw ? JSON.parse(raw) : {}; } catch (_) { d = {}; } d = upgrade(d);
   const edu = Array.isArray(d.education) ? d.education : d.education && typeof d.education === 'object' && d.education.jenjang ? [d.education] : [];
   const it = d.interests || {};
-  return { identity: d.identity || {}, peran: d.peran || {}, kepengurusan: d.kepengurusan, education: edu, jobs: Array.isArray(d.jobs) ? d.jobs : [], orgs: Array.isArray(d.orgs) ? d.orgs : [], achievements: Array.isArray(d.achievements) ? d.achievements : [], address: d.address || {}, social: d.social || {}, emergency: d.emergency || {}, interests: { ...it, hobi: Array.isArray(it.hobi) ? it.hobi : [] } };
+  return { identity: d.identity || {}, peran: d.peran || {}, kepengurusan: d.kepengurusan, education: edu, jobs: Array.isArray(d.jobs) ? d.jobs : [], orgs_ada: d.orgs_ada || (Array.isArray(d.orgs) && d.orgs.length ? 'ya' : ''), orgs: Array.isArray(d.orgs) ? d.orgs : [], achievements: Array.isArray(d.achievements) ? d.achievements : [], address: d.address || {}, social: d.social || {}, emergency: d.emergency || {}, interests: { ...it, hobi: Array.isArray(it.hobi) ? it.hobi : [] } };
 };
 async function progressRows() {
   const us = await q("SELECT u.id,u.username,u.name,u.role,u.member_no,p.data,p.photo_formal,p.photo_ceremony,p.updated_at FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.active=1 AND u.username<>'admin' ORDER BY u.name");
