@@ -66,7 +66,7 @@ module.exports = function alumniRouter() {
     const x = await q1(SQL + ' WHERE r.member_no=?', req.params.no); if (!x) throw new HttpError(404, 'Anggota tidak ditemukan');
     const { d, row } = base(x); const so = d.social || {};
     res.json({ ...row, peran_rp: peranRuangPangan(d.kepengurusan || []), pendidikan: pendidikan(d.education || []), pencapaian: pencapaian(d.achievements || []), ...(GAGAL.has(row.member_no) ? { keterangan: 'Gagal Berkomitmen' } : {}), pekerjaan: pekerjaan(d.jobs || []), profil_terisi: !!(x.data && x.data !== '{}'),
-      kontak: { email: so.email || '', linkedin: so.linkedin || '', instagram: so.instagram || '', whatsapp: d.identity.whatsapp || '' } });
+      motivasi: (d.interests && d.interests.motivasi) || '', kontak: { email: so.email || '', linkedin: so.linkedin || '', instagram: so.instagram || '', whatsapp: d.identity.whatsapp || '' } });
   });
   return r;
 };
