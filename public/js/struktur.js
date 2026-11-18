@@ -3,7 +3,7 @@ import { meta, openForm } from './directory.js';
 
 const AKSARA = { 'Governance & Strategy': 'ga', 'Public Relation': 'pa', 'Talent Management': 'ta', 'Social Impact': 'sa', 'Media and Creative': 'ma' }; // aksara Lampung = huruf awal nama department
 const deptIc = (div) => (AKSARA[div] ? `<span class="vp-ic aksara"><img src="/img/aksara/${AKSARA[div]}-ic.webp" alt="Aksara ${esc(div)}" width="36" height="36"></span>` : `<span class="vp-ic">${icon(VP_ICON[div] || 'users')}</span>`);
-const VP_ICON = { 'Governance & Strategy': 'shield', 'Talent Management': 'users', 'Social Impact': 'leaf', 'Public Relation': 'briefcase', 'Media and Creative': 'camera', Executive: 'shield' };
+const VP_ICON = { 'Governance & Strategy': 'shield', 'Talent Management': 'users', 'Social Impact': 'leaf', 'Public Relation': 'briefcase', 'Media and Creative': 'camera', Executive: 'shield', Founders: 'award' };
 const by = (rows, k) => { const m = new Map(); for (const r of rows) { const key = r[k] || ''; if (!m.has(key)) m.set(key, []); m.get(key).push(r); } return m; };
 const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 const photoSrc = (u) => { if (!u) return ''; const m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]+)/); return m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w300` : u; };
@@ -55,17 +55,19 @@ export async function ruangPangan(el) {
     if (!list.length) return `<div class="card">${empty(`Belum ada data kepengurusan ${per}`, can('admin') ? `Klik "Tambah Anggota" lalu isi kolom Kepengurusan / periode dengan "${per}" (mis. ${per} 2025/2026).` : 'Data akan tampil di sini.')}</div>`;
     const perLabel = list.find((r) => r.position === 'President')?.period || list[0].period || per;
     const pres = list.find((r) => r.position === 'President'); const vps = list.filter((r) => r.position === 'Vice President');
-    const divs = [...by(list.filter((r) => r.position !== 'President'), 'division').keys()].filter(Boolean);
+    const divs = [...by(list.filter((r) => r.position !== 'President'), 'division').keys()].filter(Boolean).filter((d) => d !== 'Founders');
     const order = [...vps.map((v) => v.division), ...divs.filter((d) => !vps.some((v) => v.division === d))].filter((d) => d !== 'Executive');
     const exec = list.filter((r) => r.division === 'Executive'); // Perdana–Saivara: Executive satu baris di bawah President
-    const HEAD = ['Vice President', 'Department Head']; // Aksanara: Vice President; Perdana–Saivara: Department Head
-    const dept = (div) => { const vp = vps.find((v) => v.division === div) || list.find((r) => r.division === div && r.position === 'Department Head'); const inDiv = list.filter((r) => r.division === div && !HEAD.includes(r.position));
+    const HEAD = ['Vice President', 'Department Head', 'Koordinator']; // Aksanara: Vice President; Perdana: Koordinator; Perdana–Saivara: Department Head
+    const founders = list.filter((r) => r.division === 'Founders'); // Perdana: Founder dan Co Founder menggantikan President
+    const dept = (div) => { const vp = vps.find((v) => v.division === div) || list.find((r) => r.division === div && ['Department Head', 'Koordinator'].includes(r.position)); const inDiv = list.filter((r) => r.division === div && !HEAD.includes(r.position));
       const teams = [...by(inDiv, 'team').entries()]; const n = Math.max(1, teams.length);
       return `<div class="dept" style="--n:${n}"><div class="dept-h">${deptIc(div)}<span>${esc(div)}</span></div><div class="dept-vp">${vp ? pc(vp, 'lead') : ''}</div>
         <div class="dept-teams">${teams.map(([team, mem], i) => { const lead = mem.filter((r) => r.position === 'Team Leader'); const rest = mem.filter((r) => r.position !== 'Team Leader');
           return `<div class="team">${team ? `<div class="team-h"><span class="tn">${i + 1}</span><b>${esc(team)}</b></div>` : ''}<div class="tlist">${lead.map((l) => pc(l, 'lead')).join('')}${rest.map((r) => pc(r)).join('')}</div></div>`; }).join('')}</div></div>`; };
     return `<div class="card rbox"><div class="rinner"><div class="rhead"><div class="rtitle"><h3>Struktur Organisasi Ruang Pangan</h3><div class="rper">${esc(perLabel)}</div></div>
-      <div class="pres">${pres ? pc(pres, 'lead big') : '<span class="muted">–</span>'}</div></div>
+      ${pres || !founders.length ? `<div class="pres">${pres ? pc(pres, 'lead big') : '<span class="muted">–</span>'}</div>` : ''}</div>
+      ${founders.length ? `<div class="rexec rfounders"><div class="dept-h">${deptIc('Founders')}<span>Founders</span></div><div class="rexec-b">${founders.map((r) => pc(r, 'lead')).join('')}</div></div>` : ''}
       ${exec.length ? `<div class="rexec"><div class="dept-h">${deptIc('Executive')}<span>Executive</span></div><div class="rexec-b">${exec.map((r) => pc(r, 'lead')).join('')}</div></div>` : ''}
       <div class="rgrid">${order.map(dept).join('')}</div></div></div>`;
   };

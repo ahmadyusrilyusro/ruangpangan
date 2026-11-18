@@ -4,7 +4,7 @@
    "Aprizal Anugrah P." = Aprizal Anugrah Pratama), (3) selisih ejaan kecil. Hanya hasil TUNGGAL yang dipakai; sisanya dibiarkan kosong
    agar admin menetapkannya manual di Pengaturan > Pengguna. */
 const bcrypt = require('bcryptjs');
-const { onInit, q, run, tx, nowStr, getSettings, setSetting } = require('./db');
+const { onInit, q, q1, run, tx, nowStr, nextCode, getSettings, setSetting } = require('./db');
 const REGISTRY = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'data', 'members.json'), 'utf8'));
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -75,6 +75,21 @@ onInit(async () => {
       ALTER TABLE users ADD CONSTRAINT users_kewenangan_check CHECK (role IN ('admin','executive','reguler','alumni'));
     END IF;
   EXCEPTION WHEN duplicate_object THEN NULL; END $$`);
+  /* struktur Ruang Pangan kepengurusan Perdana (sekali per database; tanpa tahun karena belum diketahui): Founders, lalu tiga department.
+     Nomor ID ditetapkan langsung (nama di bagan lebih lengkap daripada di registri). */
+  if ((await getSettings()).seed_perdana !== '1') {
+    const P = 'Perdana'; const ts = nowStr(); let n = (await q1('SELECT COALESCE(MAX(sort_no),0) m FROM org_members')).m;
+    const add = async (name, no, position, division) => run('INSERT INTO org_members(code,name,org,position,division,period,member_no,sort_no,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)', await nextCode('STR'), name, 'Ruang Pangan', position, division, P, no, ++n, 'Aktif', ts, ts);
+    await tx(async () => {
+      await add('Ahyarudin', 'HDLRP2002', 'Co Founder', 'Founders'); await add('Reza Latansya', 'HDLRP2001', 'Founder', 'Founders'); await add('Elci Oktaria', 'HDLRP2003', 'Co Founder', 'Founders');
+      for (const [div, list] of [['Social Impact', [['Dimas Ferdiansyah', 'HDLRP2006'], ['Denis Anelka', 'HDLRP2004'], ['Dian Anjar Sari', 'HDLRP2007'], ['Ahmad Yusril', 'HDLRP2005']]],
+        ['Public Relation', [['Sahrul Ari Irawan', 'HDLRP2008'], ['Wahyu Pratama', 'HDLRP2009'], ['Muhammad Rian Hidayat', 'HDLRP2010'], ['Arda Kurnia', 'HDLRP2011']]],
+        ['Media and Creative', [['Elci Oktaria', 'HDLRP2003', 'Koordinator'], ['Ade Asep Kurnia', 'HDLRP2012'], ['Azzahra Sefta Soleha', 'HDLRP2013'], ['Dira Nurul Aini', 'HDLRP2014'], ['Meirda Yanti', 'HDLRP2015']]]]) {
+        for (const [name, no, pos] of list) await add(name, no, pos || 'Team Member', div);
+      }
+      await setSetting('seed_perdana', '1');
+    });
+  }
   /* penanda awal (sekali), dijalankan setelah semua akun anggota tersedia */
   if ((await getSettings()).seed_gagal !== '1') { // awal (sekali): delapan anggota yang gagal berkomitmen
     await run("UPDATE users SET dir_label='Gagal' WHERE dir_label IS NULL AND member_no IN ('HDLRP2209','HDLRP2201','HDLRP2214','HDLRP2311','HDLRP2504','HDLRP2415','HDLRP2513','HDLRP2365')");

@@ -389,3 +389,4 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 /* status Gagal (Gagal Berkomitmen): badge merah muda; kutipan motivasi di kartu alumni */
 .badge.b-fail{background:#fbe9e7;color:#8b1a1a}
 .alc-quote{margin:16px 0 0;padding:12px 14px;background:var(--primary-l);border-left:3px solid var(--primary);border-radius:8px;color:var(--primary);font-style:italic;font-size:13.5px;line-height:1.5}
+.rfounders .rexec-b{grid-template-columns:repeat(3,minmax(190px,1fr))}
