@@ -85,13 +85,13 @@ function eduDates(e, n) {
 }
 function education(v) {
   const list = Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : [];
-  if (list.length > 6) throw bad('Maksimal 6 riwayat pendidikan');
+  if (list.length > 5) throw bad('Maksimal 5 riwayat pendidikan');
   return list.map((e, i) => eduEntry(e, i + 1)).filter(Boolean);
 }
 /* Riwayat pekerjaan (opsional): daftar maks. 10. Tanggal berupa 'YYYY-MM'. Bila masih bekerja, tanggal selesai dikosongkan. */
 const ym = (v, label, future = false) => { const x = str(v, 7); if (!x) return ''; if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(x) || +x.slice(0, 4) < 1960) throw bad(`${label} tidak valid`); if (!future && x > todayStr().slice(0, 7)) throw bad(`${label} tidak boleh di masa depan`); if (future && +x.slice(0, 4) > +todayStr().slice(0, 4) + 10) throw bad(`${label} tidak valid`); return x; };
 function jobs(v) {
-  const list = Array.isArray(v) ? v : []; if (list.length > 10) throw bad('Maksimal 10 riwayat pekerjaan');
+  const list = Array.isArray(v) ? v : []; if (list.length > 5) throw bad('Maksimal 5 riwayat pekerjaan');
   return list.map((e, i) => {
     if (!e || typeof e !== 'object') return null; const n = i + 1;
     const prov = place(e.prov, 'prov', null, `Provinsi pekerjaan #${n}`), kab = place(e.kab, 'kab', null, `Kota/Kabupaten pekerjaan #${n}`);
@@ -101,6 +101,17 @@ function jobs(v) {
     if (mulai && selesai && selesai < mulai) throw bad(`Tanggal selesai pekerjaan #${n} tidak boleh sebelum tanggal mulai`);
     const o = { jabatan: str(e.jabatan, 100), perusahaan: str(e.perusahaan, 150), tipe: optEnum(e.tipe, OPT.tipe_kerja, `Tipe pekerjaan #${n}`), mulai, masih, selesai, prov, kab, kec };
     return o.jabatan || o.perusahaan || o.tipe || o.mulai || prov ? o : null;
+  }).filter(Boolean);
+}
+/* Pencapaian dan penghargaan (opsional): daftar maks. 5, tiap entri berisi detail dan tahun (4 digit, tidak di masa depan). */
+function achievements(v) {
+  const list = Array.isArray(v) ? v : []; if (list.length > 5) throw bad('Maksimal 5 pencapaian dan penghargaan');
+  const now = +todayStr().slice(0, 4);
+  return list.map((e, i) => {
+    if (!e || typeof e !== 'object') return null; const n = i + 1;
+    const detail = str(e.detail, 200); const tahun = str(e.tahun, 4);
+    if (tahun && (!/^\d{4}$/.test(tahun) || +tahun < 1970 || +tahun > now)) throw bad(`Tahun pencapaian #${n} tidak valid`);
+    return detail || tahun ? { detail, tahun } : null;
   }).filter(Boolean);
 }
 /* Organisasi lain di luar Ruang Pangan (opsional): maks. 10; tanggal 'YYYY-MM'; bila masih aktif, tanggal selesai dikosongkan. */
@@ -217,6 +228,7 @@ function clean(b) {
       education: education(b.education),
       jobs: jobs(b.jobs),
       orgs: orgs(b.orgs),
+      achievements: achievements(b.achievements),
       address: { ktp, same_as_ktp: same, domisili: dom },
       social: { email, linkedin: linkedin(so.linkedin), instagram: handle(so.instagram, 'Instagram', 'instagram.com', 30), tiktok: handle(so.tiktok, 'TikTok', 'tiktok.com', 24) },
       emergency: { nama: str(em.nama, 100), hubungan: optEnum(em.hubungan, OPT.hubungan, 'Hubungan kontak darurat'), whatsapp: phone(em.whatsapp, 'Nomor WhatsApp kontak darurat') },
@@ -259,7 +271,7 @@ const normData = (raw) => {
   let d = {}; try { d = raw ? JSON.parse(raw) : {}; } catch (_) { d = {}; } d = upgrade(d);
   const edu = Array.isArray(d.education) ? d.education : d.education && typeof d.education === 'object' && d.education.jenjang ? [d.education] : [];
   const it = d.interests || {};
-  return { identity: d.identity || {}, peran: d.peran || {}, kepengurusan: d.kepengurusan, education: edu, jobs: Array.isArray(d.jobs) ? d.jobs : [], orgs: Array.isArray(d.orgs) ? d.orgs : [], address: d.address || {}, social: d.social || {}, emergency: d.emergency || {}, interests: { ...it, hobi: Array.isArray(it.hobi) ? it.hobi : [] } };
+  return { identity: d.identity || {}, peran: d.peran || {}, kepengurusan: d.kepengurusan, education: edu, jobs: Array.isArray(d.jobs) ? d.jobs : [], orgs: Array.isArray(d.orgs) ? d.orgs : [], achievements: Array.isArray(d.achievements) ? d.achievements : [], address: d.address || {}, social: d.social || {}, emergency: d.emergency || {}, interests: { ...it, hobi: Array.isArray(it.hobi) ? it.hobi : [] } };
 };
 async function progressRows() {
   const us = await q("SELECT u.id,u.username,u.name,u.role,u.member_no,p.data,p.photo_formal,p.photo_ceremony,p.updated_at FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.active=1 AND u.username<>'admin' ORDER BY u.name");

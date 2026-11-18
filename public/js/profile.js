@@ -79,6 +79,7 @@ export default async function (el, { tab } = {}) {
   ${sec('Pendidikan', `<div id="pf-edus"></div><button type="button" class="btn ghost sm" id="pf-edu-add" style="margin-top:12px">${icon('plus')} Tambah pendidikan</button>`)}
   ${sec('Organisasi Lain', `<p class="small muted" id="pf-orgs-empty" style="margin:0 0 10px">Belum ada organisasi lain (selain Ruang Pangan). Bagian ini boleh dikosongkan.</p><div id="pf-orgs"></div><button type="button" class="btn ghost sm" id="pf-org-add" style="margin-top:12px">${icon('plus')} Tambah Organisasi</button>`)}
   ${sec('Pekerjaan', `<p class="small muted" id="pf-jobs-empty" style="margin:0 0 10px">Belum ada riwayat pekerjaan. Bagian ini boleh dikosongkan.</p><div id="pf-jobs"></div><button type="button" class="btn ghost sm" id="pf-job-add" style="margin-top:12px">${icon('plus')} Tambah pekerjaan</button>`)}
+  ${sec('Pencapaian dan Penghargaan', `<p class="small muted" id="pf-ach-empty" style="margin:0 0 10px">Belum ada pencapaian atau penghargaan. Bagian ini boleh dikosongkan (maksimal 5).</p><div id="pf-ach"></div><button type="button" class="btn ghost sm" id="pf-ach-add" style="margin-top:12px">${icon('plus')} Tambah Pencapaian</button>`)}
   ${sec('Alamat', `${addrHtml('ktp', 'Alamat Asal atau Sesuai dengan KTP', val('address.ktp', null))}
     ${addrHtml('dom', 'Alamat Domisili', val('address.domisili', null), `<label class="chk" style="margin:0 0 12px"><input type="checkbox" id="pf-same" ${get(P, 'address.same_as_ktp', false) ? 'checked' : ''}> Sama dengan alamat KTP</label>`)}`)}
   ${sec('Social Media', `<div class="fgrid">${f('Email *', inp('social.email', val('social.email'), { type: 'email', max: 120 }))}${f('LinkedIn *', inp('social.linkedin', val('social.linkedin'), { ph: 'https://www.linkedin.com/in/namaanda', max: 250 }))}
@@ -184,7 +185,7 @@ export default async function (el, { tab } = {}) {
     await setLoc(loc, e);
   }
   for (const e of Array.isArray(P.jobs) ? P.jobs : []) await addJob(e);
-  form.querySelector('#pf-job-add').addEventListener('click', async () => { if (jobBox.children.length >= 10) return toast('Maksimal 10 riwayat pekerjaan', 'error'); await addJob({}); });
+  form.querySelector('#pf-job-add').addEventListener('click', async () => { if (jobBox.children.length >= 5) return toast('Maksimal 5 riwayat pekerjaan', 'error'); await addJob({}); });
   const readJobs = () => [...jobBox.querySelectorAll('[data-job]')].map((b) => { const v = (k) => b.querySelector(`[data-f=${k}]`)?.value.trim() ?? ''; const lv = (k) => { const x = b.querySelector(`[data-loc] [data-lv=${k}]`)?.value; return x ? { kode: x } : null; };
     const dt = (c) => (v(c + '-y') && v(c + '-m') ? `${v(c + '-y')}-${v(c + '-m')}` : ''); const part = (c) => !!v(c + '-y') !== !!v(c + '-m'); const masih = b.querySelector('[data-f=masih]').checked;
     return { jabatan: v('jabatan'), perusahaan: v('perusahaan'), tipe: v('tipe'), mulai: dt('mulai'), masih, selesai: masih ? '' : dt('selesai'), prov: lv('prov'), kab: lv('kab'), kec: lv('kec'), _partial: part('mulai') || (!masih && part('selesai')) }; });
@@ -206,7 +207,20 @@ export default async function (el, { tab } = {}) {
   const readOrgs = () => [...orgBox.querySelectorAll('[data-org]')].map((b) => { const v = (k) => b.querySelector(`[data-f=${k}]`)?.value.trim() ?? '';
     const dt = (c) => (v(c + '-y') && v(c + '-m') ? `${v(c + '-y')}-${v(c + '-m')}` : ''); const part = (c) => !!v(c + '-y') !== !!v(c + '-m'); const masih = b.querySelector('[data-f=masih]').checked;
     return { nama: v('nama'), posisi: v('posisi'), mulai: dt('mulai'), masih, selesai: masih ? '' : dt('selesai'), _partial: part('mulai') || (!masih && part('selesai')) }; });
-  form.querySelector('#pf-edu-add').addEventListener('click', async () => { if (eduBox.children.length >= 6) return toast('Maksimal 6 riwayat pendidikan', 'error'); await addEdu({}); progress(); });
+  const achBox = form.querySelector('#pf-ach');
+  const achYears = Array.from({ length: new Date().getFullYear() - 1969 }, (_, i) => String(new Date().getFullYear() - i));
+  const achHtml = (e) => `<div class="edu" data-ach><div class="edu-h"><b data-n></b><button type="button" class="btn ghost sm" data-adel>Hapus</button></div><div class="fgrid">
+    ${f('Detail', `<input class="in" data-f="detail" value="${esc(e.detail || '')}" maxlength="200" placeholder="Contoh: Juara 1 Lomba Karya Tulis Ilmiah Tingkat Provinsi" autocomplete="off">`)}
+    ${f('Tahun', `<select class="in" data-f="tahun">${opts(achYears, e.tahun, 'Pilih tahun…')}</select>`)}</div></div>`;
+  const achNum = () => { const all = achBox.querySelectorAll('[data-ach]'); all.forEach((b, i) => { b.querySelector('[data-n]').textContent = `Pencapaian ${i + 1}`; }); form.querySelector('#pf-ach-empty').hidden = all.length > 0; form.querySelector('#pf-ach-add').hidden = all.length >= 5; };
+  const addAch = (e = {}) => {
+    const wrap = document.createElement('div'); wrap.innerHTML = achHtml(e); const box = wrap.firstElementChild; achBox.appendChild(box); achNum();
+    box.querySelector('[data-adel]').addEventListener('click', () => { box.remove(); achNum(); });
+  };
+  for (const e of Array.isArray(P.achievements) ? P.achievements : []) addAch(e);
+  form.querySelector('#pf-ach-add').addEventListener('click', () => { if (achBox.children.length >= 5) return toast('Maksimal 5 pencapaian dan penghargaan', 'error'); addAch({}); });
+  const readAch = () => [...achBox.querySelectorAll('[data-ach]')].map((b) => ({ detail: b.querySelector('[data-f=detail]').value.trim(), tahun: b.querySelector('[data-f=tahun]').value }));
+  form.querySelector('#pf-edu-add').addEventListener('click', async () => { if (eduBox.children.length >= 5) return toast('Maksimal 5 riwayat pendidikan', 'error'); await addEdu({}); progress(); });
 
   const collect = () => {
     const g = (n) => form.querySelector(`[name="${n}"]`)?.value.trim() ?? '';
@@ -214,6 +228,7 @@ export default async function (el, { tab } = {}) {
       kepengurusan: [...kepBox.querySelectorAll('[data-kep]')].map(readKep),
       jobs: readJobs().map(({ _partial, ...j }) => j),
       orgs: readOrgs().map(({ _partial, ...j }) => j),
+      achievements: readAch(),
       education: [...eduBox.querySelectorAll('[data-edu]')].map((b) => { const v = (k) => b.querySelector(`[data-f=${k}]`)?.value.trim() ?? ''; const lv = (k) => { const x = b.querySelector(`[data-sma] [data-lv=${k}]`)?.value; return x ? { kode: x } : null; };
         const dt = (c) => (v(c + '-y') && v(c + '-m') ? `${v(c + '-y')}-${v(c + '-m')}` : ''); const saat = b.querySelector('[data-f=saat_ini]').checked; const per = { mulai: dt('mulai'), saat_ini: saat, selesai: saat ? '' : dt('selesai') };
         return v('jenjang') === 'SMA' ? { jenjang: 'SMA', nama_sma: v('nama_sma'), prov: lv('prov'), kab: lv('kab'), kec: lv('kec'), ...per } : { jenjang: v('jenjang'), universitas: v('universitas'), universitas_lain: v('universitas_lain'), fakultas: v('fakultas'), jurusan: v('jurusan'), prodi: v('prodi'), ...per }; }),

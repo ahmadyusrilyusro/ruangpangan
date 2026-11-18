@@ -3,8 +3,9 @@ import { api, esc, icon, modal, empty, photoUrl } from './core.js';
 /* Direktori Alumni: 1 anggota = 1 kartu (ukuran sama dengan kartu Struktur Organisasi), urut nomor anggota.
    Filter: kotak pencarian dan Angkatan Bergabung. Klik kartu untuk melihat kartu alumni (detail). */
 const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-const tag = (s) => `<span class="badge ${s === 'Aktif' ? 'b-ok' : 'b-gray'} al-tag">${esc(s)}</span>`;
-const card = (r) => `<div class="pcard al-card${r.in_memoriam ? ' al-mem' : ''}" data-no="${esc(r.member_no)}" role="button" tabindex="0" aria-label="Lihat kartu alumni ${esc(r.name)}">${r.in_memoriam ? '<img class="al-ribbon" src="/img/pita-hitam.png" alt="Pita hitam: telah berpulang" title="Turut berduka cita" width="24" height="29">' : ''}<div class="pav">${r.photo ? `<img src="${photoUrl(r.photo)}" alt="" loading="lazy">` : esc(initials(r.name))}</div>
+const tag = (s) => `<span class="badge ${s === 'Aktif' ? 'b-ok' : s === 'Gagal' || s === 'Gagal Berkomitmen' ? 'b-fail' : 'b-gray'} al-tag">${esc(s)}</span>`;
+const MOTIVASI = 'Setiap langkah kecil yang kamu ambil hari ini adalah bagian dari dampak besar esok hari.';
+const card = (r) => `<div class="pcard al-card${r.in_memoriam ? ' al-mem' : ''}${r.status === 'Gagal' ? ' al-fail' : ''}" data-no="${esc(r.member_no)}" role="button" tabindex="0" aria-label="Lihat kartu alumni ${esc(r.name)}">${r.in_memoriam ? '<img class="al-ribbon" src="/img/pita-hitam.png" alt="Pita hitam: telah berpulang" title="Turut berduka cita" width="24" height="29">' : ''}<div class="pav">${r.photo ? `<img src="${photoUrl(r.photo)}" alt="" loading="lazy">` : esc(initials(r.name))}</div>
   <div class="pinfo"><div class="pn">${esc(r.name)}</div><div class="pj">${esc(r.member_no)}</div></div>${tag(r.status)}</div>`;
 
 function waLink(no) { const d = String(no).replace(/\D/g, ''); return d ? `https://wa.me/${d}` : ''; }
@@ -13,11 +14,12 @@ const contact = (ic, label, val, href) => `<div class="alc-row"><span class="alc
 async function openCard(no) {
   const d = await api('/alumni/' + encodeURIComponent(no)); const k = d.kontak; const v = (x) => (x ? esc(x) : '<span class="muted">–</span>'); const list = (a) => (a && a.length ? `<ul class="alc-list">${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<span class="muted">–</span>');
   modal('Kartu Alumni', `<div class="alc"><div class="alc-top${d.in_memoriam ? ' alc-mem' : ''}">${d.in_memoriam ? '<img class="alc-ribbon" src="/img/pita-hitam.png" alt="Pita hitam: telah berpulang" title="Turut berduka cita" width="44" height="53">' : ''}<div class="alc-photo">${d.photo ? `<img src="${photoUrl(d.photo)}" alt="Foto ${esc(d.name)}">` : `<span>${esc(initials(d.name))}</span>`}</div>
-      <div class="alc-id"><div class="alc-name">${esc(d.name)}</div><div class="alc-no">${esc(d.member_no)}</div>${tag(d.status)}</div></div>
+      <div class="alc-id"><div class="alc-name">${esc(d.name)}</div><div class="alc-no">${esc(d.member_no)}</div>${tag(d.keterangan || d.status)}</div></div>
     <dl class="alc-kv"><dt>Nomor ID RP</dt><dd>${esc(d.member_no)}</dd><dt>Angkatan Awal Bergabung</dt><dd>${v(d.angkatan)}</dd><dt>Peran Ruang Pangan Terakhir</dt><dd>${v(d.peran_rp)}</dd>
-      <dt>Pendidikan Terkini</dt><dd>${list(d.pendidikan)}</dd><dt>Pekerjaan Terkini</dt><dd>${list(d.pekerjaan)}</dd></dl>
+      <dt>Riwayat Pendidikan</dt><dd>${list(d.pendidikan)}</dd><dt>Riwayat Pencapaian</dt><dd>${list(d.pencapaian)}</dd><dt>Riwayat Pekerjaan</dt><dd>${list(d.pekerjaan)}</dd></dl>
     <div class="alc-h">Kontak</div>${contact(icon('mail'), 'Email', k.email, k.email ? 'mailto:' + k.email : '')}${contact(icon('linkedin'), 'LinkedIn', k.linkedin ? k.linkedin.replace(/^https?:\/\/(www\.)?/, '') : '', /^https:\/\//.test(k.linkedin) ? k.linkedin : '')}
     ${contact(icon('instagram'), 'Instagram', k.instagram ? '@' + k.instagram : '', k.instagram ? 'https://www.instagram.com/' + encodeURIComponent(k.instagram) : '')}${contact('<img src="/img/whatsapp.png" alt="" width="20" height="20">', 'No WhatsApp', k.whatsapp, waLink(k.whatsapp))}
+    <p class="alc-quote">${esc(MOTIVASI)}</p>
     ${d.profil_terisi ? '' : '<p class="small muted" style="margin:14px 0 0">Anggota ini belum melengkapi profil di Rangkulan, sehingga detail belum tersedia.</p>'}</div>`, { footer: '<button class="btn" data-close>Tutup</button>' });
 }
 

@@ -10,6 +10,7 @@ const { KP, FORMAT } = require('./members');
 /* Angkatan bergabung selalu mengikuti rentang nomor anggota (pembagian resmi), bukan isian profil. */
 const COHORTS = [[2001, 2016, 'Perdana'], [2201, 2225, 'Bhavana'], [2301, 2327, 'Naladhipa'], [2328, 2364, 'Mahavira'], [2401, 2417, 'Ghamakarta'], [2501, 2535, 'Saivara'], [2601, 2629, 'Aksanara']];
 const COHORT_OVERRIDE = { HDLRP2365: 'Naladhipa' }; // Heika Sazaki: nomor di luar rentang, tetap angkatan Naladhipa
+const GAGAL = new Set(['HDLRP2209', 'HDLRP2201', 'HDLRP2214', 'HDLRP2311', 'HDLRP2504', 'HDLRP2415', 'HDLRP2513', 'HDLRP2365']); // Doni Juliansyah, Bagio Alief, Resti Apriliyani, Mayang Arista Widya, Raihan Eka Darma, Robi Nopandi, Amanda Ramadhani, Heika Sazaki: status "Gagal" (keterangan: Gagal Berkomitmen)
 const IN_MEMORIAM = new Set(['HDLRP2308']); // alumni yang telah berpulang (Redi Yansah): kartu diberi pita hitam
 const cohortFromNo = (no) => { if (COHORT_OVERRIDE[no]) return COHORT_OVERRIDE[no]; const n = Number(String(no).slice(5)); return (COHORTS.find(([a, b]) => n >= a && n <= b) || [])[2] || ''; };
 
@@ -20,7 +21,7 @@ const parse = (raw) => { try { return upgrade(raw ? JSON.parse(raw) : {}); } cat
 
 function base(r) {
   const d = parse(r.data);
-  return { d, row: { member_no: r.member_no, name: r.user_name || r.reg_name, status: r.aktif ? 'Aktif' : 'Alumni', angkatan: cohortFromNo(r.member_no), photo: r.photo_formal || null, ...(IN_MEMORIAM.has(r.member_no) ? { in_memoriam: true } : {}) } };
+  return { d, row: { member_no: r.member_no, name: r.user_name || r.reg_name, status: GAGAL.has(r.member_no) ? 'Gagal' : r.aktif ? 'Aktif' : 'Alumni', angkatan: cohortFromNo(r.member_no), photo: r.photo_formal || null, ...(IN_MEMORIAM.has(r.member_no) ? { in_memoriam: true } : {}) } };
 }
 const year = (ym) => (ym ? ym.slice(0, 4) : '');
 const span = (mulai, selesai, saat) => (mulai ? ` (${year(mulai)} - ${saat ? 'sekarang' : year(selesai) || '…'})` : '');
@@ -41,6 +42,10 @@ function pendidikan(list) {
     return [e.jenjang, e.jurusan, kampus].filter(Boolean).join(' ') + span(e.mulai, e.selesai, e.saat_ini);
   });
 }
+/* Pencapaian dan penghargaan: "Detail (tahun)"; tahun terbaru di atas */
+function pencapaian(list) {
+  return [...list].filter((a) => a.detail).sort((a, b) => String(b.tahun || '').localeCompare(String(a.tahun || ''))).map((a) => a.detail + (a.tahun ? ` (${a.tahun})` : ''));
+}
 /* Pekerjaan: "Jabatan · Perusahaan (tahun - tahun)"; semua entri, yang masih berlangsung/terbaru di atas */
 function pekerjaan(list) {
   return [...list].sort((a, b) => newest(a, b, 'masih')).filter((j) => j.jabatan || j.perusahaan).map((j) => [j.jabatan, j.perusahaan].filter(Boolean).join(' · ') + span(j.mulai, j.selesai, j.masih));
@@ -60,7 +65,7 @@ module.exports = function alumniRouter() {
     if (!FORMAT.test(req.params.no)) throw new HttpError(404, 'Anggota tidak ditemukan');
     const x = await q1(SQL + ' WHERE r.member_no=?', req.params.no); if (!x) throw new HttpError(404, 'Anggota tidak ditemukan');
     const { d, row } = base(x); const so = d.social || {};
-    res.json({ ...row, peran_rp: peranRuangPangan(d.kepengurusan || []), pendidikan: pendidikan(d.education || []), pekerjaan: pekerjaan(d.jobs || []), profil_terisi: !!(x.data && x.data !== '{}'),
+    res.json({ ...row, peran_rp: peranRuangPangan(d.kepengurusan || []), pendidikan: pendidikan(d.education || []), pencapaian: pencapaian(d.achievements || []), ...(GAGAL.has(row.member_no) ? { keterangan: 'Gagal Berkomitmen' } : {}), pekerjaan: pekerjaan(d.jobs || []), profil_terisi: !!(x.data && x.data !== '{}'),
       kontak: { email: so.email || '', linkedin: so.linkedin || '', instagram: so.instagram || '', whatsapp: d.identity.whatsapp || '' } });
   });
   return r;

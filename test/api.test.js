@@ -564,3 +564,20 @@ test('admin dapat melihat dan mengubah profil pengguna lain (?uid=), pengguna bi
   const own = await call('GET', '/api/profile?uid=1'); assert.equal(own.status, 200); assert.equal(own.body.account.username, 'zulfasalsabilakhaer', 'uid diabaikan untuk non-admin');
   assert.equal((await call('PUT', '/api/profile?uid=1', { ...body, full_name: 'Bukan Admin' })).body.account.username, 'zulfasalsabilakhaer');
 });
+
+test('status Gagal di direktori alumni, riwayat pencapaian, dan batas 5 pendidikan/pekerjaan/pencapaian', async () => {
+  assert.equal((await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' })).status, 200);
+  const r = (await call('GET', '/api/alumni')).body; const by = (no) => r.rows.find((x) => x.member_no === no);
+  for (const no of ['HDLRP2209', 'HDLRP2201', 'HDLRP2214', 'HDLRP2311', 'HDLRP2504', 'HDLRP2415', 'HDLRP2513', 'HDLRP2365']) assert.equal(by(no).status, 'Gagal', no);
+  assert.equal(r.rows.filter((x) => x.status === 'Gagal').length, 8); assert.notEqual(by('HDLRP2210').status, 'Gagal');
+  const d = (await call('GET', '/api/alumni/HDLRP2209')).body; assert.equal(d.status, 'Gagal'); assert.equal(d.keterangan, 'Gagal Berkomitmen'); assert.deepEqual(d.pencapaian, []);
+  assert.equal((await call('GET', '/api/alumni/HDLRP2210')).body.keterangan, undefined);
+  // pencapaian: maks. 5, tahun valid; tampil terbaru di atas pada kartu
+  const t = (await call('GET', '/api/users')).body.rows.find((u) => u.member_no === 'HDLRP2224'); const put = (b) => call('PUT', '/api/profile?uid=' + t.id, { full_name: t.name, draft: true, ...b });
+  const A = (n) => Array.from({ length: n }, (_, i) => ({ detail: 'Juara ' + (i + 1), tahun: String(2015 + i) }));
+  assert.equal((await put({ achievements: A(6) })).status, 400, 'maks. 5 pencapaian'); assert.equal((await put({ achievements: [{ detail: 'X', tahun: '1850' }] })).status, 400); assert.equal((await put({ achievements: [{ detail: 'X', tahun: '2999' }] })).status, 400);
+  assert.equal((await put({ achievements: A(5) })).status, 200); assert.equal((await call('GET', '/api/profile?uid=' + t.id)).body.profile.achievements.length, 5);
+  assert.deepEqual((await call('GET', '/api/alumni/HDLRP2224')).body.pencapaian, ['Juara 5 (2019)', 'Juara 4 (2018)', 'Juara 3 (2017)', 'Juara 2 (2016)', 'Juara 1 (2015)']);
+  assert.equal((await put({ jobs: Array.from({ length: 6 }, () => ({ jabatan: 'A' })) })).status, 400, 'maks. 5 pekerjaan');
+  assert.equal((await put({ education: Array.from({ length: 6 }, () => ({ jenjang: 'SMA' })) })).status, 400, 'maks. 5 pendidikan');
+});
