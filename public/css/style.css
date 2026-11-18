@@ -379,8 +379,8 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 .al-gate-list{list-style:none;margin:0 0 16px;padding:10px 14px;background:#F2F5F2;border-radius:12px;text-align:left;font-size:13.5px}.al-gate-list li{padding:2px 0}.al-gate-list li::before{content:'•';color:var(--error);margin-right:8px}
 
 /* Executive (Perdana–Saivara): satu baris di bawah President, selalu di tengah bidang pandang (seperti President); nama boleh turun baris agar tidak keluar kotak */
-.rexec{position:sticky;left:26px;width:calc(100cqw - 52px);box-sizing:border-box;margin:0 0 18px;padding:12px;border:1.5px solid #cddbd5;border-radius:14px;background:#f6f9f7;overflow-x:auto}.rexec .dept-h{margin-bottom:12px}
-.rexec-b{display:grid;grid-template-columns:repeat(6,minmax(190px,1fr));gap:10px}.rexec .pcard{min-width:0;padding:10px}.rexec .pn,.rexec .pj{white-space:normal;overflow-wrap:anywhere}
+.rexec{position:sticky;left:26px;width:calc(100cqw - 52px);box-sizing:border-box;margin:0 0 18px;padding:12px;border:1.5px solid #cddbd5;border-radius:14px;background:#f6f9f7}.rexec .dept-h{margin-bottom:12px}
+.rexec-b{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}.rexec .pcard{min-width:0;padding:10px}.rexec .pn,.rexec .pj{white-space:normal;overflow-wrap:break-word;hyphens:none}.rexec .pn{font-size:13px;line-height:1.3}.rexec .pj{font-size:11.5px;line-height:1.3}
 
 /* pita hitam: alumni yang telah berpulang */
 .al-card{position:relative}.al-mem{border-color:#3a3a3a}.al-ribbon{position:absolute;top:-18px;right:-4px;width:22px;height:auto;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));pointer-events:none;z-index:1}
@@ -389,4 +389,7 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 /* status Gagal (Gagal Berkomitmen): badge merah muda; kutipan motivasi di kartu alumni */
 .badge.b-fail{background:#fbe9e7;color:#8b1a1a}
 .alc-quote{margin:16px 0 0;padding:12px 14px;background:var(--primary-l);border-left:3px solid var(--primary);border-radius:8px;color:var(--primary);font-style:italic;font-size:13.5px;line-height:1.5}
-.rfounders .rexec-b{grid-template-columns:repeat(3,minmax(190px,1fr))}
+.rfounders .rexec-b{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rexec .pav{width:34px;height:34px;font-size:13px;flex:none}
+@media(max-width:1500px){.rexec .pcard{gap:8px;padding:8px}.rexec .pav{width:30px;height:30px;font-size:11px}}
+@media(max-width:820px){.rexec-b{grid-template-columns:repeat(3,minmax(0,1fr))}}
