@@ -100,7 +100,7 @@ onInit(async () => {
       if ((await getSettings()).seed_naladhipa === '1') return;
       n = (await q1('SELECT COALESCE(MAX(sort_no),0) m FROM org_members')).m;
       await add('Azzahra Sefta Soleha', 'HDLRP2013', 'President', null); await add('Siti Maryani', 'HDLRP2210', 'General Secretary', 'Executive'); await add('Az Zahra Fithri Salsabia', 'HDLRP2221', 'General Treasurer', 'Executive');
-      const D = [['Talent Management', null, null, [['Arini Dzuriati Fayza', 'HDLRP2218'], ['Safromi', 'HDLRP2205'], ['Friski Fahira', 'HDLRP2326'], ['Mutia Rahmanita', 'HDLRP2225'], ['Muhammad Alfian Jamal', 'HDLRP2325']]],
+      const D = [['Talent Management', ['Arini Dzuriati Fayza', 'HDLRP2218'], ['Safromi', 'HDLRP2205'], [['Friski Fahira', 'HDLRP2326'], ['Mutia Rahmanita', 'HDLRP2225'], ['Muhammad Alfian Jamal', 'HDLRP2325']]],
         ['Public Relation', ['Salsabila Maharani', 'HDLRP2215'], ['Maula Arifatuzzakiyah', 'HDLRP2208'], [['Azetya Ayu Prasasti', 'HDLRP2303'], ['Afra Syadza', 'HDLRP2301'], ['Lusia Dhea Mutiara', 'HDLRP2302'], ['Winengsih Sri Rahayu', 'HDLRP2305'], ['Naufal Akmal Raihan', 'HDLRP2304'], ['Andre Setiawan', 'HDLRP2307'], ['Eko Ramadhan', 'HDLRP2309'], ['Stevani Fifi', 'HDLRP2306'], ['Redi Yansah', 'HDLRP2308']]],
         ['Social Impact', ['Yoga Adit Ramadhani', 'HDLRP2207'], ['Siti Amanda Anisatuz Zahra', 'HDLRP2206'], [['Arum Zahara', 'HDLRP2319'], ['Cahaya Salsabia', 'HDLRP2321'], ['Iqbal Zulkarnain', 'HDLRP2320'], ['Rizki Pebrianto', 'HDLRP2323'], ['Andru Fakhrial Saleh', 'HDLRP2322'], ['Eka Safitri', 'HDLRP2318'], ['Muhammad Varhisky', 'HDLRP2327']]],
         ['Media & Creative', ['Jovanca Imtinan', 'HDLRP2313'], ['Annisa Lutfiya Effendi', 'HDLRP2314'], [['Tina Pratiwi', 'HDLRP2316'], ['Andrean Johandra', 'HDLRP2317'], ['Rini Apriliyani', 'HDLRP2312'], ['Yosnita Anggriani', 'HDLRP2324'], ['Lutifa Ayu Fakhira', 'HDLRP2315']]]];
@@ -114,6 +114,9 @@ onInit(async () => {
   /* bersihkan baris ganda pada struktur yang di-seed (Perdana, Naladhipa, Saivara) akibat inisialisasi bersamaan; sisakan baris paling awal (idempoten) */
   await tx(() => run(`DELETE FROM org_members a USING org_members b WHERE a.id > b.id AND a.org='Ruang Pangan' AND b.org=a.org AND (a.period LIKE 'Perdana%' OR a.period LIKE 'Naladhipa%' OR a.period LIKE 'Saivara%')
     AND COALESCE(a.period,'')=COALESCE(b.period,'') AND a.name=b.name AND COALESCE(a.position,'')=COALESCE(b.position,'') AND COALESCE(a.division,'')=COALESCE(b.division,'') AND COALESCE(a.team,'')=COALESCE(b.team,'')`));
+  /* Naladhipa › Talent Management: Arini = Department Head, Safromi = Vice Department Head (idempoten; juga untuk database yang sudah ter-seed) */
+  await run("UPDATE org_members SET position='Department Head' WHERE period='Naladhipa' AND division='Talent Management' AND member_no='HDLRP2218' AND position='Team Member'");
+  await run("UPDATE org_members SET position='Vice Department Head' WHERE period='Naladhipa' AND division='Talent Management' AND member_no='HDLRP2205' AND position='Team Member'");
   /* penyesuaian data yang sudah ada (idempoten, aman diulang): Perdana tanpa Koordinator dan dengan periode lengkap; nama department "Media and Creative" → "Media & Creative" */
   await run("DELETE FROM org_members WHERE period LIKE 'Perdana%' AND position='Koordinator'");
   await run("UPDATE org_members SET period='Perdana September 2020 - Desember 2021' WHERE period='Perdana'");

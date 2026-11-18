@@ -617,10 +617,10 @@ test('label status Direktori Alumni per pengguna: admin mengubah di Ubah Penggun
   assert.equal((await put(g, 'Gagal')).status, 200); assert.equal((await call('PUT', '/api/users/' + g.id, { name: g.name, member_no: g.member_no, email: g.email || '', role: 'alumni', active: true })).status, 200); assert.equal((await users()).find((x) => x.member_no === 'HDLRP2209').dir_label, 'Gagal');
 });
 
-test('struktur Naladhipa: President, Executive, empat department dengan Department Head dan Vice Department Head', async () => {
+test('struktur Naladhipa: President, Executive, lima department dengan Department Head dan Vice Department Head', async () => {
   assert.equal((await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' })).status, 200);
   const nd = (await call('GET', '/api/dir/struktur?all=1&org=Ruang%20Pangan&period=Naladhipa')).body; assert.equal(nd.total, 35, '1 President + 2 Executive + 5 TM + 11 PR + 9 SI + 7 MC');
-  const by = (p) => nd.rows.filter((r) => r.position === p); assert.equal(by('President')[0].name, 'Azzahra Sefta Soleha'); assert.equal(by('Department Head').length, 3); assert.equal(by('Vice Department Head').length, 3);
+  const by = (p) => nd.rows.filter((r) => r.position === p); assert.equal(by('President')[0].name, 'Azzahra Sefta Soleha'); assert.equal(by('Department Head').length, 4); assert.equal(by('Vice Department Head').length, 4); assert.equal(by('Department Head').find((r) => r.division === 'Talent Management').name, 'Arini Dzuriati Fayza'); assert.equal(by('Vice Department Head').find((r) => r.division === 'Talent Management').name, 'Safromi');
   assert.deepEqual(nd.rows.filter((r) => r.division === 'Executive').map((r) => r.position), ['General Secretary', 'General Treasurer']);
   assert.deepEqual([...new Set(nd.rows.map((r) => r.division).filter(Boolean))].sort(), ['Executive', 'Media & Creative', 'Public Relation', 'Social Impact', 'Talent Management']);
   assert.ok(nd.rows.every((r) => r.member_no), 'semua orang tertaut ke Nomor ID'); assert.equal(nd.rows.find((r) => r.name === 'Yosnita Anggriani').member_no, 'HDLRP2324');
