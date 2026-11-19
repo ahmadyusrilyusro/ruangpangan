@@ -1,3 +1,6 @@
 node_modules/
 /data/
 .env
+
+# hasil pembuatan graf pengetahuan (Graphify): dibuat ulang lewat /graphify
+graphify-out/
