@@ -111,8 +111,40 @@ onInit(async () => {
       await setSetting('seed_naladhipa', '1');
     });
   }
+  /* struktur Ruang Pangan kepengurusan Ghamakarta (sekali per database; tanpa tahun karena belum diketahui). Nomor ID ditetapkan langsung. */
+  {
+    const P = 'Ghamakarta'; const ts = nowStr(); let n = 0;
+    const add = async (name, no, position, division, team) => run('INSERT INTO org_members(code,name,org,position,division,team,period,member_no,sort_no,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', await nextCode('STR'), name, 'Ruang Pangan', position, division, team || null, P, no, ++n, 'Aktif', ts, ts);
+    await tx(async () => {
+      if ((await getSettings()).seed_ghamakarta === '1') return;
+      n = (await q1('SELECT COALESCE(MAX(sort_no),0) m FROM org_members')).m;
+      await add('Jovanca Imtinan', 'HDLRP2313', 'President', null); await add('Annisa Lutfiya Effendi', 'HDLRP2314', 'Vice President', 'Executive');
+      await add('Friski Fahira', 'HDLRP2326', 'General Secretary 1', 'Executive'); await add('Yosnita Anggriani', 'HDLRP2324', 'General Secretary 2', 'Executive');
+      await add('Lusia Dhea Mutiara', 'HDLRP2302', 'General Treasurer 1', 'Executive'); await add('Afra Syadza', 'HDLRP2301', 'General Treasurer 2', 'Executive');
+      const D = [
+        ['Social Impact', ['Muhammad Dhefath Raihan', 'HDLRP2350'], [
+          ['Food Creative Campaign', ['Nurfeyza Ayuna Chandra', 'HDLRP2353'], [['Hikmah Rojabiyah', 'HDLRP2406'], ['Rosa Arum Kinasih', 'HDLRP2407']]],
+          ['Food Back to Nature and Gleaning', ['Ikhwan Fajar Khatamy', 'HDLRP2352'], [['Salma Salsabila Chandra', 'HDLRP2403'], ['Carlos Roberto', 'HDLRP2404'], ['Muhammad Rasyad Hilmy', 'HDLRP2417']]],
+          ['Food Rescue and Food Drive', ['Elsia Nur Azizah', 'HDLRP2348'], [['Muhammad Rezi Revando', 'HDLRP2408'], ['Mazaya Ajrina Nahdah', 'HDLRP2409'], ['Tryolla Putri Noor Harvani', 'HDLRP2405']]]]],
+        ['Public Relation', ['Zedriansyah', 'HDLRP2332'], [
+          ['Business Development', ['Sora Krisnanda Sari', 'HDLRP2329'], [['Mohammad Hafid Hak', 'HDLRP2334'], ['Clarisa Septia Damayanti', 'HDLRP2328'], ['Ilham Abi Yansyah', 'HDLRP2402']]],
+          ['Outreach Relation and Partnership', ['Ali Akbar Raksa Gandi', 'HDLRP2330'], [['Amti Miftakhur Rizki', 'HDLRP2335'], ['Alfia Nuril Zaki', 'HDLRP2401']]]]],
+        ['Media & Creative', ['Kautsar Dzaki Muzhaffar', 'HDLRP2343'], [
+          ['Social Media Specialist', ['Ahmanda Camelia', 'HDLRP2337'], [['Siti Nurhasanah', 'HDLRP2341'], ['Ahmad Mutashim Billah', 'HDLRP2339'], ['Ragil Bangkit Prasojo', 'HDLRP2410']]],
+          ['Design Creative', ['Aulia Senawati', 'HDLRP2340'], [['Atania Bilqis Nogiputri', 'HDLRP2411'], ['Zaka Kurnia Rahman', 'HDLRP2336'], ['Habib Pandaya', 'HDLRP2342']]]]],
+        ['Talent Management', ['Muhammad Azmi Ghulam Zaky', 'HDLRP2356'], [
+          ['Talent Analytics & Acquisition', ['Muhammad Retdhito Nozaputra', 'HDLRP2364'], [['Addin Hidayatul Khasanah', 'HDLRP2333'], ['Calista Raihana Chandra', 'HDLRP2413'], ['Amelda Shalsabila Putri', 'HDLRP2412']]],
+          ['Talent Quality', ['Muhammad Muammar Raychan', 'HDLRP2361'], [['Nara Yaumi Azka', 'HDLRP2360'], ['Robi Nopandi', 'HDLRP2415']]],
+          ['Talent Experience', ['Alya Adi Andrajati', 'HDLRP2362'], [['R.H. Oktaviani', 'HDLRP2338'], ['Salsabila Mujahidah', 'HDLRP2416']]]]]];
+      for (const [div, head, teams] of D) {
+        await add(head[0], head[1], 'Department Head', div);
+        for (const [team, lead, members] of teams) { await add(lead[0], lead[1], 'Team Leader', div, team); for (const [name, no] of members) await add(name, no, 'Team Member', div, team); }
+      }
+      await setSetting('seed_ghamakarta', '1');
+    });
+  }
   /* bersihkan baris ganda pada struktur yang di-seed (Perdana, Naladhipa, Saivara) akibat inisialisasi bersamaan; sisakan baris paling awal (idempoten) */
-  await tx(() => run(`DELETE FROM org_members a USING org_members b WHERE a.id > b.id AND a.org='Ruang Pangan' AND b.org=a.org AND (a.period LIKE 'Perdana%' OR a.period LIKE 'Naladhipa%' OR a.period LIKE 'Saivara%')
+  await tx(() => run(`DELETE FROM org_members a USING org_members b WHERE a.id > b.id AND a.org='Ruang Pangan' AND b.org=a.org AND (a.period LIKE 'Perdana%' OR a.period LIKE 'Naladhipa%' OR a.period LIKE 'Ghamakarta%' OR a.period LIKE 'Saivara%')
     AND COALESCE(a.period,'')=COALESCE(b.period,'') AND a.name=b.name AND COALESCE(a.position,'')=COALESCE(b.position,'') AND COALESCE(a.division,'')=COALESCE(b.division,'') AND COALESCE(a.team,'')=COALESCE(b.team,'')`));
   /* Naladhipa › Talent Management: Arini = Department Head, Safromi = Vice Department Head (idempoten; juga untuk database yang sudah ter-seed) */
   await run("UPDATE org_members SET position='Department Head' WHERE period='Naladhipa' AND division='Talent Management' AND member_no='HDLRP2218' AND position='Team Member'");

@@ -407,3 +407,6 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 
 /* Vice Department Head tampil di bawah Department Head */
 .dept-vp{flex-direction:column;align-items:center;gap:8px}
+/* Executive 5 orang: sel kosong di tengah baris ke-2 agar Vice President tetap di tengah atas; disembunyikan di layar sempit */
+@container (max-width: 899px){.rexec-ph{display:none}}
+@media(max-width:899px){.rexec-ph{display:none}}

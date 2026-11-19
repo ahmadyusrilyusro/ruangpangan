@@ -187,7 +187,7 @@ test('modul direktori: CRUD, validasi, RBAC, siklus struktur, project masuk dash
   assert.equal((await call('GET', '/api/dir/struktur/' + one.id)).body.photo_url, 'https://drive.google.com/file/d/ABC_123/view');
   assert.equal((await call('POST', '/api/dir/struktur', { name: 'Baru', position: 'Ketua' })).status, 400, 'struktur (org) wajib');
   assert.equal((await call('POST', '/api/dir/struktur', { name: 'Baru', position: 'President', org: 'Ruang Pangan', period: 'Aksanara 2027/2028' })).status, 201);
-  assert.equal((await call('GET', '/api/dir/struktur/distinct/period')).body.length, 5, 'Perdana, Naladhipa, Saivara, Aksanara, dan satu periode baru');
+  assert.equal((await call('GET', '/api/dir/struktur/distinct/period')).body.length, 6, 'Perdana, Naladhipa, Ghamakarta, Saivara, Aksanara, dan satu periode baru');
   const sv = (await call('GET', '/api/dir/struktur?all=1&org=Ruang%20Pangan&period=Saivara%202025%2F2026')).body; const pd = (await call('GET', '/api/dir/struktur?all=1&org=Ruang%20Pangan&period=Perdana%20September%202020%20-%20Desember%202021')).body; assert.equal(pd.total, 15, 'struktur Perdana: 3 founders + 4 + 4 + 4'); assert.equal(pd.rows.filter((r) => r.division === 'Founders').length, 3); assert.equal(pd.rows.filter((r) => r.position === 'Koordinator').length, 0, 'Elci bukan koordinator'); assert.equal(pd.rows.filter((r) => r.name === 'Elci Oktaria').length, 1); assert.equal(pd.rows.filter((r) => r.division === 'Media & Creative').length, 4); assert.equal((await call('GET', '/api/dir/struktur?all=1&org=Ruang%20Pangan&q=Media%20and')).body.total, 0, 'tidak ada lagi "Media and Creative"'); assert.equal(pd.rows.filter((r) => r.position === 'Founder')[0].name, 'Reza Latansya');
   assert.equal(sv.total, 57, 'struktur Saivara 2025/2026'); assert.equal(sv.rows.filter((r) => r.position === 'Department Head').length, 4); assert.equal(sv.rows.filter((r) => r.position === 'Team Leader').length, 10); assert.equal(sv.rows.filter((r) => r.division === 'Executive').length, 6); assert.equal(sv.rows.filter((r) => r.position === 'President').length, 1);
   assert.equal((await call('POST', '/api/dir/alumni', { name: 'Budi', email: 'bukan-email' })).status, 400);
@@ -627,4 +627,14 @@ test('struktur Naladhipa: President, Executive, lima department dengan Departmen
   const t = (await call('GET', '/api/users')).body.rows.find((u) => u.member_no === 'HDLRP2224'); const put = (e) => call('PUT', '/api/profile?uid=' + t.id, { full_name: t.name, draft: true, identity: { kepengurusan_awal: 'Naladhipa', kepengurusan_aktif: 'Naladhipa' }, kepengurusan: [{ nama: 'Naladhipa', organisasi: 'Ruang Pangan', department: 'Public Relation', ...e }] });
   assert.equal((await put({ posisi: 'Vice Department Head' })).status, 200, 'posisi baru periode Perdana–Saivara, tanpa team'); assert.equal((await put({ posisi: 'Vice Department Head', team: 'Business Development' })).body.profile.kepengurusan[0].team, '');
   assert.equal((await call('PUT', '/api/profile?uid=' + t.id, { full_name: t.name, draft: true, identity: { kepengurusan_awal: 'Aksanara', kepengurusan_aktif: 'Aksanara' }, kepengurusan: [{ nama: 'Aksanara', organisasi: 'Ruang Pangan', department: 'Public Relation', posisi: 'Vice Department Head' }] })).status, 400, 'tidak berlaku di Aksanara');
+});
+
+test('struktur Ghamakarta: President, Executive 5 orang, empat department dengan Department Head, Team Leader, dan anggota', async () => {
+  assert.equal((await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' })).status, 200);
+  const g = (await call('GET', '/api/dir/struktur?all=1&org=Ruang%20Pangan&period=Ghamakarta')).body; assert.equal(g.total, 46, '1 President + 5 Executive + 12 SI + 8 PR + 9 MC + 11 TM');
+  const by = (p) => g.rows.filter((r) => r.position === p); assert.equal(by('President')[0].name, 'Jovanca Imtinan'); assert.equal(by('Department Head').length, 4); assert.equal(by('Team Leader').length, 10);
+  assert.deepEqual(g.rows.filter((r) => r.division === 'Executive').map((r) => r.position), ['Vice President', 'General Secretary 1', 'General Secretary 2', 'General Treasurer 1', 'General Treasurer 2']);
+  assert.deepEqual(g.rows.filter((r) => r.division === 'Executive').map((r) => r.name), ['Annisa Lutfiya Effendi', 'Friski Fahira', 'Yosnita Anggriani', 'Lusia Dhea Mutiara', 'Afra Syadza']);
+  assert.deepEqual(by('Department Head').map((r) => r.name), ['Muhammad Dhefath Raihan', 'Zedriansyah', 'Kautsar Dzaki Muzhaffar', 'Muhammad Azmi Ghulam Zaky']);
+  assert.ok(g.rows.every((r) => r.member_no), 'semua orang tertaut ke Nomor ID'); assert.equal(g.rows.filter((r) => r.team === 'Design Creative').length, 4);
 });

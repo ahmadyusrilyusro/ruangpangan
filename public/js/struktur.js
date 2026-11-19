@@ -58,8 +58,9 @@ export async function ruangPangan(el) {
     const divs = [...by(list.filter((r) => r.position !== 'President'), 'division').keys()].filter(Boolean).filter((d) => d !== 'Founders');
     const DEPT_ORDER = ['Governance & Strategy', 'Social Impact', 'Public Relation', 'Media & Creative', 'Talent Management']; // urutan seragam kiri → kanan untuk semua kepengurusan
     const order = [...vps.map((v) => v.division), ...divs.filter((d) => !vps.some((v) => v.division === d))].filter((d) => d !== 'Executive').sort((a, b) => (DEPT_ORDER.indexOf(a) + 1 || 99) - (DEPT_ORDER.indexOf(b) + 1 || 99));
-    const EXEC_ORDER = ['General Secretary 1', 'Vice President Internal', 'General Treasurer 1', 'General Secretary 2', 'Vice President External', 'General Treasurer 2', 'General Secretary', 'General Treasurer']; // 3 kolom: baris 1 = GS I · VP Internal · GT I; baris 2 = GS II · VP External · GT II
-    const exec = list.filter((r) => r.division === 'Executive').sort((a, b) => (EXEC_ORDER.indexOf(a.position) + 1 || 99) - (EXEC_ORDER.indexOf(b.position) + 1 || 99)); // Perdana–Saivara: Executive satu baris di bawah President
+    const EXEC_ORDER = ['General Secretary 1', 'Vice President Internal', 'General Treasurer 1', 'General Secretary 2', 'Vice President External', 'General Treasurer 2', 'General Secretary', 'General Treasurer'];
+    const EXEC_ORDER2 = ['General Secretary 1', 'Vice President Internal', 'Vice President', 'General Treasurer 1', 'General Secretary 2', 'Vice President External', 'General Treasurer 2', 'General Secretary', 'General Treasurer']; // 3 kolom: baris 1 = GS I · VP Internal · GT I; baris 2 = GS II · VP External · GT II
+    const exec = list.filter((r) => r.division === 'Executive').sort((a, b) => (EXEC_ORDER2.indexOf(a.position) + 1 || 99) - (EXEC_ORDER2.indexOf(b.position) + 1 || 99)); // Perdana–Saivara: Executive satu baris di bawah President
     const HEAD = ['Vice President', 'Department Head', 'Vice Department Head', 'Koordinator']; // Aksanara: Vice President; Perdana: Koordinator; Perdana–Saivara: Department Head
     const founders = list.filter((r) => r.division === 'Founders'); // Perdana: Founder dan Co Founder menggantikan President
     const dept = (div) => { const vp = vps.find((v) => v.division === div) || list.find((r) => r.division === div && ['Department Head', 'Koordinator'].includes(r.position)); const vice = list.find((r) => r.division === div && r.position === 'Vice Department Head'); const inDiv = list.filter((r) => r.division === div && !HEAD.includes(r.position));
@@ -70,7 +71,7 @@ export async function ruangPangan(el) {
     return `<div class="card rbox"><div class="rinner"><div class="rhead"><div class="rtitle"><h3>Struktur Organisasi Ruang Pangan</h3><div class="rper">${esc(perLabel)}</div></div>
       ${pres || !founders.length ? `<div class="pres">${pres ? pc(pres, 'lead big') : '<span class="muted">–</span>'}</div>` : ''}</div>
       ${founders.length ? `<div class="rexec rfounders"><div class="dept-h">${deptIc('Founders')}<span>Founders</span></div><div class="rexec-b">${founders.map((r) => pc(r, 'lead')).join('')}</div></div>` : ''}
-      ${exec.length ? `<div class="rexec rexec-wide"><div class="dept-h">${deptIc('Executive')}<span>Executive</span></div><div class="rexec-b" style="--c:${Math.min(3, exec.length)}">${exec.map((r) => pc(r, 'lead')).join('')}</div></div>` : ''}
+      ${exec.length ? `<div class="rexec rexec-wide"><div class="dept-h">${deptIc('Executive')}<span>Executive</span></div><div class="rexec-b" style="--c:${Math.min(3, exec.length)}">${exec.map((r) => pc(r, 'lead')).reduce((a, c, i) => a + (exec.length === 5 && i === 4 ? '<div class="rexec-ph" aria-hidden="true"></div>' : '') + c, '')}</div></div>` : ''}
       <div class="rgrid">${order.map(dept).join('')}</div></div></div>`;
   };
   const fillPeriods = (rows) => { // periode di data yang tidak diawali nama kepengurusan mana pun tetap bisa dipilih
