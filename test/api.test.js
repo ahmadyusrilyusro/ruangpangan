@@ -696,12 +696,22 @@ test('food rescue: pengaturan donasi, aktivitas, narasi, riwayat, hak akses', as
   assert.equal((await call('GET', '/api/fr/activities/' + ok.body.id)).body.totals.rupiah, 325000);
   // hak akses: reguler dapat menambah, tetapi tidak dapat mengubah/menghapus/mengatur donasi
   const mk = await call('POST', '/api/users', { name: 'Reguler Uji', username: 'regulerfr', password: 'sandi12345', role: 'reguler' }); assert.equal(mk.status, 201);
+  const agR = await ag('2026-11-20'); // dibuat admin; Reguler Uji tidak ditugaskan
   const adminCookie = cookie; cookie = ''; await call('POST', '/api/auth/login', { username: 'regulerfr', password: 'sandi12345' });
-  assert.equal((await post({ act_date: '2026-11-20' })).status, 201);
+  assert.equal((await call('POST', '/api/fr/agendas', { agenda_date: '2026-11-21', project_id: bread.id, coordinator: cfg.koordinator[0], heroes: cfg.heroes.slice(0, 1) })).status, 403); // hanya Massara Hannifa & admin
+  const rows = (await call('GET', '/api/fr/agendas')).body; assert.equal(rows.can_manage, false); assert.equal(rows.rows.find((g) => g.id === agR.id).need_confirm, true);
+  const noConf = await call('POST', '/api/fr/activities', { ...body({ act_date: '2026-11-20' }), agenda_id: agR.id }); assert.equal(noConf.status, 400); assert.match(noConf.body.error, /Konfirmasi/);
+  assert.equal((await call('POST', '/api/fr/activities', { ...body({ act_date: '2026-11-20' }), agenda_id: agR.id, confirm_joined: true })).status, 201);
   assert.equal((await call('PUT', '/api/fr/activities/' + ok.body.id, body())).status, 403);
   assert.equal((await call('DELETE', '/api/fr/activities/' + ok.body.id)).status, 403);
   assert.equal((await call('GET', '/api/fr/projects')).status, 403);
   cookie = adminCookie;
+  // Massara Hannifa dapat menambah aktivitas; penugasan muncul di notifikasi dan homepage-nya
+  cookie = ''; const lg = await call('POST', '/api/auth/login', { username: 'massarahannifa', password: 'bertumbuh' }); assert.equal(lg.status, 200);
+  const mas = (await call('POST', '/api/fr/agendas', { agenda_date: '2099-01-02', project_id: bread.id, coordinator: 'Massara Hannifa', heroes: cfg.heroes.slice(0, 1) })); assert.equal(mas.status, 201);
+  const nt = (await call('GET', '/api/notifications')).body; assert.ok(nt.agenda.some((x) => x.id === mas.body.id && x.role === 'Koordinator'));
+  assert.equal((await call('GET', '/api/fr/agendas')).body.rows.find((g) => g.id === mas.body.id).mine, true);
+  cookie = adminCookie; assert.equal((await call('GET', '/api/notifications')).body.agenda.length, 0); // admin tidak ditugaskan
   assert.equal((await call('PUT', '/api/fr/activities/' + ok.body.id, body({ location: 'Lokasi Baru' }))).body.location, 'Lokasi Baru');
   assert.equal((await call('DELETE', '/api/fr/activities/' + two.body.id)).status, 200);
 });

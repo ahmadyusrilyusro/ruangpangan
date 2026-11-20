@@ -380,7 +380,7 @@ api.get('/notifications', async (req, res) => {
   const rows = await q(`SELECT b.id, b.code, b.exp_date, ${REM} remaining, b.unit, f.name food_name, ${await statusSql('b')} status FROM batches b JOIN foods f ON f.id=b.food_id
     WHERE b.voided=0 AND b.approved=1 AND ${REM}>0.0005 AND b.exp_date IS NOT NULL AND b.exp_date<=? ORDER BY b.exp_date LIMIT 30`, near);
   const held = await q(`SELECT b.id, b.code, f.name food_name FROM batches b JOIN foods f ON f.id=b.food_id WHERE b.voided=0 AND b.approved=0 LIMIT 20`);
-  res.json({ expiring: rows, held });
+  res.json({ expiring: rows, held, agenda: await require('./foodrescue').myAgendas(req.user) });
 });
 
 /* ---------- pengaturan & pengguna (admin) ---------- */
