@@ -75,7 +75,7 @@ async function form(el, { initial, agenda, confirmed, onSaved, projects }) {
     <div id="pjs"></div><div style="margin:0 0 14px"><button type="button" class="btn" id="addp">${icon('plus')} Tambah Project</button></div>
     <div class="card"><h3>Upload Foto</h3><div class="fgrid">${field('Foto Saat Penerimaan', '<div id="ph1"></div>', { req: 1, hint: '1 foto, maks. 4,5 MB' })}${field('Foto Bersama Penerima Manfaat', '<div id="ph2"></div>', { req: 1, hint: '1 foto, maks. 4,5 MB' })}</div></div>
     <div class="card"><h3>Kolaborator</h3><div id="fk"></div></div>
-    <div class="card"><h3>Regu Bertugas</h3>${field('Koordinator', '<div id="fc"></div>', { req: 1 })}<div style="margin-top:14px" id="fh"></div><div id="fsum" class="alert info small" style="margin-top:14px"></div></div>
+    <div class="card"><h3>Regu Bertugas</h3>${field('Koordinator', '<div id="fc"></div>', { req: 1 })} <div style="margin-top:14px" id="fh"></div><div class="small muted" style="margin-top:6px">Hapus nama yang tidak hadir, lalu tambahkan nama pengganti bila ada.</div><div id="fsum" class="alert info small" style="margin-top:14px"></div></div>
     <div style="margin-top:14px"><button class="btn" id="fs">${initial ? 'Simpan Perubahan' : 'Simpan & Buat Laporan'}</button></div>`;
   const $ = (s) => el.querySelector(s);
   combo($('#fb'), { items: bens.map((b) => [String(b.id), b.name]), pinned: [['__lain', 'Lainnya (tulis bebas)']], value: S.ben, placeholder: 'Cari mitra penerima manfaat…', onChange: (v) => { S.ben = v; $('#flw').hidden = S.ben !== '__lain'; } });
@@ -83,7 +83,7 @@ async function form(el, { initial, agenda, confirmed, onSaved, projects }) {
   const asg = initial ? initial.penugasan : { koordinator: agenda.coordinator, heroes: agenda.heroes };
   const sum = () => { // ringkasan penugasan awal vs yang hadir (dicatat otomatis)
     const A = new Set([asg.koordinator, ...asg.heroes]), R = new Set([S.coord, ...hp.get()].filter(Boolean)); const li = (x) => (x.length ? esc(x.join(', ')) : '–');
-    $('#fsum').innerHTML = `<b>Kehadiran regu</b> (dicatat otomatis untuk papan peringkat keaktifan)<br>Ditugaskan: ${li([...A])}<br>Tidak hadir: ${li([...A].filter((n) => !R.has(n)))}<br>Pengganti / tambahan: ${li([...R].filter((n) => !A.has(n)))}<br><span class="muted">Hapus nama yang tidak hadir, lalu tambahkan pengganti bila ada. Penugasan awal tetap tersimpan.</span>`;
+    $('#fsum').innerHTML = `<b>Kehadiran regu</b><br>Ditugaskan: ${li([...A])}<br>Tidak hadir: ${li([...A].filter((n) => !R.has(n)))}<br>Pengganti / tambahan: ${li([...R].filter((n) => !A.has(n)))}`;
   };
   const hp = multiPick($('#fh'), { onChange: () => sum(), list: cfg.heroes, values: heroes0, label: 'Food Heroes', addText: 'Tambah Food Heroes', placeholder: 'Ketik atau pilih nama', req: true });
   const kp = multiPick($('#fk'), { list: cfg.kolaborator, values: initial ? initial.collab : [], label: 'Kolaborator (Mitra Organisasi dan Komunitas)', addText: 'Tambah Kolaborator', placeholder: 'Ketik atau pilih nama mitra' });
