@@ -3,7 +3,7 @@ import { ROLE, ALUMNI_PAGES, eyeify, state, api, esc, icon, logoSvg, rkLogo, set
 
 const SECTIONS = [
   { title: '', items: [['home', 'Homepage', 'home'], ['dashboard', 'Dashboard', 'grid']] },
-  { title: 'Berdampak', items: [['foodrescue', 'Food Rescue', 'heart'], { group: 'Food Drive', icon: 'food', items: [['terima', 'Terima', 'download', null, 'Food Drive – Terima'], ['kelola', 'Kelola', 'file', null, 'Food Drive – Kelola'], ['stok', 'Manajemen Stok', 'box', null, 'Food Drive – Manajemen Stok'], ['distribusi', 'Distribusi', 'users', null, 'Food Drive – Distribusi']] }, ['sustainability', 'Food Sustainability & Campaign', 'award'], ['mitra', 'Direktori Mitra', 'briefcase']] },
+  { title: 'Berdampak', items: [['foodrescue', 'Food Rescue', 'heart'], { group: 'Food Drive', icon: 'food', items: [['terima', 'Terima', 'download', null, 'Food Drive – Terima'], ['stok', 'Manajemen Stok', 'box', null, 'Food Drive – Manajemen Stok'], ['kelola', 'Kelola (segera hadir)', 'file', null, 'Food Drive – Kelola'], ['distribusi', 'Distribusi', 'users', null, 'Food Drive – Distribusi']] }, ['sustainability', 'Food Sustainability & Campaign', 'award'], ['mitra', 'Direktori Mitra', 'briefcase']] },
   { title: 'Bertumbuh', items: [['dokumen', 'Direktori Dokumen dan Aset', 'file'], ['struktur', 'Struktur Organisasi', 'sitemap'], ['alumni', 'Direktori Alumni', 'award']] },
 ];
 const HIDDEN = [['agenda', 'Agenda', 'calendar'], ['profile', 'Profil', 'user'],  ['settings', 'Pengaturan', 'sliders', 'admin']]; // dibuka dari menu pengguna (kanan atas), tidak ada di sidebar
@@ -13,7 +13,7 @@ const NAV = [...SECTIONS.flatMap((s) => flat(s.items)), ...HIDDEN];
 const ALIAS = { penerimaan: ['terima'], laporan: ['kelola'], makanan: ['stok', 'makanan'], jadwal: ['agenda', 'jadwal'], project: ['agenda', 'project'], event: ['agenda', 'event'], penerima: ['mitra', 'penerima'], prosedur: ['dokumen', 'dokumen'], pengaturan: ['profile'] };
 const dir = (key, sub) => () => import('./directory.js').then((m) => ({ default: m.default(key, sub) }));
 const comp = (k) => () => import('./composite.js').then((m) => ({ default: m[k] }));
-const PAGES = { home: () => import('./home.js'), dashboard: () => import('./dashboard.js'), foodrescue: comp('foodrescue'), sustainability: comp('sustainability'), terima: () => import('./incoming.js'), kelola: () => import('./reports.js'), stok: () => import('./stock.js'), distribusi: () => import('./distribution.js'),
+const PAGES = { home: () => import('./home.js'), dashboard: () => import('./dashboard.js'), foodrescue: comp('foodrescue'), sustainability: comp('sustainability'), terima: comp('terima'), kelola: comp('kelola'), stok: () => import('./foodrescue.js').then((m) => ({ default: m.stok })), distribusi: comp('distribusi'),
   mitra: comp('mitra'), dokumen: comp('dokumen'), agenda: comp('agenda'),
   profile: () => import('./profile.js'), settings: () => import('./settings.js'),
   struktur: comp('struktur'),

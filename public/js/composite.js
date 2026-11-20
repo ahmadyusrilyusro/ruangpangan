@@ -32,6 +32,10 @@ export const dokumen = composite({ base: 'dokumen', title: 'Direktori Dokumen da
 /* Agenda: project, event, dan jadwal kegiatan. Tidak ada di sidebar; dibuka dari Homepage. */
 export const agenda = composite({ base: 'agenda', title: 'Agenda', sub: 'Project, event, dan jadwal kegiatan Ruang Pangan.',
   tabs: [{ id: 'project', label: 'Project', load: dirPage('project', 'Daftar project dan program yang dijalankan. Project yang berjalan atau selesai otomatis menambah capaian di Dashboard.') }, { id: 'event', label: 'Event', load: dirPage('event', 'Event internal, eksternal, dan kolaborasi.') }, { id: 'jadwal', label: 'Jadwal Kegiatan', load: dirPage('jadwal', 'Penjadwalan kegiatan Ruang Pangan.') }] });
-/* Food Rescue: Aktivitas (buat laporan) dan Riwayat */
-export const foodrescue = composite({ base: 'foodrescue', title: 'Food Rescue', sub: 'Catat aktivitas Food Rescue dan buat narasi laporan WhatsApp secara otomatis.',
-  tabs: [{ id: 'aktivitas', label: 'Aktivitas', load: () => import('./foodrescue.js').then((m) => ({ default: m.aktivitas })) }, { id: 'riwayat', label: 'Riwayat', load: () => import('./foodrescue.js').then((m) => ({ default: m.riwayat })) }] });
+/* Food Rescue dan Food Drive (Terima, Distribusi): masing-masing dua halaman, Aktivitas dan Riwayat */
+const fr = (kind) => ({ aktivitas: () => import('./foodrescue.js').then((m) => ({ default: m.aktivitas(kind) })), riwayat: () => import('./foodrescue.js').then((m) => ({ default: m.riwayat(kind) })) });
+const frTabs = (kind) => [{ id: 'aktivitas', label: 'Aktivitas', load: fr(kind).aktivitas }, { id: 'riwayat', label: 'Riwayat', load: fr(kind).riwayat }];
+export const foodrescue = composite({ base: 'foodrescue', title: 'Food Rescue', sub: 'Terima donasi dan langsung dibagikan ke penerima manfaat pada hari yang sama. Satu laporan per aktivitas.', tabs: frTabs('rescue') });
+export const terima = composite({ base: 'terima', title: 'Food Drive – Terima', sub: 'Laporan penerimaan donasi pangan dari donatur. Hasilnya menjadi stok di Manajemen Stok.', tabs: frTabs('terima') });
+export const distribusi = composite({ base: 'distribusi', title: 'Food Drive – Distribusi', sub: 'Laporan pembagian donasi dari stok ke penerima manfaat. Varian donasi mengikuti Manajemen Stok.', tabs: frTabs('distribusi') });
+export const kelola = soon('Food Drive – Kelola', 'Pengelolaan donasi (opsional) sebelum didistribusikan.');
