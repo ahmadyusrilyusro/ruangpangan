@@ -22,6 +22,10 @@ const DDL = [
   `CREATE TABLE IF NOT EXISTS fr_act_projects(id SERIAL PRIMARY KEY, activity_id INTEGER NOT NULL REFERENCES fr_activities(id) ON DELETE CASCADE, seq INTEGER NOT NULL, project_id INTEGER REFERENCES fr_projects(id), project_name TEXT NOT NULL, donor TEXT NOT NULL, form TEXT NOT NULL, emoji TEXT NOT NULL, people INTEGER NOT NULL, kg DOUBLE PRECISION NOT NULL, co2e DOUBLE PRECISION NOT NULL, rupiah DOUBLE PRECISION NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS fr_act_lines(id SERIAL PRIMARY KEY, act_project_id INTEGER NOT NULL REFERENCES fr_act_projects(id) ON DELETE CASCADE, variant_id INTEGER REFERENCES fr_variants(id), variant_name TEXT NOT NULL, unit TEXT NOT NULL, qty DOUBLE PRECISION NOT NULL, kg_per_unit DOUBLE PRECISION NOT NULL, rupiah_per_unit DOUBLE PRECISION NOT NULL, co2e_per_unit DOUBLE PRECISION NOT NULL, kg DOUBLE PRECISION NOT NULL, co2e DOUBLE PRECISION NOT NULL, rupiah DOUBLE PRECISION NOT NULL)`,
   "ALTER TABLE fr_activities ADD COLUMN IF NOT EXISTS collab TEXT NOT NULL DEFAULT '[]'",
+  "ALTER TABLE fr_activities ADD COLUMN IF NOT EXISTS assigned_coordinator TEXT",
+  "ALTER TABLE fr_activities ADD COLUMN IF NOT EXISTS assigned_heroes TEXT",
+  `CREATE TABLE IF NOT EXISTS fr_participants(id SERIAL PRIMARY KEY, activity_id INTEGER NOT NULL REFERENCES fr_activities(id) ON DELETE CASCADE, name TEXT NOT NULL, assigned_role TEXT, actual_role TEXT, UNIQUE(activity_id, name))`,
+  'CREATE INDEX IF NOT EXISTS ix_fr_part_name ON fr_participants(name)',
   `CREATE TABLE IF NOT EXISTS fr_agendas(id SERIAL PRIMARY KEY, code TEXT UNIQUE NOT NULL, agenda_date TEXT NOT NULL, project_id INTEGER NOT NULL REFERENCES fr_projects(id), coordinator TEXT NOT NULL, heroes TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'Direncanakan' CHECK(status IN ('Direncanakan','Selesai')), activity_id INTEGER REFERENCES fr_activities(id) ON DELETE SET NULL, created_by INTEGER REFERENCES users(id), created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
   'CREATE INDEX IF NOT EXISTS ix_fr_agenda ON fr_agendas(status, agenda_date)',
   'CREATE INDEX IF NOT EXISTS ix_fr_act_date ON fr_activities(act_date)',
@@ -81,6 +85,26 @@ async function saveProject(id, d) {
 /* ---------- aktivitas ---------- */
 const people = async (all) => (await q(`SELECT DISTINCT name FROM org_members WHERE status='Aktif' AND ${all ? "(org='Yayasan' OR (org='Ruang Pangan' AND period LIKE 'Aksanara%'))" : "org='Ruang Pangan' AND period LIKE 'Aksanara%'"} ORDER BY name`)).map((x) => x.name);
 
+/* Catatan keaktifan (untuk papan peringkat): satu baris per orang per aktivitas.
+   assigned_role = peran penugasan awal dari agenda (NULL = tidak ditugaskan, jadi pengganti/tambahan); actual_role = peran yang benar-benar hadir (NULL = ditugaskan tetapi tidak hadir). */
+async function syncParticipants(id) {
+  const a = await q1('SELECT coordinator,volunteers,assigned_coordinator,assigned_heroes FROM fr_activities WHERE id=?', id); if (!a) return;
+  const actualH = JSON.parse(a.volunteers || '[]'); const asgC = a.assigned_coordinator || a.coordinator; const asgH = a.assigned_heroes ? JSON.parse(a.assigned_heroes) : actualH;
+  const m = new Map(); const get = (n) => { if (!m.has(n)) m.set(n, { a: null, r: null }); return m.get(n); };
+  get(asgC).a = 'Koordinator'; for (const n of asgH) { const x = get(n); x.a = x.a || 'Food Hero'; }
+  get(a.coordinator).r = 'Koordinator'; for (const n of actualH) { const x = get(n); x.r = x.r || 'Food Hero'; }
+  await run('DELETE FROM fr_participants WHERE activity_id=?', id);
+  for (const [n, x] of m) await run('INSERT INTO fr_participants(activity_id,name,assigned_role,actual_role) VALUES(?,?,?,?)', id, n, x.a, x.r);
+}
+onInit(() => tx(async () => { // aktivitas yang dibuat sebelum fitur ini: penugasan awal diambil dari agenda terkait (bila ada), selain itu dianggap sama dengan yang hadir
+  if ((await getSettings()).seed_frparticipants === '1') return;
+  for (const { id } of await q('SELECT id FROM fr_activities ORDER BY id')) {
+    const g = await q1('SELECT coordinator,heroes FROM fr_agendas WHERE activity_id=?', id);
+    if (g) await run('UPDATE fr_activities SET assigned_coordinator=?, assigned_heroes=? WHERE id=? AND assigned_coordinator IS NULL', g.coordinator, g.heroes, id);
+    await syncParticipants(id);
+  }
+  await setSetting('seed_frparticipants', '1');
+}));
 const collabs = async () => (await q("SELECT DISTINCT name FROM partners WHERE mitra_type='Mitra Organisasi dan Komunitas' AND status='Aktif' ORDER BY name")).map((x) => x.name);
 /* daftar nama dari kolom isian bebas: dibersihkan, tanpa duplikat, dan harus ada di daftar resmi */
 const pick = (v, ok, label, { min = 0 } = {}) => {
@@ -117,14 +141,15 @@ async function activityInput(b) {
   const ph = (v, label) => { const f = str(v, 80); if (!FILE_RE.test(f) || /\.pdf$/.test(f)) throw bad(`${label} wajib diunggah (1 foto)`); return f; };
   return { act_date, beneficiary_id, location, projects, coordinator, vols, collab, photo_receive: ph(b.photo_receive, 'Foto saat penerimaan'), photo_group: ph(b.photo_group, 'Foto bersama penerima manfaat') };
 }
-async function writeActivity(id, d, user) {
+async function writeActivity(id, d, user, assigned) {
   const t = nowStr();
   if (id) { await run('UPDATE fr_activities SET act_date=?,beneficiary_id=?,location=?,photo_receive=?,photo_group=?,coordinator=?,volunteers=?,collab=?,updated_at=? WHERE id=?', d.act_date, d.beneficiary_id, d.location, d.photo_receive, d.photo_group, d.coordinator, JSON.stringify(d.vols), JSON.stringify(d.collab), t, id); await run('DELETE FROM fr_act_projects WHERE activity_id=?', id); }
-  else id = (await run('INSERT INTO fr_activities(code,act_date,beneficiary_id,location,photo_receive,photo_group,coordinator,volunteers,collab,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', await nextCode('FRA', d.act_date.slice(0, 4)), d.act_date, d.beneficiary_id, d.location, d.photo_receive, d.photo_group, d.coordinator, JSON.stringify(d.vols), JSON.stringify(d.collab), user.id, t, t)).lastInsertRowid;
+  else id = (await run('INSERT INTO fr_activities(code,act_date,beneficiary_id,location,photo_receive,photo_group,coordinator,volunteers,collab,assigned_coordinator,assigned_heroes,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', await nextCode('FRA', d.act_date.slice(0, 4)), d.act_date, d.beneficiary_id, d.location, d.photo_receive, d.photo_group, d.coordinator, JSON.stringify(d.vols), JSON.stringify(d.collab), assigned.coordinator, assigned.heroes, user.id, t, t)).lastInsertRowid;
   for (const [i, x] of d.projects.entries()) {
     const ap = (await run('INSERT INTO fr_act_projects(activity_id,seq,project_id,project_name,donor,form,emoji,people,kg,co2e,rupiah) VALUES(?,?,?,?,?,?,?,?,?,?,?)', id, i + 1, x.p.id, x.p.name, x.p.donor, x.p.form, x.p.emoji, x.people, x.kg, x.co2e, x.rupiah)).lastInsertRowid;
     for (const l of x.lines) await run('INSERT INTO fr_act_lines(act_project_id,variant_id,variant_name,unit,qty,kg_per_unit,rupiah_per_unit,co2e_per_unit,kg,co2e,rupiah) VALUES(?,?,?,?,?,?,?,?,?,?,?)', ap, l.variant_id, l.variant_name, l.unit, l.qty, l.kgu, l.rpu, l.cu, l.kg, l.co2e, l.rupiah);
   }
+  await syncParticipants(id);
   return id;
 }
 
@@ -150,7 +175,11 @@ function narasi(a) {
 async function load(id) {
   const a = await q1('SELECT a.*, u.name AS created_by_name FROM fr_activities a LEFT JOIN users u ON u.id=a.created_by WHERE a.id=?', id); if (!a) throw new HttpError(404, 'Aktivitas tidak ditemukan');
   const ps = await q('SELECT * FROM fr_act_projects WHERE activity_id=? ORDER BY seq', id); const ls = ps.length ? await q(`SELECT * FROM fr_act_lines WHERE act_project_id IN (${ps.map(() => '?').join(',')}) ORDER BY id`, ...ps.map((p) => p.id)) : [];
-  a.volunteers = JSON.parse(a.volunteers || '[]'); a.collab = JSON.parse(a.collab || '[]'); a.projects = ps.map((p) => ({ ...p, lines: ls.filter((l) => l.act_project_id === p.id) }));
+  a.volunteers = JSON.parse(a.volunteers || '[]'); a.collab = JSON.parse(a.collab || '[]');
+  const part = await q('SELECT name,assigned_role,actual_role FROM fr_participants WHERE activity_id=? ORDER BY id', id);
+  a.penugasan = { koordinator: a.assigned_coordinator || a.coordinator, heroes: a.assigned_heroes ? JSON.parse(a.assigned_heroes) : a.volunteers };
+  a.kehadiran = { hadir: part.filter((x) => x.assigned_role && x.actual_role).map((x) => x.name), tidak_hadir: part.filter((x) => x.assigned_role && !x.actual_role).map((x) => x.name), pengganti: part.filter((x) => !x.assigned_role && x.actual_role).map((x) => x.name) };
+  delete a.assigned_coordinator; delete a.assigned_heroes; a.projects = ps.map((p) => ({ ...p, lines: ls.filter((l) => l.act_project_id === p.id) }));
   a.totals = { people: a.projects.reduce((s, p) => s + p.people, 0), kg: r3(a.projects.reduce((s, p) => s + p.kg, 0)), co2e: r3(a.projects.reduce((s, p) => s + p.co2e, 0)), rupiah: a.projects.reduce((s, p) => s + p.rupiah, 0) };
   a.narasi = narasi(a); return a;
 }
@@ -204,8 +233,8 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
     if (!/^\d+$/.test(String(req.body.agenda_id || ''))) throw bad('Pilih agenda yang akan dilaporkan');
     const d = await activityInput(req.body);
     const id = await tx(async () => { // agenda hanya boleh dilaporkan satu kali (pemeriksaan di dalam tx yang diserialkan)
-      const ag = await q1('SELECT id,status FROM fr_agendas WHERE id=?', req.body.agenda_id); if (!ag) throw new HttpError(404, 'Agenda tidak ditemukan'); if (ag.status !== 'Direncanakan') throw bad('Agenda ini sudah dilaporkan');
-      const nid = await writeActivity(null, d, req.user); await run("UPDATE fr_agendas SET status='Selesai', activity_id=?, updated_at=? WHERE id=?", nid, nowStr(), ag.id); return nid;
+      const ag = await q1('SELECT id,status,coordinator,heroes FROM fr_agendas WHERE id=?', req.body.agenda_id); if (!ag) throw new HttpError(404, 'Agenda tidak ditemukan'); if (ag.status !== 'Direncanakan') throw bad('Agenda ini sudah dilaporkan');
+      const nid = await writeActivity(null, d, req.user, { coordinator: ag.coordinator, heroes: ag.heroes }); await run("UPDATE fr_agendas SET status='Selesai', activity_id=?, updated_at=? WHERE id=?", nid, nowStr(), ag.id); return nid;
     }); const a = await load(id);
     await audit(req.user, 'TAMBAH', 'food rescue', a.code, `${a.location} · ${a.projects.map((p) => p.project_name).join(' + ')}`, req.ip); res.status(201).json(a);
   });

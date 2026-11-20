@@ -42,16 +42,16 @@ export function combo(el, { items, pinned = [], value = '', placeholder = 'Cari 
 }
 
 /* pilih nama satu per satu (dengan pencarian); tombol hijau menambah baris */
-function multiPick(el, { list, values = [], label, addText, placeholder, req = false }) {
+function multiPick(el, { list, values = [], label, addText, placeholder, req = false, onChange }) {
   let vals = values.length ? [...values] : ['']; const items = list.map((n) => [n, n]);
   const draw = (focus) => {
     el.innerHTML = `<label class="f">${esc(label)}${req ? ' <span class="req">*</span>' : ''}</label>${vals.map((v, i) => `<div style="display:flex;gap:8px;margin-bottom:8px;max-width:520px"><div style="flex:1" data-c="${i}"></div><button type="button" class="ib" data-x="${i}" aria-label="Hapus">×</button></div>`).join('')}<button type="button" class="btn" data-add>${icon('plus')} ${esc(addText)}</button>`;
-    const cs = vals.map((v, i) => combo(el.querySelector(`[data-c="${i}"]`), { items, value: v, placeholder, onChange: (x) => { vals[i] = x; } }));
+    const cs = vals.map((v, i) => combo(el.querySelector(`[data-c="${i}"]`), { items, value: v, placeholder, onChange: (x) => { vals[i] = x; onChange?.(); } }));
     if (focus) cs[cs.length - 1].input.focus();
   };
   el.addEventListener('click', (e) => {
     if (e.target.closest('[data-add]')) { vals.push(''); draw(true); }
-    const x = e.target.closest('[data-x]'); if (x) { vals.splice(+x.dataset.x, 1); if (!vals.length) vals = ['']; draw(); }
+    const x = e.target.closest('[data-x]'); if (x) { vals.splice(+x.dataset.x, 1); if (!vals.length) vals = ['']; draw(); onChange?.(); }
   });
   draw();
   return { get: () => [...new Set(vals.filter(Boolean))], invalid: () => [] };
@@ -74,13 +74,19 @@ async function form(el, { initial, agenda, onSaved, projects }) {
     <div id="pjs"></div><div style="margin:0 0 14px"><button type="button" class="btn" id="addp">${icon('plus')} Tambah Project</button></div>
     <div class="card"><h3>Upload Foto</h3><div class="fgrid">${field('Foto Saat Penerimaan', '<div id="ph1"></div>', { req: 1, hint: '1 foto, maks. 4,5 MB' })}${field('Foto Bersama Penerima Manfaat', '<div id="ph2"></div>', { req: 1, hint: '1 foto, maks. 4,5 MB' })}</div></div>
     <div class="card"><h3>Kolaborator</h3><div id="fk"></div></div>
-    <div class="card"><h3>Regu Bertugas</h3>${field('Koordinator', '<div id="fc"></div>', { req: 1 })}<div style="margin-top:14px" id="fh"></div></div>
+    <div class="card"><h3>Regu Bertugas</h3>${field('Koordinator', '<div id="fc"></div>', { req: 1 })}<div style="margin-top:14px" id="fh"></div><div id="fsum" class="alert info small" style="margin-top:14px"></div></div>
     <div style="margin-top:14px"><button class="btn" id="fs">${initial ? 'Simpan Perubahan' : 'Simpan & Buat Laporan'}</button></div>`;
   const $ = (s) => el.querySelector(s);
   combo($('#fb'), { items: bens.map((b) => [String(b.id), b.name]), pinned: [['__lain', 'Lainnya (tulis bebas)']], value: S.ben, placeholder: 'Cari mitra penerima manfaat…', onChange: (v) => { S.ben = v; $('#flw').hidden = S.ben !== '__lain'; } });
-  combo($('#fc'), { items: cfg.koordinator.map((n) => [n, n]), value: S.coord, placeholder: 'Cari nama koordinator…', onChange: (v) => { S.coord = v; } });
-  const hp = multiPick($('#fh'), { list: cfg.heroes, values: heroes0, label: 'Food Heroes', addText: 'Tambah Food Heroes', placeholder: 'Ketik atau pilih nama', req: true });
+  combo($('#fc'), { items: cfg.koordinator.map((n) => [n, n]), value: S.coord, placeholder: 'Cari nama koordinator…', onChange: (v) => { S.coord = v; sum(); } });
+  const asg = initial ? initial.penugasan : { koordinator: agenda.coordinator, heroes: agenda.heroes };
+  const sum = () => { // ringkasan penugasan awal vs yang hadir (dicatat otomatis)
+    const A = new Set([asg.koordinator, ...asg.heroes]), R = new Set([S.coord, ...hp.get()].filter(Boolean)); const li = (x) => (x.length ? esc(x.join(', ')) : '–');
+    $('#fsum').innerHTML = `<b>Kehadiran regu</b> (dicatat otomatis untuk papan peringkat keaktifan)<br>Ditugaskan: ${li([...A])}<br>Tidak hadir: ${li([...A].filter((n) => !R.has(n)))}<br>Pengganti / tambahan: ${li([...R].filter((n) => !A.has(n)))}<br><span class="muted">Hapus nama yang tidak hadir, lalu tambahkan pengganti bila ada. Penugasan awal tetap tersimpan.</span>`;
+  };
+  const hp = multiPick($('#fh'), { onChange: () => sum(), list: cfg.heroes, values: heroes0, label: 'Food Heroes', addText: 'Tambah Food Heroes', placeholder: 'Ketik atau pilih nama', req: true });
   const kp = multiPick($('#fk'), { list: cfg.kolaborator, values: initial ? initial.collab : [], label: 'Kolaborator (Mitra Organisasi dan Komunitas)', addText: 'Tambah Kolaborator', placeholder: 'Ketik atau pilih nama mitra' });
+  sum();
   const p1 = photoPicker($('#ph1'), { initial: initial ? [initial.photo_receive] : [], max: 1, kind: 'foodrescue', label: 'Unggah foto' }), p2 = photoPicker($('#ph2'), { initial: initial ? [initial.photo_group] : [], max: 1, kind: 'foodrescue', label: 'Unggah foto' });
   const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'], BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   const dn = () => { const v = $('#fd').value; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { $('#fdn').textContent = ''; return; } const d = new Date(v + 'T00:00:00Z'); $('#fdn').textContent = `${HARI[d.getUTCDay()]}, ${d.getUTCDate()} ${BLN[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
@@ -164,7 +170,7 @@ export async function aktivitas(el) {
 function detail(id, reload) {
   const m = modal('Detail Food Rescue', '<div class="skeleton">Memuat dampak…</div>', { size: 'wide' });
   api('/fr/activities/' + id).then((a) => {
-    m.body.innerHTML = `${kv([['Kode', esc(a.code)], ['Tanggal', fmtDate(a.act_date)], ['Lokasi pembagian', esc(a.location)], ['Koordinator', esc(a.coordinator)], ['Food Heroes', esc(a.volunteers.join(', '))], ['Kolaborator', esc(a.collab.join(', '))], ['Dicatat oleh', esc(a.created_by_name || '–')]])}
+    m.body.innerHTML = `${kv([['Kode', esc(a.code)], ['Tanggal', fmtDate(a.act_date)], ['Lokasi pembagian', esc(a.location)], ['Koordinator', esc(a.coordinator)], ['Food Heroes', esc(a.volunteers.join(', '))], ['Penugasan awal', esc([a.penugasan.koordinator + ' (koordinator)', ...a.penugasan.heroes].join(', '))], ['Tidak hadir', esc(a.kehadiran.tidak_hadir.join(', '))], ['Pengganti / tambahan', esc(a.kehadiran.pengganti.join(', '))], ['Kolaborator', esc(a.collab.join(', '))], ['Dicatat oleh', esc(a.created_by_name || '–')]])}
       ${a.projects.map((p, i) => `<div class="card" style="margin:12px 0;padding:14px"><b>${esc(p.project_name)}</b><div class="small muted" style="margin-bottom:8px">${esc(p.donor)} · ${esc(p.form)}</div>${kv([['Varian', p.lines.map((l) => `${esc(l.variant_name)}: ${dec(l.qty)} ${esc(l.unit)}`).join('<br>')], ['Penerima manfaat', dot(p.people) + ' orang'], ['Estimasi berat', kg(p.kg)], ['Estimasi emisi CO₂ dicegah', co2(p.co2e)], ['Estimasi rupiah', rp(p.rupiah)]])}</div>`).join('')}
       <div class="small muted" style="margin:0 0 4px">Foto saat penerimaan · Foto bersama penerima manfaat</div><div class="thumbs" style="margin-bottom:12px">${[a.photo_receive, a.photo_group].map((f) => `<a class="thumb" style="width:140px;height:105px" href="${photoUrl(f)}" target="_blank" rel="noopener"><img src="${photoUrl(f)}" alt="Foto" loading="lazy"></a>`).join('')}</div>
       <label class="f">Narasi laporan WhatsApp</label><textarea class="in" id="nr" readonly rows="16" style="font-family:inherit;line-height:1.5">${esc(a.narasi)}</textarea>`;

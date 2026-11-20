@@ -683,7 +683,10 @@ test('food rescue: pengaturan donasi, aktivitas, narasi, riwayat, hak akses', as
   const list = (await call('GET', '/api/fr/activities')).body; assert.equal(list.total, 2);
   assert.match(ok.body.narasi, /5\. Kolaborator: /);
   assert.equal((await call('POST', '/api/fr/activities', body())).status, 400); // tanpa agenda
-  const a2 = await ag(); const first = await call('POST', '/api/fr/activities', { ...body(), agenda_id: a2.id }); assert.equal(first.status, 201);
+  const a2 = await ag(); const first = await call('POST', '/api/fr/activities', { ...body({ volunteers: [cfg.heroes[0], cfg.heroes[2]] }), agenda_id: a2.id }); assert.equal(first.status, 201);
+  assert.deepEqual(first.body.kehadiran, { hadir: [cfg.koordinator[0], cfg.heroes[0]].filter((n, i, a) => a.indexOf(n) === i), tidak_hadir: [cfg.heroes[1]], pengganti: [cfg.heroes[2]] }); // penugasan awal tetap tercatat
+  assert.deepEqual(first.body.penugasan.heroes, [cfg.heroes[0], cfg.heroes[1]]);
+  assert.deepEqual((await call('GET', '/api/fr/activities/' + ok.body.id)).body.kehadiran.pengganti, []);
   const again = await call('POST', '/api/fr/activities', { ...body(), agenda_id: a2.id }); assert.equal(again.status, 400); assert.match(again.body.error, /sudah dilaporkan/);
   assert.equal((await post({ collab: ['Bukan Mitra'] })).status, 400); assert.equal((await post({ volunteers: [] })).status, 400);
   assert.equal((await call('DELETE', '/api/fr/activities/' + first.body.id)).status, 200); // agenda kembali menunggu laporan
