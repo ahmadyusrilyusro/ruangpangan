@@ -155,21 +155,20 @@ async function writeActivity(id, d, user, assigned) {
 
 /* ---------- narasi laporan WhatsApp ---------- */
 function portions(lines) { const m = new Map(); for (const l of lines) m.set(l.unit, (m.get(l.unit) || 0) + l.qty); return [...m].map(([u, n]) => `${dec(n)} ${u}`).join(' + '); }
-function narasi(a) {
+function narasi(a) { // judul bagian dibungkus *…* agar tebal di WhatsApp
   const P = a.projects; const emoji = [...new Set(P.map((p) => p.emoji))].join('');
-  const L = [`📢 LAPORAN FOOD RESCUE ${emoji}`, '', '(Food Rescue Ruang Pangan)', '', 'Detail Kegiatan', `1. Hari, Tanggal: ${tgl(a.act_date)}`, `2. Lokasi Pembagian: ${a.location}`];
+  const L = [`📢 LAPORAN FOOD RESCUE ${emoji}`, `*${P.map((p) => p.project_name).join(' + ')}*`, '', '*Detail Kegiatan*', `1. Hari, Tanggal: ${tgl(a.act_date)}`, `2. Lokasi Pembagian: ${a.location}`];
   if (P.length === 1) L.push(`3. Bentuk Donasi: ${P[0].form}`, `4. Donatur: ${P[0].donor}`);
   else P.forEach((p, i) => L.push(`${3 + i * 2}. Bentuk Donasi ${i + 1}: ${p.form}`, `${4 + i * 2}. Donatur ${i + 1}: ${p.donor}`));
-  if (a.collab && a.collab.length) L.push(`${L.length - 4}. Kolaborator: ${a.collab.join(', ')}`);
-  L.push('');
-  const impact = (p, pre) => { const o = []; let n = 1; const tag = pre ? ` (${p.project_name})` : '';
-    if (p.lines.length > 1) { o.push(`${n++}. Jumlah Porsi: ${portions(p.lines)}${tag}`); p.lines.forEach((l) => o.push(`    - ${l.variant_name}: ${dec(l.qty)} ${l.unit}`)); } else o.push(`${n++}. Jumlah Porsi: ${portions(p.lines)}${tag}`);
-    o.push(`${n++}. Jumlah Penerima Manfaat: ${dot(p.people)} orang`, `${n++}. Estimasi Berat Donasi: ${kg(p.kg)}`, `${n++}. Estimasi Penyetaraan Rupiah: ${rp(p.rupiah)}`); return o; };
-  L.push('Keluasan Dampak:');
-  if (P.length === 1) L.push(...impact(P[0], false));
-  else { L.push(`Total: ${dot(P.reduce((s, p) => s + p.people, 0))} penerima manfaat · ${kg(P.reduce((s, p) => s + p.kg, 0))} · ${rp(P.reduce((s, p) => s + p.rupiah, 0))}`); P.forEach((p, i) => { L.push('', `Project ${i + 1}: ${p.project_name}`, ...impact(p, false)); }); }
-  const thanks = [a.coordinator, ...a.volunteers.filter((v) => v !== a.coordinator)];
-  L.push('', 'Terima kasih kepada :', ...thanks.map((n, i) => `${i + 1}. ${n}${n === a.coordinator ? '' : ` @RP ${n}`}`), '', 'DILAPORKAN DAN DIKOORDINASIKAN OLEH:', a.coordinator);
+  L.push(`${L.length - 3}. Kolaborator: ${a.collab && a.collab.length ? a.collab.join(', ') : '-'}`, '');
+  const impact = (p) => { const o = [];
+    o.push(`1. Jumlah Porsi: ${portions(p.lines)}`); if (p.lines.length > 1) p.lines.forEach((l) => o.push(`    - ${l.variant_name}: ${dec(l.qty)} ${l.unit}`));
+    o.push(`2. Jumlah Penerima Manfaat: ${dot(p.people)} orang`, `3. Estimasi Berat Donasi: ${kg(p.kg)}`, `4. Estimasi Pencegahan Emisi Co2: ${dec(p.co2e)} kg CO2e`, `5. Estimasi Penyetaraan Rupiah: ${rp(p.rupiah)}`); return o; };
+  L.push('*Keluasan Dampak:*');
+  if (P.length === 1) L.push(...impact(P[0]));
+  else { L.push(`Total: ${dot(P.reduce((s, p) => s + p.people, 0))} penerima manfaat · ${kg(P.reduce((s, p) => s + p.kg, 0))} · ${dec(P.reduce((s, p) => s + p.co2e, 0))} kg CO2e · ${rp(P.reduce((s, p) => s + p.rupiah, 0))}`); P.forEach((p, i) => { L.push('', `Project ${i + 1}: ${p.project_name}`, ...impact(p)); }); }
+  const thanks = a.volunteers.filter((v) => v !== a.coordinator); // koordinator tidak diulang di daftar terima kasih
+  L.push('', '*Terima kasih kepada :*', ...(thanks.length ? thanks.map((n, i) => `${i + 1}. ${n}`) : ['-']), '', '*Dilaporkan dan Dikoordinasikan oleh*', a.coordinator);
   return L.join('\n');
 }
 async function load(id) {

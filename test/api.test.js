@@ -672,8 +672,12 @@ test('food rescue: pengaturan donasi, aktivitas, narasi, riwayat, hak akses', as
   assert.equal((await post({ photo_group: 'x.png' })).status, 400);
   const ok = await post(); assert.equal(ok.status, 201);
   assert.equal(ok.body.totals.kg, 3); assert.equal(ok.body.totals.rupiah, 325000);
-  assert.match(ok.body.narasi, /^📢 LAPORAN FOOD RESCUE 🍞\n\n\(Food Rescue Ruang Pangan\)\n\nDetail Kegiatan\n1\. Hari, Tanggal: Kamis, 19 November 2026\n2\. Lokasi Pembagian: Panti Asuhan Mardhotillah Lampung\n3\. Bentuk Donasi: Roti\n4\. Donatur: Holland Bakery\n5\. Kolaborator: Komunitas Uji Pangan\n\nKeluasan Dampak:\n1\. Jumlah Porsi: 25 pcs\n2\. Jumlah Penerima Manfaat: 25 orang\n3\. Estimasi Berat Donasi: 3 kg\n4\. Estimasi Penyetaraan Rupiah: Rp325\.000\n/);
-  assert.match(ok.body.narasi, /DILAPORKAN DAN DIKOORDINASIKAN OLEH:\n.+$/);
+  const N = ok.body.narasi.split('\n');
+  assert.deepEqual(N.slice(0, 12), ['📢 LAPORAN FOOD RESCUE 🍞', '*Bread Rescue x Holland Bakery*', '', '*Detail Kegiatan*', '1. Hari, Tanggal: Kamis, 19 November 2026', '2. Lokasi Pembagian: Panti Asuhan Mardhotillah Lampung', '3. Bentuk Donasi: Roti', '4. Donatur: Holland Bakery', '5. Kolaborator: Komunitas Uji Pangan', '', '*Keluasan Dampak:*', '1. Jumlah Porsi: 25 pcs']);
+  assert.ok(N.includes('3. Estimasi Berat Donasi: 3 kg') && N.includes('5. Estimasi Penyetaraan Rupiah: Rp325.000') && N.some((l) => /^4\. Estimasi Pencegahan Emisi Co2: [\d,]+ kg CO2e$/.test(l)));
+  assert.equal(N[N.length - 2], '*Dilaporkan dan Dikoordinasikan oleh*'); assert.equal(N[N.length - 1], ok.body.coordinator);
+  assert.ok(N.includes('*Terima kasih kepada :*') && !N.slice(N.indexOf('*Terima kasih kepada :*'), -2).includes('1. ' + ok.body.coordinator + ' @RP')); // koordinator tidak ada di daftar terima kasih
+  assert.ok(!ok.body.narasi.split('*Terima kasih kepada :*')[1].split('*Dilaporkan')[0].includes(ok.body.coordinator));
   // admin mengisi konversi buah, lalu dua project dalam satu aktivitas
   const all = (await call('GET', '/api/fr/projects')).body.projects.find((p) => p.id === fruit.id);
   const put = await call('PUT', '/api/fr/projects/' + fruit.id, { ...all, variants: all.variants.map((v) => ({ ...v, kg_per_unit: 2, rupiah_per_unit: 20000, co2e_per_unit: 5 })) }); assert.equal(put.status, 200);
@@ -681,7 +685,6 @@ test('food rescue: pengaturan donasi, aktivitas, narasi, riwayat, hak akses', as
   assert.equal(two.body.totals.rupiah, 325000 + 300000); assert.equal(two.body.totals.kg, 3 + 30);
   assert.equal((await post({ projects: [body().projects[0], body().projects[0], body().projects[0]] })).status, 400);
   const list = (await call('GET', '/api/fr/activities')).body; assert.equal(list.total, 2);
-  assert.match(ok.body.narasi, /5\. Kolaborator: /);
   assert.equal((await call('POST', '/api/fr/activities', body())).status, 400); // tanpa agenda
   const a2 = await ag(); const first = await call('POST', '/api/fr/activities', { ...body({ volunteers: [cfg.heroes[0], cfg.heroes[2]] }), agenda_id: a2.id }); assert.equal(first.status, 201);
   assert.deepEqual(first.body.kehadiran, { hadir: [cfg.koordinator[0], cfg.heroes[0]].filter((n, i, a) => a.indexOf(n) === i), tidak_hadir: [cfg.heroes[1]], pengganti: [cfg.heroes[2]] }); // penugasan awal tetap tercatat
