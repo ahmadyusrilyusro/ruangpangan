@@ -3,7 +3,7 @@ import { ROLE, ALUMNI_PAGES, eyeify, state, api, esc, icon, logoSvg, rkLogo, set
 
 const SECTIONS = [
   { title: '', items: [['home', 'Homepage', 'home'], ['dashboard', 'Dashboard', 'grid']] },
-  { title: 'Berdampak', items: [['foodrescue', 'Food Rescue', 'heart'], { group: 'Food Drive', icon: 'download', items: [['terima', 'Terima', 'download', null, 'Food Drive – Terima'], ['kelola', 'Kelola', 'file', null, 'Food Drive – Kelola'], ['stok', 'Manajemen Stok', 'box', null, 'Food Drive – Manajemen Stok'], ['distribusi', 'Distribusi', 'users', null, 'Food Drive – Distribusi']] }, ['sustainability', 'Food Sustainability & Campaign', 'award'], ['mitra', 'Direktori Mitra', 'briefcase']] },
+  { title: 'Berdampak', items: [['foodrescue', 'Food Rescue', 'heart'], { group: 'Food Drive', icon: 'food', items: [['terima', 'Terima', 'download', null, 'Food Drive – Terima'], ['kelola', 'Kelola', 'file', null, 'Food Drive – Kelola'], ['stok', 'Manajemen Stok', 'box', null, 'Food Drive – Manajemen Stok'], ['distribusi', 'Distribusi', 'users', null, 'Food Drive – Distribusi']] }, ['sustainability', 'Food Sustainability & Campaign', 'award'], ['mitra', 'Direktori Mitra', 'briefcase']] },
   { title: 'Bertumbuh', items: [['dokumen', 'Direktori Dokumen dan Aset', 'file'], ['struktur', 'Struktur Organisasi', 'sitemap'], ['alumni', 'Direktori Alumni', 'award']] },
 ];
 const HIDDEN = [['agenda', 'Agenda', 'calendar'], ['profile', 'Profil', 'user'],  ['settings', 'Pengaturan', 'sliders', 'admin']]; // dibuka dari menu pengguna (kanan atas), tidak ada di sidebar
