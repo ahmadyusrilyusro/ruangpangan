@@ -1,0 +1,569 @@
+[
+ {
+  "name": "Griya Yatim dan Dhuafa",
+  "address": "Kel. Sumber Rejo, Kec. Kemiling",
+  "city": "Bandar Lampung",
+  "contact_person": "",
+  "phone": "",
+  "est_people": 0,
+  "notes": "Kel. Sumber Rejo; Kec. Kemiling"
+ },
+ {
+  "name": "Panti Asuhan Afifah Afwa I",
+  "address": "Jalan Pulau Kelagian No 40 Kel. Kedamaian Kec Kedamaian",
+  "city": "Bandar Lampung",
+  "contact_person": "",
+  "phone": "",
+  "est_people": 0,
+  "notes": "Kel. Kedamaian; Kec. Kedamaian"
+ },
+ {
+  "name": "Panti Asuhan Afifah Afwa II",
+  "address": "Kel. Beringin Raya, Kec. Kemiling",
+  "city": "Bandar Lampung",
+  "contact_person": "",
+  "phone": "",
+  "est_people": 0,
+  "notes": "Kel. Beringin Raya; Kec. Kemiling"
+ },
+ {
+  "name": "Panti Asuhan Al Banat",
+  "address": "Jl. Banten No.21 Kp. Selirit. Kel. Bakung",
+  "city": "Bandar Lampung",
+  "contact_person": "Nur",
+  "phone": "089661345997",
+  "est_people": 25,
+  "notes": "Kel. Bakung; Kec. Teluk Betung Barat; Komposisi: 25 putri; Jenjang: SD sederajat, SMP sederajat"
+ },
+ {
+  "name": "Panti Asuhan Al Hidayah",
+  "address": "Jalan Pangeran Antasari Gg Mulya Kaya No 74",
+  "city": "Bandar Lampung",
+  "contact_person": "Sri Sulistiani",
+  "phone": "085669973763",
+  "est_people": 30,
+  "notes": "Kel. Kedamaian; Kec. Kedamaian; Komposisi: 17 Putra dan 13 putri; Jenjang: TK sederajat, SD sederajat, SMP sederajat, SMA sederajat, Kuliah, Berkerja"
+ },
+ {
+  "name": "Panti Asuhan Al Husna",
+  "address": "Jalan Kayu Manis No 20",
+  "city": "Bandar Lampung",
+  "contact_person": "Bapak Syuaib",
+  "phone": "082374999827",
+  "est_people": 40,
+  "notes": "Kel. Sepang Jaya; Kec. Labuhan Ratu; Komposisi: 17 Putra dan 23 Putri; Jenjang: SD sederajat, SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Panti Asuhan Al Muqaromah Assa 2",
+  "address": "J7QQ+8QG, Jl. Pulau Damar, Perumnas Way Kandis, Kec. Tj. Senang, Kota Bandar Lampung, Lampung 35131",
+  "city": "Bandar Lampung",
+  "contact_person": "Muharomah, S.Pd.",
+  "phone": "+62 822-7925-8801",
+  "est_people": 15,
+  "notes": "Kel. Perumnas Way Kandis; Kec. Tanjung Senang; Komposisi: 15 Putra; Jenjang: TK sederajat, SD sederajat, SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Panti Asuhan Al-Falah Yasmuba",
+  "address": "Jalan Pulau Damar Gang Wijaya Kusuma",
+  "city": "Bandar Lampung",
+  "contact_person": "Mutmainah",
+  "phone": "082281917339",
+  "est_people": 78,
+  "notes": "Kel. Way Dadi Baru; Kec. Sukarame; Komposisi: 4 Putra dan 74 putri; Jenjang: SMP sederajat, SMA sederajat, Kuliah"
+ },
+ {
+  "name": "Panti Asuhan An Nawawi",
+  "address": "Kel. Sukabumi, Kec. Sukabumi",
+  "city": "Bandar Lampung",
+  "contact_person": "",
+  "phone": "",
+  "est_people": 0,
+  "notes": "Kel. Sukabumi; Kec. Sukabumi"
+ },
+ {
+  "name": "Panti Asuhan Ar Rauf As Syahira",
+  "address": "Jalan Jenderal Sudirman No 49",
+  "city": "Bandar Lampung",
+  "contact_person": "Romi",
+  "phone": "082175112536",
+  "est_people": 37,
+  "notes": "Kel. Rawa Laut; Kec. Enggal; Komposisi: 24 Putra dan 13 Putri; Jenjang: TK sederajat, SD sederajat, SMP sederajat, SMA sederajat, Kuliah"
+ },
+ {
+  "name": "Panti Asuhan As Sanura",
+  "address": "Kel. Pahoman, Kec. Enggal",
+  "city": "Bandar Lampung",
+  "contact_person": "",
+  "phone": "",
+  "est_people": 0,
+  "notes": "Kel. Pahoman; Kec. Enggal"
+ },
+ {
+  "name": "Panti Asuhan Baitul Amanah Mulya Putri",
+  "address": "J73R+985, Jl. P. Tirtayasa, Sukabumi Indah, Kec. Sukabumi, Kota Bandar Lampung, Lampung 35122",
+  "city": "Bandar Lampung",
+  "contact_person": "Hj. Sri Hartati",
+  "phone": "081369998993",
+  "est_people": 50,
+  "notes": "Kel. Sukabumi Indah; Kec. Sukabumi; Komposisi: 25 Putra 25 Putri; Jenjang: Belum Bersekolah, TK sederajat, SD sederajat, SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Panti Asuhan Bilqis Syahirah",
+  "address": "Jalan Jend. Suprapto Nomor 102",
+  "city": "Bandar Lampung",
+  "contact_person": "Yoga Prayendo",
+  "phone": "081366496663",
+  "est_people": 20,
+  "notes": "Kel. Tanjung Karang; Kec. Enggal; Komposisi: 20Putra; Jenjang: TK sederajat, SD sederajat, SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Panti Asuhan Budi Asih",
+  "address": "Jl. Urip Sumoharjo Gg. Budi Asih No.32, Gn. Sulah, Kec. Way Halim, Kota Bandar Lampung, Lampung 35133",
+  "city": "Bandar Lampung",
+  "contact_person": "H. Eko Priono",
+  "phone": "+6285945035943",
+  "est_people": 50,
+  "notes": "Kel. Gunung Sulah; Kec. Way Halim; Komposisi: 25 Putra 25 Putri; Jenjang: SD sederajat, SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Panti Asuhan Budi Mulya 2 Muhammadiyah",
+  "address": "Jl. Raden Imba Kesuma Ratu Gg. Kenanga Kel. Beringin Jaya Kec. Kemiling Kota Bandar Lampung",
+  "city": "Bandar Lampung",
+  "contact_person": "Bahnan",
+  "phone": "081369371225",
+  "est_people": 4,
+  "notes": "Kel. Beringin Jaya; Kec. Kemiling; Komposisi: 4 Putra; Jenjang: SMA sederajat"
+ },
+ {
+  "name": "Panti Asuhan Budi Mulya Muhammadiyah Bandar Lampung",
+  "address": "Jl. Pulau Sangiang No.1, Sukarame, Kec. Sukarame, Kota Bandar Lampung, Lampung 35131",
+  "city": "Bandar Lampung",
+  "contact_person": "Nurhasanah",
+  "phone": "085783243021",
+  "est_people": 66,
+  "notes": "Kel. Sukarame; Kec. Sukarame; Komposisi: 32 Putra 34 Putri; Jenjang: SD sederajat, SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Panti Asuhan Budi Nida Asih",
+  "address": "Jalan Nangka Gang Setial Nomor 27",
+  "city": "Bandar Lampung",
+  "contact_person": "Asih",
+  "phone": "(0721) 7474876",
+  "est_people": 31,
+  "notes": "Kel. Sepang Jaya; Kec. Labuhan Ratu; Komposisi: 18 Putra dan 13 putri; Jenjang: Belum Bersekolah, SD sederajat, SMP sederajat, SMA sederajat, Kuliah"
+ },
+ {
+  "name": "Panti Asuhan Bussaina",
+  "address": "Jl. U. Suropati no.51 Labuhan Ratu Kota Bandar Lampung.",
+  "city": "Bandar Lampung",
+  "contact_person": "",
+  "phone": "",
+  "est_people": 0,
+  "notes": "Kel. Labuhan Ratu; Kec. Labuhan Ratu"
+ },
+ {
+  "name": "Panti Asuhan Daarul Alya",
+  "address": "Jalan Pagar Alam Gg. Ulangan Nomor 55",
+  "city": "Bandar Lampung",
+  "contact_person": "Miin",
+  "phone": "082179745459",
+  "est_people": 35,
+  "notes": "Kel. Segalamider; Kec. Tanjung Karang Barat; Komposisi: 11 Putra dan 24 Putri; Jenjang: TK sederajat, SD sederajat, SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Panti Asuhan Daarul Azkia",
+  "address": "Kel. Way Kandis, Kec. Tanjung Senang",
+  "city": "Bandar Lampung",
+  "contact_person": "",
+  "phone": "",
+  "est_people": 0,
+  "notes": "Kel. Way Kandis; Kec. Tanjung Senang"
+ },
+ {
+  "name": "Panti Asuhan Darussalam",
+  "address": "Jalan Turi Raya RT 015",
+  "city": "Bandar Lampung",
+  "contact_person": "Muhammad Sanusi",
+  "phone": "088269402383",
+  "est_people": 25,
+  "notes": "Kel. Pematang Wangi; Kec. Tanjung Senang; Komposisi: 12 Putra dan 13 Putri; Jenjang: SD sederajat, SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Panti asuhan Dharma Sari",
+  "address": "Jl. Ratu Dibalau no.137",
+  "city": "Bandar Lampung",
+  "contact_person": "Pak Yusuf/Bu wati",
+  "phone": "081369193338/082281335994",
+  "est_people": 38,
+  "notes": "Kel. Pematang Wangi; Kec. Tanjung Seneng; Komposisi: Berkebutuhan 20, 18 normal. Putri 20 18 Putra; Jenjang: SD sederajat, SMP sederajat, SMA sederajat, Kuliah"
+ },
+ {
+  "name": "Panti Asuhan Harapan Baru",
+  "address": "Jl. Pubian No.86",
+  "city": "Bandar Lampung",
+  "contact_person": "Muhammad Arnold",
+  "phone": "085216959944",
+  "est_people": 20,
+  "notes": "Kel. Gunung Terang; Kec. Langkapura; Komposisi: Putri 15 dan Putra; Jenjang: SD sederajat, SMP sederajat"
+ },
+ {
+  "name": "Panti Asuhan Harapan Karomah",
+  "address": "Panti Harapan Karomah, Jl. Landak, Segala Mider, Kec. Tj. Karang Bar., Kota Bandar Lampung, Lampung 35111",
+  "city": "Bandar Lampung",
+  "contact_person": "M Aris",
+  "phone": "085273830000",
+  "est_people": 28,
+  "notes": "Kel. Segala Mider; Kec. Tanjung Karang Barat; Komposisi: 10 Putra dan 18 putri; Jenjang: TK sederajat, SD sederajat, SMP sederajat, SMA sederajat, Kuliah"
+ },
+ {
+  "name": "Panti Asuhan Hasbi Rabbi",
+  "address": "Jalan Purnawirawan IX no. 28 RT. 08",
+  "city": "Bandar Lampung",
+  "contact_person": "Asih",
+  "phone": "082133337550",
+  "est_people": 35,
+  "notes": "Kel. Gunung Terang; Kec. Langkapura; Komposisi: 35 Putri; Jenjang: SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Panti Asuhan Husnul Khotimah",
+  "address": "Jl. Perintis Kemerdekaan No.78, Tanjung Raya, Tanjungkarang Timur, Bandar Lampung City, Lampung 35128, ID",
+  "city": "Bandar Lampung",
+  "contact_person": "",
+  "phone": "",
+  "est_people": 0,
+  "notes": "Kel. Tanjung Raya; Kec. Tanjung Karang Timur"
+ },
+ {
+  "name": "Panti Asuhan Irsyadul Ibad",
+  "address": "Kel. Beringin Raya, Kec. Kemiling",
+  "city": "Bandar Lampung",
+  "contact_person": "",
+  "phone": "",
+  "est_people": 0,
+  "notes": "Kel. Beringin Raya; Kec. Kemiling"
+ },
+ {
+  "name": "Panti Asuhan Jabal Nur",
+  "address": "Kel. Sumber Rejo, Kec. Kemiling",
+  "city": "Bandar Lampung",
+  "contact_person": "",
+  "phone": "",
+  "est_people": 0,
+  "notes": "Kel. Sumber Rejo; Kec. Kemiling"
+ },
+ {
+  "name": "Panti Asuhan Kasih Ibu",
+  "address": "Jalan G. Rajabasa II Blok D Nomor 29",
+  "city": "Bandar Lampung",
+  "contact_person": "Siti Cholijah",
+  "phone": "081379115433",
+  "est_people": 25,
+  "notes": "Kel. Perumnas Way Halim; Kec. Way Halim; Komposisi: 12 Putra dan 18 Putri; Jenjang: SD sederajat, SMP sederajat, SMA sederajat, Kuliah"
+ },
+ {
+  "name": "Panti Asuhan Kasih Nusantara",
+  "address": "Jl. Perintis Utama, Gg. Mento 4 baru No.12, RT.13/RW.LK, Way Dadi, Kec. Sukarame, Kota Bandar Lampung, Lampung 35131",
+  "city": "Bandar Lampung",
+  "contact_person": "Munirman",
+  "phone": "081279512916",
+  "est_people": 30,
+  "notes": "Kel. Way Dadi Baru; Kec. Sukarame; Komposisi: 15 Putra 15 Putri; Jenjang: TK sederajat, SD sederajat, SMP sederajat, SMA sederajat, Kuliah"
+ },
+ {
+  "name": "Panti Asuhan Kemala Puji",
+  "address": "Jl. Pramuka Gang Pemuka No.6, Rajabasa, Kec. Rajabasa, Kota Bandar Lampung, Lampung 35144",
+  "city": "Bandar Lampung",
+  "contact_person": "Asmaida",
+  "phone": "082377019911",
+  "est_people": 63,
+  "notes": "Kel. Rajabasa; Kec. Rajabasa; Komposisi: Pengurusnya pergi. Adanya penjaganya. Kata dia banyakan Putri di banding Putra; Jenjang: TK sederajat, SD sederajat, SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Panti Asuhan Khoirul Amanah",
+  "address": "Gang Waru 2 Jalan Pangeran Antasari No.22, RT.02/RW.III., Kalibalau Kencana, Kecamatan Kedamaian, Kalibalau Kencana, Kec. Kedamaian, Kota Bandar Lampung, Lampung 35133",
+  "city": "Bandar Lampung",
+  "contact_person": "Agus",
+  "phone": "+62 812-9666-5705",
+  "est_people": 17,
+  "notes": "Kel. Kalibalau Kencana; Kec. Kedamaian; Komposisi: 10 Putra dan 7 Putri; Jenjang: SD sederajat, SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Panti Asuhan Kita Peduli I",
+  "address": "Jl. Pangeran Emir M Noor Jl. Camar No.01, RT.014/RW.Lk.II, Pengajaran, Kec. Tlk. Betung Utara, Kota Bandar Lampung, Lampung 35212",
+  "city": "Bandar Lampung",
+  "contact_person": "Bapak Prandi",
+  "phone": "082306615959",
+  "est_people": 30,
+  "notes": "Kel. Pengajaran; Kec. Teluk Betung Utara; Komposisi: 10 Putra dan 20 Putri; Jenjang: TK sederajat, SD sederajat, SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Panti Asuhan Kita Peduli II",
+  "address": "Jalan Tangkuban Perahu nomor 59",
+  "city": "Bandar Lampung",
+  "contact_person": "Frandy Hersanto",
+  "phone": "082306615959",
+  "est_people": 28,
+  "notes": "Kel. Kupang Kota; Kec. Teluk Betung Utara; Komposisi: putri 15 Putra 13; Jenjang: SD sederajat, SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Panti Asuhan Mahmudah",
+  "address": "Jalan Sejahtera Nomor 17",
+  "city": "Bandar Lampung",
+  "contact_person": "Khabibul Muttaqin",
+  "phone": "081379417192",
+  "est_people": 69,
+  "notes": "Kel. Sumberrejo sejahtera; Kec. Kemiling; Komposisi: 30 putra dan 39 putri; Jenjang: TK sederajat, SD sederajat, SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Panti Asuhan Mardhotillah Lampung",
+  "address": "Kel. Labuhan Ratu, Kec. Labuhan Ratu",
+  "city": "Bandar Lampung",
+  "contact_person": "",
+  "phone": "",
+  "est_people": 0,
+  "notes": "Kel. Labuhan Ratu; Kec. Labuhan Ratu"
+ },
+ {
+  "name": "Panti Asuhan Maskanul Aitam",
+  "address": "JL. Cut Nyak Dien Gg. Surya",
+  "city": "Bandar Lampung",
+  "contact_person": "Frabowo Utomo",
+  "phone": "082275280007",
+  "est_people": 25,
+  "notes": "Kel. Palapa; Kec. Tanjung Karang Pusat; Komposisi: 14Putra dan 11Putri; Jenjang: TK sederajat, SD sederajat, SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Panti Asuhan Miftahul Jannah Mastal",
+  "address": "Jalan Tamin No.68",
+  "city": "Bandar Lampung",
+  "contact_person": "Siti Rohmah",
+  "phone": "085367064766",
+  "est_people": 38,
+  "notes": "Kel. Sukajawa; Kec. Tanjung Karang Barat; Komposisi: 21 putra dan 17 putri; Jenjang: SD sederajat, SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Panti Asuhan Miftahul Ulum",
+  "address": "Jalan Griya Utama No 50",
+  "city": "Bandar Lampung",
+  "contact_person": "Hasan Hidayat",
+  "phone": "081379537088",
+  "est_people": 75,
+  "notes": "Kel. Way Halim Permai; Kec. Way Halim; Komposisi: 25 Putra dan 50 Putri; Jenjang: SMP sederajat, SMA sederajat, Kuliah"
+ },
+ {
+  "name": "Panti Asuhan Mulya Pusat",
+  "address": "Kel. Labuhan Ratu, Kec. Kedaton",
+  "city": "Bandar Lampung",
+  "contact_person": "",
+  "phone": "",
+  "est_people": 0,
+  "notes": "Kel. Labuhan Ratu; Kec. Kedaton"
+ },
+ {
+  "name": "Panti Asuhan Mustika Lampung",
+  "address": "Jalan Wiraswasta Nomor 16",
+  "city": "Bandar Lampung",
+  "contact_person": "Solehah",
+  "phone": "082183085039",
+  "est_people": 30,
+  "notes": "Kel. Gedong Meneng; Kec. Rajabasa; Komposisi: 18 Putra 17 Putri; Jenjang: SD sederajat, SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Panti Asuhan Peduli Harapan Bangsa I",
+  "address": "Jl. H. Agus Salim No.48, Klp. Tiga, Kec. Tj. Karang Bar., Kota Bandar Lampung, Lampung 35127",
+  "city": "Bandar Lampung",
+  "contact_person": "Amir Hamzah",
+  "phone": "081279171720",
+  "est_people": 35,
+  "notes": "Kel. Kelapa tiga; Kec. Tanjung karang barat; Komposisi: 35 putri; Jenjang: TK sederajat, SD sederajat, SMP sederajat, SMA sederajat, Kuliah"
+ },
+ {
+  "name": "Panti Asuhan Peduli Harapan Bangsa II",
+  "address": "Kel. Rajabasa, Kec. Rajabasa",
+  "city": "Bandar Lampung",
+  "contact_person": "",
+  "phone": "",
+  "est_people": 0,
+  "notes": "Kel. Rajabasa; Kec. Rajabasa"
+ },
+ {
+  "name": "Panti Asuhan Qoroba Mulya",
+  "address": "Jalan Soekarno Hatta No 89",
+  "city": "Bandar Lampung",
+  "contact_person": "Khusnul Khotimah",
+  "phone": "081373032004",
+  "est_people": 76,
+  "notes": "Kel. Way Dadi Baru; Kec. Sukarame; Komposisi: 32 Putra dan 44 Putri; Jenjang: SD sederajat, SMP sederajat, SMA sederajat, Kuliah"
+ },
+ {
+  "name": "Panti Asuhan Raden Ajeng Ratu Balqis",
+  "address": "Jl. Bukit 1, Kota Baru, Kec. Tanjungkarang Timur, Kota Bandar Lampung, Lampung 35128",
+  "city": "Bandar Lampung",
+  "contact_person": "",
+  "phone": "",
+  "est_people": 0,
+  "notes": "Kel. Kota Baru; Kec. Tanjung Karang Timur"
+ },
+ {
+  "name": "Panti Asuhan Raudatul Aitam II",
+  "address": "Kel. Tanjung Raya, Kec. Tanjung Karang Timur",
+  "city": "Bandar Lampung",
+  "contact_person": "",
+  "phone": "",
+  "est_people": 0,
+  "notes": "Kel. Tanjung Raya; Kec. Tanjung Karang Timur"
+ },
+ {
+  "name": "Panti Asuhan Raudatul Aitam III",
+  "address": "Jl.abdul mutholib, perumahan griya asri blok B no.12a, kelurahan, Segala Mider, Kec. Tj. Karang Bar., Kota Bandar Lampung, Lampung 35365",
+  "city": "Bandar Lampung",
+  "contact_person": "Karvin",
+  "phone": "089691667978",
+  "est_people": 25,
+  "notes": "Kel. Segala Mider; Kec. Tanjung Karang Barat; Komposisi: 22 Putra dan 3 Putri; Jenjang: SD sederajat, SMP sederajat, SMA sederajat, Kuliah"
+ },
+ {
+  "name": "Panti Asuhan Raudatul Aitam IV",
+  "address": "Kel. Sepang Jaya, Kec. Labuhan Ratu",
+  "city": "Bandar Lampung",
+  "contact_person": "",
+  "phone": "",
+  "est_people": 0,
+  "notes": "Kel. Sepang Jaya; Kec. Labuhan Ratu"
+ },
+ {
+  "name": "Panti Asuhan Roudhotus Sibyan",
+  "address": "Jalan Rawali 1 No.21 Tanjung Agung",
+  "city": "Bandar Lampung",
+  "contact_person": "Pak Ubay",
+  "phone": "082182126572",
+  "est_people": 40,
+  "notes": "Kel. Tanjung Agung; Kec. Tanjung Karang Timur; Komposisi: 20 Putra dan 20 putri; Jenjang: TK sederajat, SD sederajat, SMP sederajat, SMA sederajat, Kuliah"
+ },
+ {
+  "name": "Panti Asuhan Ruwa Jurai",
+  "address": "Jalan Pagar Alam Gang Cenda No 15",
+  "city": "Bandar Lampung",
+  "contact_person": "Asep Kholil",
+  "phone": "081339461945",
+  "est_people": 25,
+  "notes": "Kel. Kedaton; Kec. Kedaton; Komposisi: 12 Putra dan 13 Putri; Jenjang: SD sederajat, SMP sederajat, SMA sederajat; Situs: ruwajurai.or.id"
+ },
+ {
+  "name": "Panti Asuhan Surya Mandiri",
+  "address": "Jalan Sultan Agung No 51",
+  "city": "Bandar Lampung",
+  "contact_person": "Ulman",
+  "phone": "081279809046",
+  "est_people": 25,
+  "notes": "Kel. Sepang Jaya; Kec. Labuhan Ratu; Komposisi: 25 putri; Jenjang: SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Panti Asuhan Tiara Putri",
+  "address": "Jalan Raycudu, Korpri Raya Blok B 14 Nomor 25",
+  "city": "Bandar Lampung",
+  "contact_person": "SEPTI MASTALIZA",
+  "phone": "085380709371",
+  "est_people": 46,
+  "notes": "Kel. Harapan Jaya; Kec. Sukarame; Komposisi: 13 Putra dan 36 Putri; Jenjang: SD sederajat, SMP sederajat, SMA sederajat, Kuliah"
+ },
+ {
+  "name": "Panti Asuhan Trisna Asih",
+  "address": "Jalan pulau pandan no. 28",
+  "city": "Bandar Lampung",
+  "contact_person": "Imas",
+  "phone": "081369489677",
+  "est_people": 35,
+  "notes": "Kel. Way Dadi Baru; Kec. Sukarame; Komposisi: Laki; Jenjang: SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Panti Asuhan Ummi May",
+  "address": "Jalan Tupai Nomor 20, RT. 03",
+  "city": "Bandar Lampung",
+  "contact_person": "Ayu Septiani",
+  "phone": "085381962234",
+  "est_people": 30,
+  "notes": "Kel. Segala Mider; Kec. Tanjung Karang Barat; Komposisi: 9 Putra dan 21 Putri; Jenjang: Belum Bersekolah, TK sederajat, SD sederajat, SMP sederajat, SMA sederajat, Kuliah"
+ },
+ {
+  "name": "Panti Asuhan Yamama",
+  "address": "JL Girijaya Sumber Agung",
+  "city": "Bandar Lampung",
+  "contact_person": "Ibu Dewi",
+  "phone": "082183438438",
+  "est_people": 30,
+  "notes": "Kel. Sumber Agung; Kec. Kemiling; Komposisi: 15 Putra dan 15 putri; Jenjang: SD sederajat, SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Panti Asuhan Yatim Madani",
+  "address": "Jalan kelinci Nomor 29",
+  "city": "Bandar Lampung",
+  "contact_person": "Umi Lena",
+  "phone": "082180542497",
+  "est_people": 20,
+  "notes": "Kel. Kedaton; Kec. Kedaton; Komposisi: 2 putra dan 18 putri; Jenjang: SD sederajat, SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Pondok Pesantren Yatim Piatu & Dhuafa",
+  "address": "Jl. Kayu Manis No.1c, Sepang Jaya, Kec. Kedaton, Kota Bandar Lampung, Lampung 35132",
+  "city": "Bandar Lampung",
+  "contact_person": "Diki",
+  "phone": "081287353308",
+  "est_people": 45,
+  "notes": "Kel. Sepang Jaya; Kec. Kedaton; Komposisi: 45 putra; Jenjang: SD sederajat, SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Rumah Yatim Arrohman Indonesia Cabang Kedaton",
+  "address": "Jalan Sultan Agung No 37, Kedaton",
+  "city": "Bandar Lampung",
+  "contact_person": "",
+  "phone": "085349470264",
+  "est_people": 8,
+  "notes": "Kel. Kedaton; Kec. Kedaton; Komposisi: 8 Putra; Jenjang: SD sederajat, SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Rumah Yatim Arrohman Indonesia Cabang Monginsidi",
+  "address": "Jalan Wolter Monginsidi No 45",
+  "city": "Bandar Lampung",
+  "contact_person": "",
+  "phone": "085349470273",
+  "est_people": 13,
+  "notes": "Kel. Gotong Royong; Kec. Tanjung Karang Pusat; Komposisi: 13 Putri; Jenjang: Belum Bersekolah, SD sederajat, SMP sederajat, SMA sederajat"
+ },
+ {
+  "name": "Asrama Yatim Mandiri",
+  "address": "Jalan Perwira II No 3",
+  "city": "Bandar Lampung",
+  "contact_person": "Nur",
+  "phone": "081274307992",
+  "est_people": 6,
+  "notes": "Kel. Way Halim Permai; Kec. Way Halim; Komposisi: 5 Putra dan 1 Putri; Jenjang: SD sederajat"
+ },
+ {
+  "name": "Panti Asuhan Mardhotillah",
+  "address": "Jalan Nusantara Gang Nusantara V No 85",
+  "city": "Bandar Lampung",
+  "contact_person": "Ummi Ainun",
+  "phone": "085368957043",
+  "est_people": 50,
+  "notes": "Kel. Labuhan Ratu Raya; Kec. Labuhan Ratu; Komposisi: 38 Putra dan 12 Putri; Jenjang: TK sederajat, SD sederajat, SMP sederajat, SMA sederajat, Kuliah"
+ },
+ {
+  "name": "Yayasan Rumah Qur'an As Syahidah",
+  "address": "JL. St. Takdir Nomor 31",
+  "city": "Bandar Lampung",
+  "contact_person": "Haqqoni",
+  "phone": "081393244375",
+  "est_people": 15,
+  "notes": "Kel. Sepang Jaya; Kec. Labuhan Ratu; Komposisi: 15 putri; Jenjang: TK sederajat, SD sederajat, SMP sederajat"
+ },
+ {
+  "name": "PPTQ Al Ihsan",
+  "address": "Jl. Abun Hasan, Sukajaya 2",
+  "city": "Pesawaran",
+  "contact_person": "Ihsan",
+  "phone": "089699492333",
+  "est_people": 30,
+  "notes": "Kel. Sukajaya 2, kurungan nyawa; Kec. Gedong Tataan; Komposisi: Putra 18Putra dan 12Putri; Jenjang: SD sederajat, SMP sederajat"
+ }
+]
