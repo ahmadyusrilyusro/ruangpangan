@@ -4,9 +4,9 @@ const HF = [['rupiah_idr', 'Estimasi rupiah diselamatkan (Rp, angka penuh)'], ['
 
 export default async function (el) {
   if (!can('admin')) { el.innerHTML = '<div class="card empty"><b>Akses terbatas</b>Pengaturan hanya untuk administrator.</div>'; return; }
-  const tabs = [['users', 'Pengguna'], ['profil', 'Kelengkapan Profil'], ['app', 'Aplikasi'], ['audit', 'Jejak Audit']];
-  el.innerHTML = `<div class="pagehead"><div><h2>Pengaturan</h2><p>Pengguna, kelengkapan profil, konfigurasi aplikasi, dan jejak audit.</p></div></div><div class="tabs" id="tabs">${tabs.map(([v, l], i) => `<button data-t="${v}" class="${i ? '' : 'on'}">${l}</button>`).join('')}</div><div id="tab"></div>`;
-  const tab = el.querySelector('#tab'); const show = (t) => { el.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); tab.innerHTML = ''; ({ users, profil, app, audit })[t](tab); };
+  const tabs = [['users', 'Pengguna'], ['profil', 'Kelengkapan Profil'], ['donasi', 'Pengaturan Donasi'], ['app', 'Aplikasi'], ['audit', 'Jejak Audit']];
+  el.innerHTML = `<div class="pagehead"><div><h2>Pengaturan</h2><p>Pengguna, kelengkapan profil, pengaturan donasi, konfigurasi aplikasi, dan jejak audit.</p></div></div><div class="tabs" id="tabs">${tabs.map(([v, l], i) => `<button data-t="${v}" class="${i ? '' : 'on'}">${l}</button>`).join('')}</div><div id="tab"></div>`;
+  const tab = el.querySelector('#tab'); const show = (t) => { el.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); tab.innerHTML = ''; ({ users, profil, donasi, app, audit })[t](tab); };
   el.querySelector('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
   show('users');
 }
@@ -90,4 +90,34 @@ async function profil(el) {
   const draw0 = draw; draw = () => { draw0(); links(); const k = data.rows.filter((r) => (!st.status || r.status === st.status) && (!st.so || (r.so || []).includes(st.so)) && (!st.q || `${r.name} ${r.username} ${r.title} ${r.member_no}`.toLowerCase().includes(st.q.toLowerCase()))).length; el.querySelector('#pp-n').textContent = `${k} pengguna`; };
   el.querySelector('#pp-so').onchange = (e) => { st.so = e.target.value; draw(); };
   el.querySelector('#pp-q').oninput = (e) => { st.q = e.target.value; draw(); }; el.querySelector('#pp-s').onchange = (e) => { st.status = e.target.value; draw(); }; draw();
+}
+
+/* Pengaturan Donasi (Food Rescue): project → donatur, bentuk donasi, varian + berat/rupiah/emisi per porsi */
+async function donasi(el) {
+  el.innerHTML = '<div class="skeleton">Memuat dampak…</div>';
+  let data; try { data = await api('/fr/projects'); } catch (e) { el.innerHTML = `<div class="card empty"><b>Gagal memuat</b>${esc(e.message)}</div>`; return; }
+  const n = (v) => (v == null ? '<span class="muted">belum diatur</span>' : String(v).replace('.', ','));
+  const num = (v) => (v == null || v === '' ? null : v);
+  const form = (p) => {
+    const rows = (p?.variants || [{}]).map((v) => ({ ...v })); const key = uuid();
+    const vrow = (v) => `<div class="fgrid" style="grid-template-columns:2fr 1fr 1fr 1.2fr 1.2fr auto;align-items:end;margin-bottom:8px" data-v="${esc(v.id || '')}"><input class="in" data-k="name" maxlength="80" placeholder="Nama varian" value="${esc(v.name || '')}"><select class="in" data-k="unit">${opts(data.units, v.unit || 'pcs')}</select><input class="in" data-k="kg_per_unit" type="number" min="0" step="any" placeholder="kg/porsi" value="${v.kg_per_unit ?? ''}"><input class="in" data-k="rupiah_per_unit" type="number" min="0" step="any" placeholder="Rp/porsi" value="${v.rupiah_per_unit ?? ''}"><input class="in" data-k="co2e_per_unit" type="number" min="0" step="any" placeholder="kg CO₂e/porsi" value="${v.co2e_per_unit ?? ''}"><button type="button" class="ib" data-rm aria-label="Hapus varian">×</button></div>`;
+    const m = modal(p ? `Ubah Project · ${p.name}` : 'Tambah Project Donasi', `<div class="alert err" id="de" hidden></div><div class="fgrid">${field('Nama project', `<input class="in" id="dn" maxlength="120" value="${esc(p?.name || '')}" placeholder="mis. Bread Rescue x Holland Bakery">`, { req: 1, cls: 'full' })}${field('Donatur', `<input class="in" id="dd" maxlength="120" value="${esc(p?.donor || '')}">`, { req: 1 })}${field('Bentuk donasi', `<input class="in" id="df" maxlength="60" value="${esc(p?.form || '')}" placeholder="Roti / Buah / Nasi Kotak">`, { req: 1 })}
+      ${field('Emoji laporan', `<input class="in" id="de2" maxlength="8" value="${esc(p?.emoji || '🍽️')}">`, { hint: 'Tampil di judul narasi WhatsApp.' })}${field('Status', `<select class="in" id="da">${opts([['1', 'Aktif'], ['0', 'Nonaktif']], p ? String(p.active) : '1')}</select>`, { hint: 'Nonaktif: tidak muncul di form Aktivitas.' })}</div>
+      <h3 class="mt">Varian Donasi</h3><p class="small muted" style="margin:0 0 8px">Berat, rupiah, dan emisi karbon dihitung per satuan (porsi). Perubahan hanya berlaku untuk aktivitas baru; riwayat tidak berubah.</p><div class="small muted fgrid" style="grid-template-columns:2fr 1fr 1fr 1.2fr 1.2fr auto;margin-bottom:4px"><span>Varian</span><span>Satuan</span><span>Berat (kg)</span><span>Rupiah</span><span>Emisi (kg CO₂e)</span><span></span></div><div id="dv">${rows.map(vrow).join('')}</div><button type="button" class="btn ghost" id="dav">${icon('plus')} Tambah Varian</button>`, { size: 'wide', footer: '<button class="btn ghost" data-close>Batal</button><button class="btn" id="ds">Simpan</button>' });
+    const dv = m.el.querySelector('#dv'); m.el.querySelector('#dav').onclick = () => dv.insertAdjacentHTML('beforeend', vrow({}));
+    dv.onclick = (e) => { const b = e.target.closest('[data-rm]'); if (b && dv.children.length > 1) b.closest('[data-v]').remove(); };
+    m.el.querySelector('#ds').onclick = (e) => busy(e.target, async () => {
+      const er = m.el.querySelector('#de'); er.hidden = true; const g = (i) => m.el.querySelector('#' + i).value.trim();
+      const variants = [...dv.children].map((r) => { const f = (k) => r.querySelector(`[data-k=${k}]`).value.trim(); return { id: r.dataset.v || null, name: f('name'), unit: f('unit'), kg_per_unit: num(f('kg_per_unit')), rupiah_per_unit: num(f('rupiah_per_unit')), co2e_per_unit: num(f('co2e_per_unit')) }; });
+      const body = { name: g('dn'), donor: g('dd'), form: g('df'), emoji: g('de2'), active: g('da') === '1', variants };
+      try { p ? await api('/fr/projects/' + p.id, { method: 'PUT', body }) : await api('/fr/projects', { method: 'POST', body, key }); toast('Pengaturan donasi tersimpan'); m.close(); donasi(el); } catch (x) { er.hidden = false; er.textContent = x.message; }
+    });
+  };
+  el.innerHTML = `<div class="toolbar"><div class="sp"></div><button class="btn" id="dp">${icon('plus')} Tambah Project</button></div>
+    <div class="alert info small" style="margin-bottom:14px">Isi berat, rupiah, dan emisi karbon per porsi untuk setiap varian. Varian yang konversinya belum diatur tidak dapat dipakai di form Aktivitas Food Rescue.</div>
+    ${data.projects.length ? data.projects.map((p) => `<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">${esc(p.emoji)} ${esc(p.name)}</h3><span class="badge ${p.active ? 'b-ok' : 'b-gray'}">${p.active ? 'Aktif' : 'Nonaktif'}</span><span style="flex:1"></span><button class="btn ghost" data-e="${p.id}">${icon('pen')} Ubah</button></div>
+      <p class="small muted" style="margin:6px 0 10px">Donatur: <b>${esc(p.donor)}</b> · Bentuk donasi: <b>${esc(p.form)}</b></p>
+      <div class="table-wrap"><table class="t"><thead><tr><th>Varian</th><th>Satuan</th><th>Berat/porsi (kg)</th><th>Rupiah/porsi</th><th>Emisi/porsi (kg CO₂e)</th><th>Status</th></tr></thead><tbody>${p.variants.map((v) => `<tr><td>${esc(v.name)}</td><td>${esc(v.unit)}</td><td>${n(v.kg_per_unit)}</td><td>${v.rupiah_per_unit == null ? n(null) : 'Rp' + String(Math.round(v.rupiah_per_unit)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}</td><td>${n(v.co2e_per_unit)}</td><td>${v.active ? 'Aktif' : '<span class="muted">Dihapus</span>'}</td></tr>`).join('')}</tbody></table></div></div>`).join('') : empty('Belum ada project', 'Tambahkan project donasi Food Rescue.')}`;
+  el.querySelector('#dp').onclick = () => form(null);
+  el.onclick = (e) => { const b = e.target.closest('[data-e]'); if (b) form(data.projects.find((x) => String(x.id) === b.dataset.e)); };
 }

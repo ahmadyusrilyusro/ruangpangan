@@ -120,6 +120,7 @@ const ns = (v) => (v === '' || v == null ? null : v);
 api.use(require('./profile')());
 api.use('/dir', require('./directories')({ auth: async (req, res, next) => next(), idem }));
 api.use(require('./alumni')());
+api.use(require('./foodrescue')({ WRITE, ADMIN, idem }));
 const MEM = require('./members'); // setelah directories: akun anggota dibuat lebih dulu, lalu Nomor ID dicocokkan
 api.get('/lookups', async (req, res) => req.user.role === 'alumni' ? res.json({ partners: [], beneficiaries: [], foods: [], staff: [], constants: C }) : res.json({
   partners: await q('SELECT id,code,name,status FROM partners ORDER BY name'), beneficiaries: await q('SELECT id,code,name,category,status,est_people FROM beneficiaries ORDER BY name'),
@@ -225,6 +226,7 @@ api.put('/foods/:id', ADMIN, async (req, res) => {
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: IMG.MAX_BYTES, files: 1 } });
 api.post('/upload', WRITE, async (req, res, next) => upload.single('file')(req, res, (e) => (e ? next(e.code === 'LIMIT_FILE_SIZE' ? bad('Ukuran berkas maksimal 5 MB') : bad('Unggah gagal')) : next())), async (req, res) => {
   if (!req.file) throw bad('Berkas tidak ditemukan');
+  if (req.body.kind === 'foodrescue' && req.file.size > require('./foodrescue').MAX_PHOTO) throw bad('Ukuran foto maksimal 4,5 MB');
   const ext0 = IMG.sniff(req.file.buffer); if (!ext0) throw bad('Format berkas harus JPG, PNG, HEIC, WEBP, GIF, atau PDF'); const ext = ext0;
   if (ext === 'pdf' && req.body.kind !== 'receipt') throw bad('PDF hanya diperbolehkan untuk bukti terima');
   const c = await IMG.compress(req.file.buffer, ext, 1600); const name = crypto.randomUUID() + '.' + c.ext; await storage.put(name, c.buffer);

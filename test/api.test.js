@@ -654,3 +654,40 @@ test('struktur Bhavana: President, Executive (VP sejajar GS&T), tiga department,
   assert.deepEqual(b.rows.filter((r) => r.division === 'Executive').map((r) => r.position), ['Vice President', 'General Secretary & Treasurer']); assert.equal(b.rows.filter((r) => r.position === 'Department Head').length, 4);
   assert.ok(b.rows.every((r) => r.member_no), 'semua orang tertaut ke Nomor ID');
 });
+
+test('food rescue: pengaturan donasi, aktivitas, narasi, riwayat, hak akses', async () => {
+  const cfg = (await call('GET', '/api/fr/config')).body;
+  const bread = cfg.projects.find((p) => p.name === 'Bread Rescue x Holland Bakery'); const fruit = cfg.projects.find((p) => p.name === 'Fruit Rescue x Sunpride');
+  assert.ok(bread && fruit && cfg.relawan.length >= 2 && cfg.koordinator.length);
+  const up = async () => { const fd = new FormData(); fd.append('kind', 'foodrescue'); fd.append('file', new Blob([PNG], { type: 'image/png' }), 'f.png'); const r = await fetch(base + '/api/upload', { method: 'POST', headers: { cookie }, body: fd }); return (await r.json()).file; };
+  const [f1, f2] = [await up(), await up()]; assert.ok(f1 && f2);
+  const body = (o = {}) => ({ act_date: '2026-11-19', location: 'Panti Asuhan Mardhotillah Lampung', coordinator: cfg.koordinator[0], volunteers: cfg.relawan.slice(0, 2), photo_receive: f1, photo_group: f2,
+    projects: [{ project_id: bread.id, people: 25, lines: [{ variant_id: bread.variants[0].id, qty: 25 }] }], ...o });
+  const bad = await call('POST', '/api/fr/activities', body({ projects: [{ project_id: fruit.id, people: 10, lines: [{ variant_id: fruit.variants[0].id, qty: 5 }] }] }));
+  assert.equal(bad.status, 400); assert.match(bad.body.error, /belum diatur/);
+  assert.equal((await call('POST', '/api/fr/activities', body({ volunteers: ['Orang Asing'] }))).status, 400);
+  assert.equal((await call('POST', '/api/fr/activities', body({ photo_group: 'x.png' }))).status, 400);
+  const ok = await call('POST', '/api/fr/activities', body()); assert.equal(ok.status, 201);
+  assert.equal(ok.body.totals.kg, 3); assert.equal(ok.body.totals.rupiah, 325000);
+  assert.match(ok.body.narasi, /^📢 LAPORAN FOOD RESCUE 🍞\n\n\(Food Rescue Ruang Pangan\)\n\nDetail Kegiatan\n1\. Hari, Tanggal: Kamis, 19 November 2026\n2\. Lokasi Pembagian: Panti Asuhan Mardhotillah Lampung\n3\. Bentuk Donasi: Roti\n4\. Donatur: Holland Bakery\n\nKeluasan Dampak:\n1\. Jumlah Porsi: 25 pcs\n2\. Jumlah Penerima Manfaat: 25 orang\n3\. Estimasi Berat Donasi: 3 kg\n4\. Estimasi Penyetaraan Rupiah: Rp325\.000\n/);
+  assert.match(ok.body.narasi, /DILAPORKAN DAN DIKOORDINASIKAN OLEH:\n.+$/);
+  // admin mengisi konversi buah, lalu dua project dalam satu aktivitas
+  const all = (await call('GET', '/api/fr/projects')).body.projects.find((p) => p.id === fruit.id);
+  const put = await call('PUT', '/api/fr/projects/' + fruit.id, { ...all, variants: all.variants.map((v) => ({ ...v, kg_per_unit: 2, rupiah_per_unit: 20000, co2e_per_unit: 5 })) }); assert.equal(put.status, 200);
+  const two = await call('POST', '/api/fr/activities', body({ projects: [body().projects[0], { project_id: fruit.id, people: 30, lines: [{ variant_id: all.variants[0].id, qty: 10 }, { variant_id: all.variants[1].id, qty: 5 }] }] })); assert.equal(two.status, 201);
+  assert.equal(two.body.totals.rupiah, 325000 + 300000); assert.equal(two.body.totals.kg, 3 + 30);
+  assert.equal((await call('POST', '/api/fr/activities', body({ projects: [body().projects[0], body().projects[0], body().projects[0]] }))).status, 400);
+  const list = (await call('GET', '/api/fr/activities')).body; assert.equal(list.total, 2);
+  // riwayat lama tidak berubah saat konversi diubah
+  assert.equal((await call('GET', '/api/fr/activities/' + ok.body.id)).body.totals.rupiah, 325000);
+  // hak akses: reguler dapat menambah, tetapi tidak dapat mengubah/menghapus/mengatur donasi
+  const mk = await call('POST', '/api/users', { name: 'Reguler Uji', username: 'regulerfr', password: 'sandi12345', role: 'reguler' }); assert.equal(mk.status, 201);
+  const adminCookie = cookie; cookie = ''; await call('POST', '/api/auth/login', { username: 'regulerfr', password: 'sandi12345' });
+  assert.equal((await call('POST', '/api/fr/activities', body({ act_date: '2026-11-20' }))).status, 201);
+  assert.equal((await call('PUT', '/api/fr/activities/' + ok.body.id, body())).status, 403);
+  assert.equal((await call('DELETE', '/api/fr/activities/' + ok.body.id)).status, 403);
+  assert.equal((await call('GET', '/api/fr/projects')).status, 403);
+  cookie = adminCookie;
+  assert.equal((await call('PUT', '/api/fr/activities/' + ok.body.id, body({ location: 'Lokasi Baru' }))).body.location, 'Lokasi Baru');
+  assert.equal((await call('DELETE', '/api/fr/activities/' + two.body.id)).status, 200);
+});

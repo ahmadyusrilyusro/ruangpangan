@@ -17,7 +17,6 @@ function composite({ base, title, sub, tabs }) {
   };
 }
 const soon = (title, sub) => async (el) => { el.innerHTML = `<div class="pagehead"><div><h2>${esc(title)}</h2><p>${esc(sub)}</p></div></div><div class="card empty"><b>Segera hadir</b>Halaman ini sedang disiapkan.</div>`; };
-export const foodrescue = soon('Food Rescue', 'Penyelamatan pangan surplus dari mitra donatur.');
 export const sustainability = soon('Food Sustainability & Campaign', 'Program keberlanjutan pangan dan kampanye.');
 export const struktur = composite({ base: 'struktur', title: 'Struktur Organisasi', sub: 'Struktur Yayasan Harmoni Dampak Lestari Indonesia dan struktur Ruang Pangan per kepengurusan.',
   tabs: [{ id: 'yayasan', label: 'Yayasan Harmoni Dampak Lestari Indonesia', load: () => import('./struktur.js').then((m) => ({ default: m.yayasan })) }, { id: 'ruangpangan', label: 'Ruang Pangan', load: () => import('./struktur.js').then((m) => ({ default: m.ruangPangan })) }] });
@@ -33,3 +32,6 @@ export const dokumen = composite({ base: 'dokumen', title: 'Direktori Dokumen da
 /* Agenda: project, event, dan jadwal kegiatan. Tidak ada di sidebar; dibuka dari Homepage. */
 export const agenda = composite({ base: 'agenda', title: 'Agenda', sub: 'Project, event, dan jadwal kegiatan Ruang Pangan.',
   tabs: [{ id: 'project', label: 'Project', load: dirPage('project', 'Daftar project dan program yang dijalankan. Project yang berjalan atau selesai otomatis menambah capaian di Dashboard.') }, { id: 'event', label: 'Event', load: dirPage('event', 'Event internal, eksternal, dan kolaborasi.') }, { id: 'jadwal', label: 'Jadwal Kegiatan', load: dirPage('jadwal', 'Penjadwalan kegiatan Ruang Pangan.') }] });
+/* Food Rescue: Aktivitas (buat laporan) dan Riwayat */
+export const foodrescue = composite({ base: 'foodrescue', title: 'Food Rescue', sub: 'Catat aktivitas Food Rescue dan buat narasi laporan WhatsApp secara otomatis.',
+  tabs: [{ id: 'aktivitas', label: 'Aktivitas', load: () => import('./foodrescue.js').then((m) => ({ default: m.aktivitas })) }, { id: 'riwayat', label: 'Riwayat', load: () => import('./foodrescue.js').then((m) => ({ default: m.riwayat })) }] });
