@@ -417,3 +417,5 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 .nav-grp{width:100%;background:none;border:0;font:inherit;cursor:pointer;text-align:left}.nav-grp:hover{background:rgba(255,255,255,.1);border-radius:8px}
 .nav-grp .caret{margin-left:auto;width:7px;height:7px;border-right:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(45deg);transition:transform .15s}.nav-grp[aria-expanded=false] .caret{transform:rotate(-45deg)}
 .nav-kids[hidden]{display:none}
+.cb{position:relative}.cb-list{position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:60;max-height:240px;overflow:auto;background:var(--card,#fff);border:1px solid var(--border);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.14)}
+.cb-list [data-k]{padding:8px 12px;cursor:pointer;font-size:13.5px}.cb-list [data-k]:hover,.cb-list [data-k].on{background:rgba(43,107,92,.12)}.cb-list b{color:#2B6B5C}.cb-empty{padding:8px 12px;font-size:13px;color:var(--muted)}
