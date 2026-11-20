@@ -16,26 +16,47 @@ export function narasiModal(a) {
   return m;
 }
 
+/* pilih nama satu per satu: kolom ketik dengan saran (datalist), tombol hijau menambah baris */
+function multiPick(el, { list, values = [], label, addText, placeholder, req = false }) {
+  const id = 'dl' + Math.random().toString(36).slice(2, 8); let vals = values.length ? [...values] : [''];
+  const draw = (focus) => {
+    el.innerHTML = `<datalist id="${id}">${list.map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist><label class="f">${esc(label)}${req ? ' <span class="req">*</span>' : ''}</label>
+      ${vals.map((v, i) => `<div style="display:flex;gap:8px;margin-bottom:8px;max-width:520px"><input class="in" list="${id}" data-i="${i}" value="${esc(v)}" placeholder="${esc(placeholder)}" autocomplete="off"><button type="button" class="ib" data-x="${i}" aria-label="Hapus">×</button></div>`).join('')}
+      <button type="button" class="btn" data-add>${icon('plus')} ${esc(addText)}</button>`;
+    if (focus) el.querySelector(`[data-i="${vals.length - 1}"]`).focus();
+  };
+  const canon = (v) => list.find((n) => n.toLowerCase() === v.trim().toLowerCase()) || v.trim();
+  el.addEventListener('input', (e) => { if (e.target.dataset.i != null) vals[+e.target.dataset.i] = e.target.value; });
+  el.addEventListener('click', (e) => {
+    if (e.target.closest('[data-add]')) { vals.push(''); draw(true); }
+    const x = e.target.closest('[data-x]'); if (x) { vals.splice(+x.dataset.x, 1); if (!vals.length) vals = ['']; draw(); }
+  });
+  draw();
+  return { get: () => [...new Set(vals.map(canon).filter(Boolean))], invalid: () => vals.map(canon).filter((v) => v && !list.includes(v)) };
+}
+
 /* ---------- form aktivitas (dipakai di tab Aktivitas dan di modal ubah oleh admin) ---------- */
-async function form(el, { initial, onSaved, projects }) {
+async function form(el, { initial, agenda, onSaved, projects }) {
   const cfg = await api('/fr/config'); if (projects) cfg.projects = projects; const L = await lookups();
   const bens = L.beneficiaries.filter((b) => b.status === 'Aktif' || b.id === initial?.beneficiary_id);
   const key = uuid();
-  const S = initial ? { date: initial.act_date, ben: initial.beneficiary_id ? String(initial.beneficiary_id) : '__lain', loc: initial.beneficiary_id ? '' : initial.location, coord: initial.coordinator, vols: new Set(initial.volunteers),
+  const S = initial ? { date: initial.act_date, ben: initial.beneficiary_id ? String(initial.beneficiary_id) : '__lain', loc: initial.beneficiary_id ? '' : initial.location, coord: initial.coordinator,
     pj: initial.projects.map((p) => ({ pid: String(p.project_id), people: String(p.people), lines: p.lines.map((l) => ({ vid: String(l.variant_id), qty: String(l.qty) })) })) }
-    : { date: jakartaNow().date, ben: '', loc: '', coord: '', vols: new Set(), pj: [{ pid: '', people: '', lines: [{ vid: '', qty: '' }] }] };
+    : { date: agenda.agenda_date, ben: '', loc: '', coord: agenda.coordinator, pj: [{ pid: String(agenda.project_id), people: '', lines: [{ vid: (cfg.projects.find((x) => x.id === agenda.project_id)?.variants || []).length === 1 ? String(cfg.projects.find((x) => x.id === agenda.project_id).variants[0].id) : '', qty: '' }] }] };
+  const heroes0 = initial ? initial.volunteers : agenda.heroes;
   const prj = (id) => cfg.projects.find((p) => String(p.id) === String(id));
   el.innerHTML = `<div class="alert err" id="fe" hidden></div>
     <div class="card"><h3>Aktivitas</h3><div class="fgrid">${field('Hari, Tanggal', `<input class="in" type="date" id="fd" value="${esc(S.date)}"><div class="small muted" id="fdn" style="margin-top:4px"></div>`, { req: 1 })}
       ${field('Lokasi Pembagian', `<select class="in" id="fb">${opts([...bens.map((b) => [String(b.id), b.name]), ['__lain', 'Lainnya (tulis bebas)']], S.ben, 'Pilih dari Direktori Mitra Penerima Manfaat')}</select>`, { req: 1 })}
       <div class="full" id="flw" ${S.ben === '__lain' ? '' : 'hidden'}>${field('Lokasi Pembagian (Lainnya)', `<input class="in" id="fl" maxlength="150" value="${esc(S.loc)}" placeholder="mis. Panti Asuhan Mardhotillah Lampung">`, { req: 1 })}</div></div></div>
-    <div id="pjs"></div><div style="margin:0 0 14px"><button type="button" class="btn ghost" id="addp">${icon('plus')} Tambah Project (jarang dipakai)</button></div>
+    <div id="pjs"></div><div style="margin:0 0 14px"><button type="button" class="btn" id="addp">${icon('plus')} Tambah Project</button></div>
     <div class="card"><h3>Upload Foto</h3><div class="fgrid">${field('Foto Saat Penerimaan', '<div id="ph1"></div>', { req: 1, hint: '1 foto, maks. 4,5 MB' })}${field('Foto Bersama Penerima Manfaat', '<div id="ph2"></div>', { req: 1, hint: '1 foto, maks. 4,5 MB' })}</div></div>
-    <div class="card"><h3>Regu Bertugas</h3>${field('Koordinator', `<select class="in" id="fc">${opts(cfg.koordinator, S.coord, 'Pilih koordinator')}</select>`, { req: 1, hint: 'Dipilih dari Struktur Organisasi yang aktif.' })}
-      <div style="margin-top:14px"><label class="f">Daftar Relawan <span class="req">*</span></label><div class="small muted" style="margin-bottom:8px">Dipilih dari Struktur Organisasi Ruang Pangan saat ini (Aksanara); boleh lebih dari satu. Terpilih: <b id="vn">0</b></div>
-      <div id="fv" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px 14px">${cfg.relawan.map((n, i) => `<label style="display:flex;gap:8px;align-items:center;font-size:13.5px"><input type="checkbox" data-v="${i}" ${S.vols.has(n) ? 'checked' : ''}> ${esc(n)}</label>`).join('')}</div></div></div>
+    <div class="card"><h3>Kolaborator</h3><div id="fk"></div></div>
+    <div class="card"><h3>Regu Bertugas</h3>${field('Koordinator', `<select class="in" id="fc">${opts(cfg.koordinator, S.coord, 'Pilih koordinator')}</select>`, { req: 1 })}<div style="margin-top:14px" id="fh"></div></div>
     <div style="margin-top:14px"><button class="btn" id="fs">${initial ? 'Simpan Perubahan' : 'Simpan & Buat Laporan'}</button></div>`;
   const $ = (s) => el.querySelector(s);
+  const hp = multiPick($('#fh'), { list: cfg.heroes, values: heroes0, label: 'Food Heroes', addText: 'Tambah Food Heroes', placeholder: 'Ketik atau pilih nama', req: true });
+  const kp = multiPick($('#fk'), { list: cfg.kolaborator, values: initial ? initial.collab : [], label: 'Kolaborator (Mitra Organisasi dan Komunitas)', addText: 'Tambah Kolaborator', placeholder: 'Ketik atau pilih nama mitra' });
   const p1 = photoPicker($('#ph1'), { initial: initial ? [initial.photo_receive] : [], max: 1, kind: 'foodrescue', label: 'Unggah foto' }), p2 = photoPicker($('#ph2'), { initial: initial ? [initial.photo_group] : [], max: 1, kind: 'foodrescue', label: 'Unggah foto' });
   const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'], BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   const dn = () => { const v = $('#fd').value; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { $('#fdn').textContent = ''; return; } const d = new Date(v + 'T00:00:00Z'); $('#fdn').textContent = `${HARI[d.getUTCDay()]}, ${d.getUTCDate()} ${BLN[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
@@ -45,20 +66,18 @@ async function form(el, { initial, onSaved, projects }) {
     $('#addp').hidden = S.pj.length >= 2;
     $('#pjs').innerHTML = S.pj.map((p, i) => { const pr = prj(p.pid); return `<div class="card" data-pj="${i}"><div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0">Project Food Rescue${S.pj.length > 1 ? ' ' + (i + 1) : ''}</h3><span class="sp" style="flex:1"></span>${S.pj.length > 1 ? `<button type="button" class="btn ghost" data-rp="${i}">Hapus project</button>` : ''}</div>
       <p class="small muted" style="margin:10px 0 6px"><b>Detail Project</b></p><div class="fgrid c3">${field('Project', `<select class="in" data-f="pid">${opts(cfg.projects.map((x) => [String(x.id), x.name]), p.pid, 'Pilih project')}</select>`, { req: 1 })}${field('Donatur', `<input class="in" readonly value="${esc(pr?.donor || '')}" placeholder="Terisi otomatis">`)}${field('Bentuk Donasi', `<input class="in" readonly value="${esc(pr?.form || '')}" placeholder="Terisi otomatis">`)}</div>
-      <p class="small muted" style="margin:14px 0 6px"><b>Varian Donasi</b> (bisa lebih dari satu)</p>
+      <p class="small muted" style="margin:14px 0 6px"><b>Varian Donasi</b></p>
       ${p.lines.map((l, j) => { const v = pr?.variants.find((x) => String(x.id) === l.vid); return `<div class="fgrid" style="grid-template-columns:2fr 1fr auto;align-items:end;margin-bottom:8px" data-ln="${j}">${field(j ? '' : 'Varian Donasi', `<select class="in" data-f="vid" ${pr ? '' : 'disabled'}>${opts((pr?.variants || []).map((x) => [String(x.id), x.name]), l.vid, pr ? 'Pilih varian' : 'Pilih project dulu')}</select>`, { req: !j })}${field(j ? '' : 'Jumlah Porsi', `<div style="display:flex;gap:8px;align-items:center"><input class="in" type="number" min="0" step="any" inputmode="decimal" data-f="qty" value="${esc(l.qty)}" placeholder="40"><span class="small nowrap">${esc(v?.unit || '')}</span></div>`, { req: !j })}<div>${p.lines.length > 1 ? `<button type="button" class="ib" data-rl="${j}" aria-label="Hapus varian">×</button>` : ''}</div></div>`; }).join('')}
       <button type="button" class="btn ghost" data-al="${i}">${icon('plus')} Tambah Varian</button>
       <div class="fgrid" style="margin-top:14px">${field('Jumlah Penerima Manfaat', `<div style="display:flex;gap:8px;align-items:center"><input class="in" type="number" min="1" step="1" inputmode="numeric" data-f="people" value="${esc(p.people)}" placeholder="40"><span class="small">orang</span></div>`, { req: 1 })}</div>
       <div data-est style="margin-top:14px"></div></div>`; }).join(''); drawEst();
   };
-  const upVols = () => { $('#vn').textContent = S.vols.size; };
-  drawP(); dn(); upVols();
+  drawP(); dn();
   el.addEventListener('input', (e) => { const t = e.target, b = t.closest('[data-pj]'); if (b) { const p = S.pj[+b.dataset.pj], f = t.dataset.f, ln = t.closest('[data-ln]'); if (f === 'qty') p.lines[+ln.dataset.ln].qty = t.value; else if (f === 'people') p.people = t.value; drawEst(); } if (t.id === 'fd') { S.date = t.value; dn(); } if (t.id === 'fl') S.loc = t.value; });
   el.addEventListener('change', (e) => {
     const t = e.target, b = t.closest('[data-pj]');
     if (b) { const p = S.pj[+b.dataset.pj], f = t.dataset.f; if (f === 'pid') { p.pid = t.value; const pr = prj(p.pid); p.lines = [{ vid: pr?.variants.length === 1 ? String(pr.variants[0].id) : '', qty: p.lines[0]?.qty || '' }]; drawP(); } else if (f === 'vid') { p.lines[+t.closest('[data-ln]').dataset.ln].vid = t.value; drawP(); } }
     if (t.id === 'fb') { S.ben = t.value; $('#flw').hidden = S.ben !== '__lain'; } if (t.id === 'fc') S.coord = t.value;
-    if (t.dataset.v != null) { t.checked ? S.vols.add(cfg.relawan[+t.dataset.v]) : S.vols.delete(cfg.relawan[+t.dataset.v]); upVols(); }
   });
   el.addEventListener('click', (e) => {
     const g = (a) => e.target.closest(`[${a}]`);
@@ -69,24 +88,59 @@ async function form(el, { initial, onSaved, projects }) {
   $('#fs').onclick = (e) => busy(e.target, async () => {
     const er = $('#fe'); er.hidden = true; const fail = (m) => { er.hidden = false; er.textContent = m; er.scrollIntoView({ block: 'center' }); };
     if (p1.uploading() || p2.uploading()) return fail('Tunggu hingga unggahan foto selesai');
-    const body = { act_date: S.date, beneficiary_id: S.ben && S.ben !== '__lain' ? S.ben : null, location: S.ben === '__lain' ? S.loc : '', coordinator: S.coord, volunteers: [...S.vols], photo_receive: p1.get()[0] || '', photo_group: p2.get()[0] || '',
+    const body = { act_date: S.date, beneficiary_id: S.ben && S.ben !== '__lain' ? S.ben : null, location: S.ben === '__lain' ? S.loc : '', coordinator: S.coord, volunteers: hp.get(), collab: kp.get(), agenda_id: agenda?.id, photo_receive: p1.get()[0] || '', photo_group: p2.get()[0] || '',
       projects: S.pj.map((p) => ({ project_id: p.pid, people: p.people, lines: p.lines.map((l) => ({ variant_id: l.vid, qty: l.qty })) })) };
+    if (hp.invalid().length) return fail(`Food Heroes tidak ada dalam daftar: ${hp.invalid().join(', ')}`); if (kp.invalid().length) return fail(`Kolaborator tidak ada dalam daftar mitra: ${kp.invalid().join(', ')}`);
     if (!S.ben) return fail('Pilih lokasi pembagian'); if (S.pj.some((p) => !p.pid)) return fail('Pilih project Food Rescue');
     try { const a = initial ? await api('/fr/activities/' + initial.id, { method: 'PUT', body }) : await api('/fr/activities', { method: 'POST', body, key }); onSaved(a); } catch (x) { fail(x.message); }
   });
 }
 
+const tglPanjang = (v) => { const d = new Date(v + 'T00:00:00Z'); return `${['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][d.getUTCDay()]}, ${d.getUTCDate()} ${['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'][d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+
+/* form tambah/ubah agenda: tanggal, project, koordinator, dan Food Heroes yang ditugaskan */
+function agendaForm(cfg, ag, done) {
+  const key = uuid();
+  const m = modal(ag ? 'Ubah Agenda' : 'Tambah Agenda', `<div class="alert err" id="ae" hidden></div><div class="fgrid">${field('Tanggal', `<input class="in" type="date" id="at" value="${esc(ag?.agenda_date || jakartaNow().date)}">`, { req: 1 })}
+    ${field('Project', `<select class="in" id="ap">${opts(cfg.projects.map((p) => [String(p.id), p.name]), ag ? String(ag.project_id) : '', 'Pilih project')}</select>`, { req: 1 })}
+    ${field('Koordinator', `<select class="in" id="ac">${opts(cfg.koordinator, ag?.coordinator || '', 'Pilih koordinator')}</select>`, { req: 1, cls: 'full' })}<div class="full" id="ah"></div></div>`, { size: 'wide', footer: '<button class="btn ghost" data-close>Batal</button><button class="btn" id="as">Simpan Agenda</button>' });
+  const hp = multiPick(m.el.querySelector('#ah'), { list: cfg.heroes, values: ag?.heroes || [], label: 'Food Heroes', addText: 'Tambah Food Heroes', placeholder: 'Ketik atau pilih nama', req: true });
+  m.el.querySelector('#as').onclick = (e) => busy(e.target, async () => {
+    const er = m.el.querySelector('#ae'); er.hidden = true; const g = (i) => m.el.querySelector('#' + i).value;
+    if (hp.invalid().length) { er.hidden = false; er.textContent = `Food Heroes tidak ada dalam daftar: ${hp.invalid().join(', ')}`; return; }
+    const body = { agenda_date: g('at'), project_id: g('ap'), coordinator: g('ac'), heroes: hp.get() };
+    try { ag ? await api('/fr/agendas/' + ag.id, { method: 'PUT', body }) : await api('/fr/agendas', { method: 'POST', body, key }); toast('Agenda tersimpan'); m.close(); done(); } catch (x) { er.hidden = false; er.textContent = x.message; }
+  });
+}
+
 export async function aktivitas(el) {
   if (!can('admin', 'executive', 'reguler')) { el.innerHTML = '<div class="card empty"><b>Akses terbatas</b>Menu ini tidak tersedia untuk kewenangan Anda.</div>'; return; }
-  const draw = () => { el.innerHTML = '<div id="fr"></div>'; form(el.querySelector('#fr'), { onSaved: (a) => { toast('Aktivitas Food Rescue tersimpan'); narasiModal(a); draw(); } }).catch((e) => { el.innerHTML = `<div class="card empty"><b>Gagal memuat</b>${esc(e.message)}</div>`; }); };
-  draw();
+  const list = async () => {
+    el.innerHTML = '<div class="skeleton">Memuat dampak…</div>';
+    let ags, cfg; try { [ags, cfg] = await Promise.all([api('/fr/agendas'), api('/fr/config')]); } catch (e) { el.innerHTML = `<div class="card empty"><b>Gagal memuat</b>${esc(e.message)}</div>`; return; }
+    el.innerHTML = `<div class="toolbar"><div><b>Agenda Food Rescue</b><div class="small muted">Klik salah satu agenda untuk mengisi laporannya.</div></div><div class="sp"></div><button class="btn" id="ta">${icon('plus')} Tambah Agenda</button></div>
+      ${ags.rows.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px">${ags.rows.map((g) => `<div class="card" data-ag="${g.id}" tabindex="0" role="button" style="cursor:pointer;margin:0"><div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:1">${esc(g.emoji)} ${esc(g.project_name)}</b><span class="badge b-gold">Belum dilaporkan</span></div>
+        <div class="small" style="margin:8px 0 2px"><b>${tglPanjang(g.agenda_date)}</b></div><div class="small muted">Koordinator: ${esc(g.coordinator)}</div><div class="small muted">Food Heroes: ${esc(g.heroes.join(', '))}</div>
+        <div class="acts" style="margin-top:10px;justify-content:flex-end"><button class="ib" data-ed="${g.id}" title="Ubah agenda" aria-label="Ubah agenda">${icon('pen')}</button><button class="ib" data-rm="${g.id}" title="Hapus agenda" aria-label="Hapus agenda">${icon('x')}</button></div></div>`).join('')}</div>` : `<div class="card">${empty('Belum ada agenda', 'Klik Tambah Agenda untuk menugaskan koordinator dan Food Heroes, lalu isi laporannya.')}</div>`}`;
+    el.querySelector('#ta').onclick = () => agendaForm(cfg, null, list);
+    const open = (g) => { el.innerHTML = `<div style="margin-bottom:12px"><button class="btn ghost" id="bk">← Kembali ke daftar agenda</button></div><div class="alert info small">Agenda: <b>${esc(g.project_name)}</b> · ${tglPanjang(g.agenda_date)}</div><div id="fr"></div>`;
+      el.querySelector('#bk').onclick = list;
+      form(el.querySelector('#fr'), { agenda: g, onSaved: (a) => { toast('Aktivitas Food Rescue tersimpan'); narasiModal(a); list(); } }).catch((e) => { el.querySelector('#fr').innerHTML = `<div class="card empty"><b>Gagal memuat</b>${esc(e.message)}</div>`; }); };
+    el.onclick = async (e) => {
+      const ed = e.target.closest('[data-ed]'), rm = e.target.closest('[data-rm]'), card = e.target.closest('[data-ag]'); const find = (id) => ags.rows.find((x) => String(x.id) === String(id));
+      if (ed) return agendaForm(cfg, find(ed.dataset.ed), list);
+      if (rm) { if (!(await confirmBox({ title: 'Hapus agenda?', message: 'Agenda yang belum dilaporkan akan dihapus.', confirmText: 'Hapus', danger: true }))) return; try { await api('/fr/agendas/' + rm.dataset.rm, { method: 'DELETE' }); toast('Agenda dihapus'); list(); } catch (x) { toast(x.message, 'error'); } return; }
+      if (card) open(find(card.dataset.ag));
+    };
+  };
+  list();
 }
 
 /* ---------- riwayat ---------- */
 function detail(id, reload) {
   const m = modal('Detail Food Rescue', '<div class="skeleton">Memuat dampak…</div>', { size: 'wide' });
   api('/fr/activities/' + id).then((a) => {
-    m.body.innerHTML = `${kv([['Kode', esc(a.code)], ['Tanggal', fmtDate(a.act_date)], ['Lokasi pembagian', esc(a.location)], ['Koordinator', esc(a.coordinator)], ['Dicatat oleh', esc(a.created_by_name || '–')]])}
+    m.body.innerHTML = `${kv([['Kode', esc(a.code)], ['Tanggal', fmtDate(a.act_date)], ['Lokasi pembagian', esc(a.location)], ['Koordinator', esc(a.coordinator)], ['Food Heroes', esc(a.volunteers.join(', '))], ['Kolaborator', esc(a.collab.join(', '))], ['Dicatat oleh', esc(a.created_by_name || '–')]])}
       ${a.projects.map((p, i) => `<div class="card" style="margin:12px 0;padding:14px"><b>${esc(p.project_name)}</b><div class="small muted" style="margin-bottom:8px">${esc(p.donor)} · ${esc(p.form)}</div>${kv([['Varian', p.lines.map((l) => `${esc(l.variant_name)}: ${dec(l.qty)} ${esc(l.unit)}`).join('<br>')], ['Penerima manfaat', dot(p.people) + ' orang'], ['Estimasi berat', kg(p.kg)], ['Estimasi emisi CO₂ dicegah', co2(p.co2e)], ['Estimasi rupiah', rp(p.rupiah)]])}</div>`).join('')}
       <div class="small muted" style="margin:0 0 4px">Foto saat penerimaan · Foto bersama penerima manfaat</div><div class="thumbs" style="margin-bottom:12px">${[a.photo_receive, a.photo_group].map((f) => `<a class="thumb" style="width:140px;height:105px" href="${photoUrl(f)}" target="_blank" rel="noopener"><img src="${photoUrl(f)}" alt="Foto" loading="lazy"></a>`).join('')}</div>
       <label class="f">Narasi laporan WhatsApp</label><textarea class="in" id="nr" readonly rows="16" style="font-family:inherit;line-height:1.5">${esc(a.narasi)}</textarea>`;

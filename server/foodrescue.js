@@ -21,6 +21,9 @@ const DDL = [
   `CREATE TABLE IF NOT EXISTS fr_activities(id SERIAL PRIMARY KEY, code TEXT UNIQUE NOT NULL, act_date TEXT NOT NULL, beneficiary_id INTEGER REFERENCES beneficiaries(id), location TEXT NOT NULL, photo_receive TEXT NOT NULL, photo_group TEXT NOT NULL, coordinator TEXT NOT NULL, volunteers TEXT NOT NULL DEFAULT '[]', created_by INTEGER REFERENCES users(id), created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS fr_act_projects(id SERIAL PRIMARY KEY, activity_id INTEGER NOT NULL REFERENCES fr_activities(id) ON DELETE CASCADE, seq INTEGER NOT NULL, project_id INTEGER REFERENCES fr_projects(id), project_name TEXT NOT NULL, donor TEXT NOT NULL, form TEXT NOT NULL, emoji TEXT NOT NULL, people INTEGER NOT NULL, kg DOUBLE PRECISION NOT NULL, co2e DOUBLE PRECISION NOT NULL, rupiah DOUBLE PRECISION NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS fr_act_lines(id SERIAL PRIMARY KEY, act_project_id INTEGER NOT NULL REFERENCES fr_act_projects(id) ON DELETE CASCADE, variant_id INTEGER REFERENCES fr_variants(id), variant_name TEXT NOT NULL, unit TEXT NOT NULL, qty DOUBLE PRECISION NOT NULL, kg_per_unit DOUBLE PRECISION NOT NULL, rupiah_per_unit DOUBLE PRECISION NOT NULL, co2e_per_unit DOUBLE PRECISION NOT NULL, kg DOUBLE PRECISION NOT NULL, co2e DOUBLE PRECISION NOT NULL, rupiah DOUBLE PRECISION NOT NULL)`,
+  "ALTER TABLE fr_activities ADD COLUMN IF NOT EXISTS collab TEXT NOT NULL DEFAULT '[]'",
+  `CREATE TABLE IF NOT EXISTS fr_agendas(id SERIAL PRIMARY KEY, code TEXT UNIQUE NOT NULL, agenda_date TEXT NOT NULL, project_id INTEGER NOT NULL REFERENCES fr_projects(id), coordinator TEXT NOT NULL, heroes TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'Direncanakan' CHECK(status IN ('Direncanakan','Selesai')), activity_id INTEGER REFERENCES fr_activities(id) ON DELETE SET NULL, created_by INTEGER REFERENCES users(id), created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  'CREATE INDEX IF NOT EXISTS ix_fr_agenda ON fr_agendas(status, agenda_date)',
   'CREATE INDEX IF NOT EXISTS ix_fr_act_date ON fr_activities(act_date)',
   'CREATE INDEX IF NOT EXISTS ix_fr_actproj ON fr_act_projects(activity_id)',
   'CREATE INDEX IF NOT EXISTS ix_fr_lines ON fr_act_lines(act_project_id)',
@@ -78,6 +81,14 @@ async function saveProject(id, d) {
 /* ---------- aktivitas ---------- */
 const people = async (all) => (await q(`SELECT DISTINCT name FROM org_members WHERE status='Aktif' AND ${all ? "(org='Yayasan' OR (org='Ruang Pangan' AND period LIKE 'Aksanara%'))" : "org='Ruang Pangan' AND period LIKE 'Aksanara%'"} ORDER BY name`)).map((x) => x.name);
 
+const collabs = async () => (await q("SELECT DISTINCT name FROM partners WHERE mitra_type='Mitra Organisasi dan Komunitas' AND status='Aktif' ORDER BY name")).map((x) => x.name);
+/* daftar nama dari kolom isian bebas: dibersihkan, tanpa duplikat, dan harus ada di daftar resmi */
+const pick = (v, ok, label, { min = 0 } = {}) => {
+  const out = [...new Set((Array.isArray(v) ? v : []).map((x) => str(x, 150)).filter(Boolean))];
+  if (out.length < min) throw bad(`Pilih minimal ${min} ${label}`);
+  for (const n of out) if (!ok.includes(n)) throw bad(`${label} "${n}" tidak ada dalam daftar`);
+  return out;
+};
 async function activityInput(b) {
   const act_date = dateOnly(b.act_date, 'Tanggal', true);
   let beneficiary_id = null, location;
@@ -102,16 +113,14 @@ async function activityInput(b) {
     projects.push({ p, people: ppl, lines, kg: r3(tk), co2e: r3(tc), rupiah: Math.round(tr) });
   }
   const coordinator = need(b.coordinator, 'Koordinator', 100); if (!(await people(true)).includes(coordinator)) throw bad('Koordinator harus anggota aktif Struktur Organisasi');
-  const vols = [...new Set((Array.isArray(b.volunteers) ? b.volunteers : []).map((x) => str(x, 100)))]; const ok = await people(false);
-  if (!vols.length) throw bad('Pilih minimal satu relawan');
-  for (const v of vols) if (!ok.includes(v)) throw bad(`Relawan "${v}" bukan anggota aktif Struktur Organisasi (Aksanara)`);
+  const vols = pick(b.volunteers, await people(false), 'Food Heroes', { min: 1 }); const collab = pick(b.collab, await collabs(), 'Kolaborator');
   const ph = (v, label) => { const f = str(v, 80); if (!FILE_RE.test(f) || /\.pdf$/.test(f)) throw bad(`${label} wajib diunggah (1 foto)`); return f; };
-  return { act_date, beneficiary_id, location, projects, coordinator, vols, photo_receive: ph(b.photo_receive, 'Foto saat penerimaan'), photo_group: ph(b.photo_group, 'Foto bersama penerima manfaat') };
+  return { act_date, beneficiary_id, location, projects, coordinator, vols, collab, photo_receive: ph(b.photo_receive, 'Foto saat penerimaan'), photo_group: ph(b.photo_group, 'Foto bersama penerima manfaat') };
 }
 async function writeActivity(id, d, user) {
   const t = nowStr();
-  if (id) { await run('UPDATE fr_activities SET act_date=?,beneficiary_id=?,location=?,photo_receive=?,photo_group=?,coordinator=?,volunteers=?,updated_at=? WHERE id=?', d.act_date, d.beneficiary_id, d.location, d.photo_receive, d.photo_group, d.coordinator, JSON.stringify(d.vols), t, id); await run('DELETE FROM fr_act_projects WHERE activity_id=?', id); }
-  else id = (await run('INSERT INTO fr_activities(code,act_date,beneficiary_id,location,photo_receive,photo_group,coordinator,volunteers,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)', await nextCode('FRA', d.act_date.slice(0, 4)), d.act_date, d.beneficiary_id, d.location, d.photo_receive, d.photo_group, d.coordinator, JSON.stringify(d.vols), user.id, t, t)).lastInsertRowid;
+  if (id) { await run('UPDATE fr_activities SET act_date=?,beneficiary_id=?,location=?,photo_receive=?,photo_group=?,coordinator=?,volunteers=?,collab=?,updated_at=? WHERE id=?', d.act_date, d.beneficiary_id, d.location, d.photo_receive, d.photo_group, d.coordinator, JSON.stringify(d.vols), JSON.stringify(d.collab), t, id); await run('DELETE FROM fr_act_projects WHERE activity_id=?', id); }
+  else id = (await run('INSERT INTO fr_activities(code,act_date,beneficiary_id,location,photo_receive,photo_group,coordinator,volunteers,collab,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', await nextCode('FRA', d.act_date.slice(0, 4)), d.act_date, d.beneficiary_id, d.location, d.photo_receive, d.photo_group, d.coordinator, JSON.stringify(d.vols), JSON.stringify(d.collab), user.id, t, t)).lastInsertRowid;
   for (const [i, x] of d.projects.entries()) {
     const ap = (await run('INSERT INTO fr_act_projects(activity_id,seq,project_id,project_name,donor,form,emoji,people,kg,co2e,rupiah) VALUES(?,?,?,?,?,?,?,?,?,?,?)', id, i + 1, x.p.id, x.p.name, x.p.donor, x.p.form, x.p.emoji, x.people, x.kg, x.co2e, x.rupiah)).lastInsertRowid;
     for (const l of x.lines) await run('INSERT INTO fr_act_lines(act_project_id,variant_id,variant_name,unit,qty,kg_per_unit,rupiah_per_unit,co2e_per_unit,kg,co2e,rupiah) VALUES(?,?,?,?,?,?,?,?,?,?,?)', ap, l.variant_id, l.variant_name, l.unit, l.qty, l.kgu, l.rpu, l.cu, l.kg, l.co2e, l.rupiah);
@@ -126,6 +135,7 @@ function narasi(a) {
   const L = [`📢 LAPORAN FOOD RESCUE ${emoji}`, '', '(Food Rescue Ruang Pangan)', '', 'Detail Kegiatan', `1. Hari, Tanggal: ${tgl(a.act_date)}`, `2. Lokasi Pembagian: ${a.location}`];
   if (P.length === 1) L.push(`3. Bentuk Donasi: ${P[0].form}`, `4. Donatur: ${P[0].donor}`);
   else P.forEach((p, i) => L.push(`${3 + i * 2}. Bentuk Donasi ${i + 1}: ${p.form}`, `${4 + i * 2}. Donatur ${i + 1}: ${p.donor}`));
+  if (a.collab && a.collab.length) L.push(`${L.length - 4}. Kolaborator: ${a.collab.join(', ')}`);
   L.push('');
   const impact = (p, pre) => { const o = []; let n = 1; const tag = pre ? ` (${p.project_name})` : '';
     if (p.lines.length > 1) { o.push(`${n++}. Jumlah Porsi: ${portions(p.lines)}${tag}`); p.lines.forEach((l) => o.push(`    - ${l.variant_name}: ${dec(l.qty)} ${l.unit}`)); } else o.push(`${n++}. Jumlah Porsi: ${portions(p.lines)}${tag}`);
@@ -140,19 +150,41 @@ function narasi(a) {
 async function load(id) {
   const a = await q1('SELECT a.*, u.name AS created_by_name FROM fr_activities a LEFT JOIN users u ON u.id=a.created_by WHERE a.id=?', id); if (!a) throw new HttpError(404, 'Aktivitas tidak ditemukan');
   const ps = await q('SELECT * FROM fr_act_projects WHERE activity_id=? ORDER BY seq', id); const ls = ps.length ? await q(`SELECT * FROM fr_act_lines WHERE act_project_id IN (${ps.map(() => '?').join(',')}) ORDER BY id`, ...ps.map((p) => p.id)) : [];
-  a.volunteers = JSON.parse(a.volunteers || '[]'); a.projects = ps.map((p) => ({ ...p, lines: ls.filter((l) => l.act_project_id === p.id) }));
+  a.volunteers = JSON.parse(a.volunteers || '[]'); a.collab = JSON.parse(a.collab || '[]'); a.projects = ps.map((p) => ({ ...p, lines: ls.filter((l) => l.act_project_id === p.id) }));
   a.totals = { people: a.projects.reduce((s, p) => s + p.people, 0), kg: r3(a.projects.reduce((s, p) => s + p.kg, 0)), co2e: r3(a.projects.reduce((s, p) => s + p.co2e, 0)), rupiah: a.projects.reduce((s, p) => s + p.rupiah, 0) };
   a.narasi = narasi(a); return a;
 }
 
 module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
   const r = express.Router();
-  r.get('/fr/config', async (req, res) => res.json({ projects: await projectsWithVariants(false), relawan: await people(false), koordinator: await people(true), units: C.UNITS }));
+  r.get('/fr/config', async (req, res) => res.json({ projects: await projectsWithVariants(false), heroes: await people(false), koordinator: await people(true), kolaborator: await collabs(), units: C.UNITS }));
   r.get('/fr/projects', ADMIN, async (req, res) => res.json({ projects: await projectsWithVariants(true), units: C.UNITS }));
   r.post('/fr/projects', ADMIN, async (req, res) => { const d = projectInput(req.body); const id = await saveProject(null, d); await audit(req.user, 'TAMBAH', 'pengaturan donasi', id, d.name, req.ip); res.status(201).json({ id }); });
   r.put('/fr/projects/:id', ADMIN, async (req, res) => {
     const cur = await q1('SELECT id FROM fr_projects WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Project tidak ditemukan');
     const d = projectInput(req.body); await saveProject(cur.id, d); await audit(req.user, 'UBAH', 'pengaturan donasi', cur.id, d.name, req.ip); res.json({ id: cur.id });
+  });
+  const agRow = (x) => ({ ...x, heroes: JSON.parse(x.heroes || '[]') });
+  const agSel = 'SELECT g.*, p.name project_name, p.emoji FROM fr_agendas g JOIN fr_projects p ON p.id=g.project_id';
+  async function agInput(b) {
+    const p = await q1('SELECT id FROM fr_projects WHERE id=? AND active=1', b.project_id); if (!p) throw bad('Pilih project Food Rescue');
+    const coordinator = need(b.coordinator, 'Koordinator', 100); if (!(await people(true)).includes(coordinator)) throw bad('Koordinator harus anggota aktif Struktur Organisasi');
+    return { date: dateOnly(b.agenda_date, 'Tanggal agenda', true), project_id: p.id, coordinator, heroes: pick(b.heroes, await people(false), 'Food Heroes', { min: 1 }) };
+  }
+  r.get('/fr/agendas', async (req, res) => { const st = req.query.status === 'Selesai' ? 'Selesai' : 'Direncanakan'; res.json({ rows: (await q(`${agSel} WHERE g.status=? ORDER BY g.agenda_date ${st === 'Selesai' ? 'DESC' : ''}, g.id`, st)).map(agRow) }); });
+  r.post('/fr/agendas', WRITE, idem, async (req, res) => {
+    const d = await agInput(req.body); const t = nowStr();
+    const id = (await run('INSERT INTO fr_agendas(code,agenda_date,project_id,coordinator,heroes,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)', await nextCode('FRG', d.date.slice(0, 4)), d.date, d.project_id, d.coordinator, JSON.stringify(d.heroes), req.user.id, t, t)).lastInsertRowid;
+    await audit(req.user, 'TAMBAH', 'agenda food rescue', id, `${d.date} · ${d.coordinator}`, req.ip); res.status(201).json(agRow(await q1(`${agSel} WHERE g.id=?`, id)));
+  });
+  r.put('/fr/agendas/:id', WRITE, async (req, res) => {
+    const cur = await q1('SELECT id,status FROM fr_agendas WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Agenda tidak ditemukan'); if (cur.status !== 'Direncanakan') throw bad('Agenda yang sudah dilaporkan tidak dapat diubah');
+    const d = await agInput(req.body); await run('UPDATE fr_agendas SET agenda_date=?,project_id=?,coordinator=?,heroes=?,updated_at=? WHERE id=?', d.date, d.project_id, d.coordinator, JSON.stringify(d.heroes), nowStr(), cur.id);
+    await audit(req.user, 'UBAH', 'agenda food rescue', cur.id, `${d.date} · ${d.coordinator}`, req.ip); res.json(agRow(await q1(`${agSel} WHERE g.id=?`, cur.id)));
+  });
+  r.delete('/fr/agendas/:id', WRITE, async (req, res) => {
+    const cur = await q1('SELECT id,status FROM fr_agendas WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Agenda tidak ditemukan'); if (cur.status !== 'Direncanakan') throw bad('Agenda yang sudah dilaporkan tidak dapat dihapus');
+    await run('DELETE FROM fr_agendas WHERE id=?', cur.id); await audit(req.user, 'HAPUS', 'agenda food rescue', cur.id, null, req.ip); res.json({ ok: true });
   });
   r.get('/fr/activities', async (req, res) => {
     let w = 'WHERE 1=1'; const a = [];
@@ -169,7 +201,12 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
   });
   r.get('/fr/activities/:id', async (req, res) => { if (!/^\d+$/.test(req.params.id)) throw new HttpError(404, 'Aktivitas tidak ditemukan'); res.json(await load(req.params.id)); });
   r.post('/fr/activities', WRITE, idem, async (req, res) => {
-    const d = await activityInput(req.body); const id = await tx(() => writeActivity(null, d, req.user)); const a = await load(id);
+    if (!/^\d+$/.test(String(req.body.agenda_id || ''))) throw bad('Pilih agenda yang akan dilaporkan');
+    const d = await activityInput(req.body);
+    const id = await tx(async () => { // agenda hanya boleh dilaporkan satu kali (pemeriksaan di dalam tx yang diserialkan)
+      const ag = await q1('SELECT id,status FROM fr_agendas WHERE id=?', req.body.agenda_id); if (!ag) throw new HttpError(404, 'Agenda tidak ditemukan'); if (ag.status !== 'Direncanakan') throw bad('Agenda ini sudah dilaporkan');
+      const nid = await writeActivity(null, d, req.user); await run("UPDATE fr_agendas SET status='Selesai', activity_id=?, updated_at=? WHERE id=?", nid, nowStr(), ag.id); return nid;
+    }); const a = await load(id);
     await audit(req.user, 'TAMBAH', 'food rescue', a.code, `${a.location} · ${a.projects.map((p) => p.project_name).join(' + ')}`, req.ip); res.status(201).json(a);
   });
   r.put('/fr/activities/:id', ADMIN, async (req, res) => {
@@ -179,7 +216,7 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
   });
   r.delete('/fr/activities/:id', ADMIN, async (req, res) => {
     const cur = await q1('SELECT id,code,location FROM fr_activities WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Aktivitas tidak ditemukan');
-    await tx(async () => { await run('DELETE FROM fr_activities WHERE id=?', cur.id); }); await audit(req.user, 'HAPUS', 'food rescue', cur.code, cur.location, req.ip); res.json({ ok: true });
+    await tx(async () => { await run("UPDATE fr_agendas SET status='Direncanakan', activity_id=NULL WHERE activity_id=?", cur.id); await run('DELETE FROM fr_activities WHERE id=?', cur.id); }); /* agenda kembali menunggu laporan */ await audit(req.user, 'HAPUS', 'food rescue', cur.code, cur.location, req.ip); res.json({ ok: true });
   });
   return r;
 };
