@@ -16,8 +16,9 @@ function composite({ base, title, sub, tabs }) {
     await show(tabs.find((t) => t.id === tab) || tabs[0], false);
   };
 }
-export const terima = composite({ base: 'terima', title: 'Terima & Distribusi', sub: 'Dokumentasi penerimaan surplus dari mitra dan distribusinya ke penerima manfaat, lengkap dengan rekap dan link Google Drive.',
-  tabs: [{ id: 'penerimaan', label: 'Penerimaan Surplus', load: () => import('./incoming.js') }, { id: 'distribusi', label: 'Distribusi Surplus', load: () => import('./distribution.js') }, { id: 'laporan', label: 'Rekap & Laporan', load: () => import('./reports.js') }] });
+const soon = (title, sub) => async (el) => { el.innerHTML = `<div class="pagehead"><div><h2>${esc(title)}</h2><p>${esc(sub)}</p></div></div><div class="card empty"><b>Segera hadir</b>Halaman ini sedang disiapkan.</div>`; };
+export const foodrescue = soon('Food Rescue', 'Penyelamatan pangan surplus dari mitra donatur.');
+export const sustainability = soon('Food Sustainability & Campaign', 'Program keberlanjutan pangan dan kampanye.');
 export const struktur = composite({ base: 'struktur', title: 'Struktur Organisasi', sub: 'Struktur Yayasan Harmoni Dampak Lestari Indonesia dan struktur Ruang Pangan per kepengurusan.',
   tabs: [{ id: 'yayasan', label: 'Yayasan Harmoni Dampak Lestari Indonesia', load: () => import('./struktur.js').then((m) => ({ default: m.yayasan })) }, { id: 'ruangpangan', label: 'Ruang Pangan', load: () => import('./struktur.js').then((m) => ({ default: m.ruangPangan })) }] });
 /* Direktori Mitra: 8 jenis mitra, masing-masing satu sub-halaman (hanya kotak pencarian, tanpa filter) */

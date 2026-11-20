@@ -3,16 +3,17 @@ import { ROLE, ALUMNI_PAGES, eyeify, state, api, esc, icon, logoSvg, rkLogo, set
 
 const SECTIONS = [
   { title: '', items: [['home', 'Homepage', 'home'], ['dashboard', 'Dashboard', 'grid']] },
-  { title: 'Berdampak', items: [['terima', 'Terima & Distribusi', 'download'], ['stok', 'Manajemen Stok', 'box'], ['mitra', 'Direktori Mitra', 'briefcase']] },
+  { title: 'Berdampak', items: [['foodrescue', 'Food Rescue', 'heart'], { group: 'Food Drive', icon: 'download', items: [['terima', 'Terima', 'download', null, 'Food Drive – Terima'], ['kelola', 'Kelola', 'file', null, 'Food Drive – Kelola'], ['stok', 'Manajemen Stok', 'box', null, 'Food Drive – Manajemen Stok'], ['distribusi', 'Distribusi', 'users', null, 'Food Drive – Distribusi']] }, ['sustainability', 'Food Sustainability & Campaign', 'award'], ['mitra', 'Direktori Mitra', 'briefcase']] },
   { title: 'Bertumbuh', items: [['dokumen', 'Direktori Dokumen dan Aset', 'file'], ['struktur', 'Struktur Organisasi', 'sitemap'], ['alumni', 'Direktori Alumni', 'award']] },
 ];
 const HIDDEN = [['agenda', 'Agenda', 'calendar'], ['profile', 'Profil', 'user'],  ['settings', 'Pengaturan', 'sliders', 'admin']]; // dibuka dari menu pengguna (kanan atas), tidak ada di sidebar
-const NAV = [...SECTIONS.flatMap((s) => s.items), ...HIDDEN];
+const flat = (items) => items.flatMap((i) => (i.group ? i.items : [i]));
+const NAV = [...SECTIONS.flatMap((s) => flat(s.items)), ...HIDDEN];
 // alamat lama / sub-halaman → [halaman, tab]
-const ALIAS = { penerimaan: ['terima', 'penerimaan'], distribusi: ['terima', 'distribusi'], laporan: ['terima', 'laporan'], makanan: ['stok', 'makanan'], jadwal: ['agenda', 'jadwal'], project: ['agenda', 'project'], event: ['agenda', 'event'], penerima: ['mitra', 'penerima'], prosedur: ['dokumen', 'dokumen'], pengaturan: ['profile'] };
+const ALIAS = { penerimaan: ['terima'], laporan: ['kelola'], makanan: ['stok', 'makanan'], jadwal: ['agenda', 'jadwal'], project: ['agenda', 'project'], event: ['agenda', 'event'], penerima: ['mitra', 'penerima'], prosedur: ['dokumen', 'dokumen'], pengaturan: ['profile'] };
 const dir = (key, sub) => () => import('./directory.js').then((m) => ({ default: m.default(key, sub) }));
 const comp = (k) => () => import('./composite.js').then((m) => ({ default: m[k] }));
-const PAGES = { home: () => import('./home.js'), dashboard: () => import('./dashboard.js'), terima: comp('terima'), stok: () => import('./stock.js'),
+const PAGES = { home: () => import('./home.js'), dashboard: () => import('./dashboard.js'), foodrescue: comp('foodrescue'), sustainability: comp('sustainability'), terima: () => import('./incoming.js'), kelola: () => import('./reports.js'), stok: () => import('./stock.js'), distribusi: () => import('./distribution.js'),
   mitra: comp('mitra'), dokumen: comp('dokumen'), agenda: comp('agenda'),
   profile: () => import('./profile.js'), settings: () => import('./settings.js'),
   struktur: comp('struktur'),
@@ -69,7 +70,7 @@ function forcePassword() {
 function layout() {
   const u = state.user; const ini = u.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   app.innerHTML = `<div class="shell"><aside class="sidebar" id="sb"><div class="brand">${rkLogo(46)}<div><b>RANGKULAN</b><span>Bertumbuh dan Berdampak</span></div></div>
-    <nav class="nav" aria-label="Navigasi utama">${SECTIONS.map((sec) => { const link = ([id, l, ic, role]) => ((role && role !== u.role) || !allowedPage(id) ? '' : `<a href="#/${id}" data-nav="${id}">${icon(ic)}<span>${l}</span></a>`); const items = sec.items.map(link).join(''); if (!items) return ''; return `${sec.title ? `<div class="nav-sec">${esc(sec.title)}</div>` : ''}${items}${sec.sub ? `<div class="nav-sub">${esc(sec.sub.title)}</div>${sec.sub.items.map(link).join('')}` : ''}`; }).join('')}</nav>
+    <nav class="nav" aria-label="Navigasi utama">${SECTIONS.map((sec) => { const link = ([id, l, ic, role]) => ((role && role !== u.role) || !allowedPage(id) ? '' : `<a href="#/${id}" data-nav="${id}">${icon(ic)}<span>${l}</span></a>`); const items = sec.items.map((i) => (i.group ? (() => { const kids = i.items.map(link).join(''); return kids ? `<div class="nav-grp">${icon(i.icon)}<span>${esc(i.group)}</span></div><div class="nav-kids">${kids}</div>` : ''; })() : link(i))).join(''); if (!items) return ''; return `${sec.title ? `<div class="nav-sec">${esc(sec.title)}</div>` : ''}${items}${sec.sub ? `<div class="nav-sub">${esc(sec.sub.title)}</div>${sec.sub.items.map(link).join('')}` : ''}`; }).join('')}</nav>
     <div class="side-foot">Yayasan Harmoni Dampak Lestari Indonesia</div></aside><div class="scrim" id="scrim"></div>
     <div class="main"><header class="topbar"><button class="iconbtn burger" id="burger" aria-label="Menu">${icon('menu')}</button><h1 id="title"></h1>
       <div class="menu-wrap" ${u.role === 'alumni' ? 'hidden' : ''}><button class="iconbtn" id="bell" aria-label="Notifikasi">${icon('bell')}<span class="dot" id="bellc" hidden></span></button><div class="menu" id="bellm" style="min-width:300px"></div></div>
