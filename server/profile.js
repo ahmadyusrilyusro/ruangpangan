@@ -25,7 +25,7 @@ const ORGS = [{ value: 'Yayasan', label: 'Yayasan Harmoni Dampak Lestari Indones
 /* Ruang Pangan: Executive → President; department lain → Team Member/Team Leader/Vice President (Vice President tidak punya team) */
 const POSISI_RP = { Executive: ['President'], Lainnya: ['Team Member', 'Team Leader', 'Vice President'] };
 /* Periode Perdana s.d. Saivara memakai daftar posisi tersendiri; Aksanara memakai daftar di atas */
-const POSISI_RP_LAMA = { Executive: ['President', 'Vice President', 'General Secretary', 'General Treasurer'], Lainnya: ['Team Member', 'Team Leader', 'Department Head', 'Vice Department Head'] };
+const POSISI_RP_LAMA = { Executive: ['President', 'Vice President', 'General Secretary', 'General Treasurer', 'General Secretary & Treasurer'], Lainnya: ['Team Member', 'Team Leader', 'Department Head', 'Vice Department Head'] };
 const kpLama = (nama) => { const k = OPT.kepengurusan; return k.indexOf(nama) >= 0 && k.indexOf(nama) <= k.indexOf('Saivara'); };
 const posisiFor = (org, dept, nama) => (org === 'Ruang Pangan' ? (kpLama(nama) ? POSISI_RP_LAMA : POSISI_RP)[dept === 'Executive' ? 'Executive' : 'Lainnya'] : POSISI[org] || []);
 const POSISI = { 'Ruang Pangan': ['Team Member', 'Team Leader', 'Vice President', 'President'],

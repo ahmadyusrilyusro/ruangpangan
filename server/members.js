@@ -176,8 +176,26 @@ onInit(async () => {
       await setSetting('seed_mahavira', '1');
     });
   }
+  /* struktur Ruang Pangan kepengurusan Bhavana (sekali per database; tanpa tahun karena belum diketahui). Nama mengikuti registri; Nomor ID ditetapkan langsung. */
+  {
+    const P = 'Bhavana'; const ts = nowStr(); let n = 0;
+    const add = async (name, no, position, division) => run('INSERT INTO org_members(code,name,org,position,division,period,member_no,sort_no,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)', await nextCode('STR'), name, 'Ruang Pangan', position, division, P, no, ++n, 'Aktif', ts, ts);
+    await tx(async () => {
+      if ((await getSettings()).seed_bhavana === '1') return;
+      n = (await q1('SELECT COALESCE(MAX(sort_no),0) m FROM org_members')).m;
+      await add('Ahmad Yusril Yusro', 'HDLRP2005', 'President', null); await add('Muhammad Rian Hidayat', 'HDLRP2010', 'Vice President', 'Executive'); await add('Mutia Rahmanita', 'HDLRP2225', 'General Secretary & Treasurer', 'Executive');
+      for (const [div, head, members] of [
+        ['Social Impact', ['Denis Anelka', 'HDLRP2004'], [['Bagio Alief', 'HDLRP2201'], ['Cindy Veronica', 'HDLRP2202'], ['Maya Nirwana', 'HDLRP2203'], ['Qintara Faiza', 'HDLRP2204'], ['Dimas Ferdiansyah', 'HDLRP2006'], ['Siti Amanda Anisatuz Zahra', 'HDLRP2206'], ['Yoga Adit Ramadhani', 'HDLRP2207'], ['Maula Arifatuzzakiyah', 'HDLRP2208'], ['Doni Juliansyah', 'HDLRP2209'], ['Siti Maryani', 'HDLRP2210']]],
+        ['Public Relation', ['Arda Kurnia', 'HDLRP2011'], [['Reynaldo', 'HDLRP2211'], ['Anindya Putri Nismara', 'HDLRP2212'], ['Muhammad Fadil Akbar', 'HDLRP2213'], ['Resti Apriliyani', 'HDLRP2214'], ['Salsabila Maharani', 'HDLRP2215'], ['Salsabila Hanifa Yolanda', 'HDLRP2216']]],
+        ['Media & Creative', ['Raihan Adhyiatma Attala', 'HDLRP2016'], [['Fajar Hamzah', 'HDLRP2220'], ['Dina Yulia Astuti', 'HDLRP2219'], ['Az Zahra Fithri Salsabia', 'HDLRP2221'], ['Adela Melati Thohiroh Ajima', 'HDLRP2217'], ['Bayu Hendarto', 'HDLRP2223'], ['Zulfa Salsabila Khaer', 'HDLRP2224']]],
+        ['Talent Management', ['Azzahra Sefta Soleha', 'HDLRP2013'], [['Muhammad Al Adli Adabi', 'HDLRP2222'], ['Arini Dzuriati Fayza', 'HDLRP2218'], ['Safromi', 'HDLRP2205']]]]) {
+        await add(head[0], head[1], 'Department Head', div); for (const [name, no] of members) await add(name, no, 'Team Member', div);
+      }
+      await setSetting('seed_bhavana', '1');
+    });
+  }
   /* bersihkan baris ganda pada struktur yang di-seed (Perdana, Naladhipa, Saivara) akibat inisialisasi bersamaan; sisakan baris paling awal (idempoten) */
-  await tx(() => run(`DELETE FROM org_members a USING org_members b WHERE a.id > b.id AND a.org='Ruang Pangan' AND b.org=a.org AND (a.period LIKE 'Perdana%' OR a.period LIKE 'Naladhipa%' OR a.period LIKE 'Ghamakarta%' OR a.period LIKE 'Mahavira%' OR a.period LIKE 'Saivara%')
+  await tx(() => run(`DELETE FROM org_members a USING org_members b WHERE a.id > b.id AND a.org='Ruang Pangan' AND b.org=a.org AND (a.period LIKE 'Perdana%' OR a.period LIKE 'Naladhipa%' OR a.period LIKE 'Ghamakarta%' OR a.period LIKE 'Mahavira%' OR a.period LIKE 'Bhavana%' OR a.period LIKE 'Saivara%')
     AND COALESCE(a.period,'')=COALESCE(b.period,'') AND a.name=b.name AND COALESCE(a.position,'')=COALESCE(b.position,'') AND COALESCE(a.division,'')=COALESCE(b.division,'') AND COALESCE(a.team,'')=COALESCE(b.team,'')`));
   /* Naladhipa › Talent Management: Arini = Department Head, Safromi = Vice Department Head (idempoten; juga untuk database yang sudah ter-seed) */
   await run("UPDATE org_members SET position='Department Head' WHERE period='Naladhipa' AND division='Talent Management' AND member_no='HDLRP2218' AND position='Team Member'");

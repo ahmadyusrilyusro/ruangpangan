@@ -187,7 +187,7 @@ test('modul direktori: CRUD, validasi, RBAC, siklus struktur, project masuk dash
   assert.equal((await call('GET', '/api/dir/struktur/' + one.id)).body.photo_url, 'https://drive.google.com/file/d/ABC_123/view');
   assert.equal((await call('POST', '/api/dir/struktur', { name: 'Baru', position: 'Ketua' })).status, 400, 'struktur (org) wajib');
   assert.equal((await call('POST', '/api/dir/struktur', { name: 'Baru', position: 'President', org: 'Ruang Pangan', period: 'Aksanara 2027/2028' })).status, 201);
-  assert.equal((await call('GET', '/api/dir/struktur/distinct/period')).body.length, 7, 'Perdana, Naladhipa, Mahavira, Ghamakarta, Saivara, Aksanara, dan satu periode baru');
+  assert.equal((await call('GET', '/api/dir/struktur/distinct/period')).body.length, 8, 'Perdana, Bhavana, Naladhipa, Mahavira, Ghamakarta, Saivara, Aksanara, dan satu periode baru');
   const sv = (await call('GET', '/api/dir/struktur?all=1&org=Ruang%20Pangan&period=Saivara%202025%2F2026')).body; const pd = (await call('GET', '/api/dir/struktur?all=1&org=Ruang%20Pangan&period=Perdana%20September%202020%20-%20Desember%202021')).body; assert.equal(pd.total, 15, 'struktur Perdana: 3 founders + 4 + 4 + 4'); assert.equal(pd.rows.filter((r) => r.division === 'Founders').length, 3); assert.equal(pd.rows.filter((r) => r.position === 'Koordinator').length, 0, 'Elci bukan koordinator'); assert.equal(pd.rows.filter((r) => r.name === 'Elci Oktaria').length, 1); assert.equal(pd.rows.filter((r) => r.division === 'Media & Creative').length, 4); assert.equal((await call('GET', '/api/dir/struktur?all=1&org=Ruang%20Pangan&q=Media%20and')).body.total, 0, 'tidak ada lagi "Media and Creative"'); assert.equal(pd.rows.filter((r) => r.position === 'Founder')[0].name, 'Reza Latansya');
   assert.equal(sv.total, 57, 'struktur Saivara 2025/2026'); assert.equal(sv.rows.filter((r) => r.position === 'Department Head').length, 4); assert.equal(sv.rows.filter((r) => r.position === 'Team Leader').length, 10); assert.equal(sv.rows.filter((r) => r.division === 'Executive').length, 6); assert.equal(sv.rows.filter((r) => r.position === 'President').length, 1);
   assert.equal((await call('POST', '/api/dir/alumni', { name: 'Budi', email: 'bukan-email' })).status, 400);
@@ -403,7 +403,7 @@ test('pemantauan kelengkapan profil: khusus admin, status, isian kosong, ekspor'
   assert.equal((await call('GET', '/api/profile-progress')).status, 403, 'non-admin ditolak'); assert.equal((await call('GET', '/api/profile-progress/export?format=csv')).status, 403);
   await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
   const r = (await call('GET', '/api/profile-progress')).body; const s = r.summary;
-  { const so = async (n) => (await call('GET', '/api/profile-progress?so=' + n)).body.rows.length; assert.equal(await so('Aksanara'), 60, 'filter SO Aksanara'); assert.equal(await so('Saivara'), 57, 'filter SO Saivara'); { const np = await so('Perdana'); assert.ok(np >= 14 && np <= 15, 'SO Perdana: 15 orang unik: ' + np); } assert.equal(await so('Bhavana'), 0, 'belum ada data SO Bhavana'); assert.equal((await call('GET', '/api/profile-progress')).body.rows.length, r.rows.length, 'tanpa filter = semua'); }
+  { const so = async (n) => (await call('GET', '/api/profile-progress?so=' + n)).body.rows.length; assert.equal(await so('Aksanara'), 60, 'filter SO Aksanara'); assert.equal(await so('Saivara'), 57, 'filter SO Saivara'); { const np = await so('Perdana'); assert.ok(np >= 14 && np <= 15, 'SO Perdana: 15 orang unik: ' + np); } { const nb = await so('Bhavana'); assert.ok(nb >= 31 && nb <= 32, 'SO Bhavana: ' + nb); } assert.equal(await so('Zzz'), (await call('GET', '/api/profile-progress')).body.rows.length, 'nilai tak dikenal = tanpa filter'); assert.equal((await call('GET', '/api/profile-progress')).body.rows.length, r.rows.length, 'tanpa filter = semua'); }
   assert.equal(s.total, s.lengkap + s.belum_lengkap + s.belum_mulai); assert.ok(s.total >= 79); assert.ok(!r.rows.some((x) => x.username === 'admin'), 'akun admin tidak dihitung');
   const alya = r.rows.find((x) => x.username === 'alyaadiandrajati'); assert.equal(alya.status, 'Lengkap'); assert.equal(alya.kosong, 0); assert.equal(alya.title, 'President');
   const other = r.rows.find((x) => x.username === 'devipermatasari'); assert.equal(other.status, 'Belum mulai'); assert.ok(other.kosong > 20 && other.missing.includes('Foto formal') && other.missing.includes('Tanggal lahir'));
@@ -646,4 +646,11 @@ test('struktur Mahavira: President, Executive 4 orang, empat department dengan D
   assert.deepEqual(m.rows.filter((r) => r.division === 'Executive').map((r) => r.position), ['Vice President', 'General Secretary 1', 'General Secretary 2', 'General Treasurer']);
   assert.deepEqual(by('Department Head').map((r) => r.name), ['Arum Zahara', 'Annisa Lutfiya Effendi', 'Stevani Fifi', 'Muhammad Alfian Jamal']);
   const tanpa = m.rows.filter((r) => !r.member_no); assert.deepEqual(tanpa.map((r) => r.name), ['Rizky Rinto'], 'hanya Rizky Rinto yang tidak ada di registri');
+});
+
+test('struktur Bhavana: President, Executive (VP sejajar GS&T), tiga department, Talent Management', async () => {
+  assert.equal((await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' })).status, 200);
+  const b = (await call('GET', '/api/dir/struktur?all=1&org=Ruang%20Pangan&period=Bhavana')).body; assert.equal(b.total, 32, '3 + 11 SI + 7 PR + 7 MC + 4 TM');
+  assert.deepEqual(b.rows.filter((r) => r.division === 'Executive').map((r) => r.position), ['Vice President', 'General Secretary & Treasurer']); assert.equal(b.rows.filter((r) => r.position === 'Department Head').length, 4);
+  assert.ok(b.rows.every((r) => r.member_no), 'semua orang tertaut ke Nomor ID');
 });
