@@ -70,13 +70,16 @@ function forcePassword() {
 function layout() {
   const u = state.user; const ini = u.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   app.innerHTML = `<div class="shell"><aside class="sidebar" id="sb"><div class="brand">${rkLogo(46)}<div><b>RANGKULAN</b><span>Bertumbuh dan Berdampak</span></div></div>
-    <nav class="nav" aria-label="Navigasi utama">${SECTIONS.map((sec) => { const link = ([id, l, ic, role]) => ((role && role !== u.role) || !allowedPage(id) ? '' : `<a href="#/${id}" data-nav="${id}">${icon(ic)}<span>${l}</span></a>`); const items = sec.items.map((i) => (i.group ? (() => { const kids = i.items.map(link).join(''); return kids ? `<div class="nav-grp">${icon(i.icon)}<span>${esc(i.group)}</span></div><div class="nav-kids">${kids}</div>` : ''; })() : link(i))).join(''); if (!items) return ''; return `${sec.title ? `<div class="nav-sec">${esc(sec.title)}</div>` : ''}${items}${sec.sub ? `<div class="nav-sub">${esc(sec.sub.title)}</div>${sec.sub.items.map(link).join('')}` : ''}`; }).join('')}</nav>
+    <nav class="nav" aria-label="Navigasi utama">${SECTIONS.map((sec) => { const link = ([id, l, ic, role]) => ((role && role !== u.role) || !allowedPage(id) ? '' : `<a href="#/${id}" data-nav="${id}">${icon(ic)}<span>${l}</span></a>`); const items = sec.items.map((i) => (i.group ? (() => { const kids = i.items.map(link).join(''); return kids ? `<button type="button" class="nav-grp" data-grp="${esc(i.group)}" aria-expanded="true">${icon(i.icon)}<span>${esc(i.group)}</span><i class="caret"></i></button><div class="nav-kids" data-kids="${esc(i.group)}">${kids}</div>` : ''; })() : link(i))).join(''); if (!items) return ''; return `${sec.title ? `<div class="nav-sec">${esc(sec.title)}</div>` : ''}${items}${sec.sub ? `<div class="nav-sub">${esc(sec.sub.title)}</div>${sec.sub.items.map(link).join('')}` : ''}`; }).join('')}</nav>
     <div class="side-foot">Yayasan Harmoni Dampak Lestari Indonesia</div></aside><div class="scrim" id="scrim"></div>
     <div class="main"><header class="topbar"><button class="iconbtn burger" id="burger" aria-label="Menu">${icon('menu')}</button><h1 id="title"></h1>
       <div class="menu-wrap" ${u.role === 'alumni' ? 'hidden' : ''}><button class="iconbtn" id="bell" aria-label="Notifikasi">${icon('bell')}<span class="dot" id="bellc" hidden></span></button><div class="menu" id="bellm" style="min-width:300px"></div></div>
       <div class="menu-wrap"><button class="userchip" id="uc"><span class="avatar" id="av">${esc(ini)}</span><span class="who"><b>${esc(u.name)}</b><span id="who-t">&nbsp;</span></span></button>
         <div class="menu" id="um"><div class="mh" id="mh">${esc(u.username)}</div><a href="#/profile">${icon('user')} Profil</a>${u.role === 'admin' ? `<a href="#/settings">${icon('sliders')} Pengaturan</a>` : ''}<button class="mi" id="lo">${icon('logout')} Keluar</button></div></div></header>
       <main class="content" id="view" tabindex="-1"></main></div></div>`;
+  const grpSet = (b, open) => { b.setAttribute('aria-expanded', open); b.nextElementSibling.hidden = !open; };
+  const store = (() => { try { return JSON.parse(localStorage.getItem('rp-nav-closed') || '[]'); } catch { return []; } })();
+  document.querySelectorAll('.nav-grp').forEach((b) => { grpSet(b, !store.includes(b.dataset.grp)); b.onclick = () => { const o = b.getAttribute('aria-expanded') !== 'true'; grpSet(b, o); const c = [...document.querySelectorAll('.nav-grp')].filter((x) => x.getAttribute('aria-expanded') !== 'true').map((x) => x.dataset.grp); try { localStorage.setItem('rp-nav-closed', JSON.stringify(c)); } catch { /* abaikan */ } }; });
   const sb = document.getElementById('sb'), sc = document.getElementById('scrim');
   const tog = (o) => { sb.classList.toggle('open', o); sc.classList.toggle('open', o); };
   document.getElementById('burger').onclick = () => tog(true); sc.onclick = () => tog(false); sb.onclick = (e) => e.target.closest('a') && tog(false);
@@ -107,6 +110,7 @@ async function route() {
   if (!state.user) return;
   const seg = location.hash.replace(/^#\//, '').split(/[/?]/); let id = seg[0] || 'home'; let tab = seg[1] || null; if (ALIAS[id]) { [id, tab = tab] = ALIAS[id]; } let def = NAV.find((n) => n[0] === id) || NAV[0]; if ((def[3] && def[3] !== state.user.role) || !allowedPage(def[0])) def = NAV[0];
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === def[0]));
+  document.querySelectorAll('.nav-kids a.active').forEach((a) => { const b = a.closest('.nav-kids').previousElementSibling; b.setAttribute('aria-expanded', 'true'); a.closest('.nav-kids').hidden = false; });
   const pageTitle = def[4] || def[1]; document.getElementById('title').textContent = pageTitle; document.title = `${pageTitle} – Rangkulan`; setFavicon('/favicon-32x32.png');
   const view = document.getElementById('view'); view.classList.toggle('wide', id === 'struktur'); const tok = ++navToken; destroyCharts();
   view.innerHTML = '<div class="skeleton">Memuat dampak…</div>';
