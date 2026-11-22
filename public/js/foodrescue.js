@@ -42,7 +42,7 @@ export function combo(el, { items, pinned = [], value = '', placeholder = 'Cari 
 }
 
 /* pilih nama satu per satu (dengan pencarian); tombol hijau menambah baris */
-function multiPick(el, { list, values = [], label, addText, placeholder, req = false, onChange }) {
+export function multiPick(el, { list, values = [], label, addText, placeholder, req = false, onChange }) {
   let vals = values.length ? [...values] : ['']; const items = list.map((n) => [n, n]);
   const draw = (focus) => {
     el.innerHTML = `<label class="f">${esc(label)}${req ? ' <span class="req">*</span>' : ''}</label>${vals.map((v, i) => `<div style="display:flex;gap:8px;margin-bottom:8px;max-width:520px"><div style="flex:1" data-c="${i}"></div><button type="button" class="ib" data-x="${i}" aria-label="Hapus">×</button></div>`).join('')}<button type="button" class="btn" data-add>${icon('plus')} ${esc(addText)}</button>`;

@@ -1,0 +1,78 @@
+import { api, esc, icon, fmtDate, field, empty, listPage, modal, toast, busy, can, uuid, jakartaNow, photoPicker, photoUrl, confirmBox } from './core.js';
+import { combo, multiPick } from './foodrescue.js';
+
+/* Kegiatan umum (Delegasi, Kemitraan, Pendanaan, Event): tab Aktivitas (rencana + penugasan) dan Riwayat (laporan kehadiran) */
+const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'], BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const tgl = (v) => { const d = new Date(v + 'T00:00:00Z'); return `${HARI[d.getUTCDay()]}, ${d.getUTCDate()} ${BLN[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v == null || v === '' ? '–' : v}</dd>`).join('')}</dl>`;
+
+function agendaForm(grp, cfg, ag, done) {
+  const key = uuid();
+  const m = modal(ag ? 'Ubah Aktivitas' : 'Tambah Aktivitas', `<div class="alert err" id="ae" hidden></div><div class="fgrid">${field('Nama Kegiatan', `<input class="in" id="at" maxlength="150" value="${esc(ag?.title || '')}">`, { req: 1, cls: 'full' })}
+    ${field('Tanggal', `<input class="in" type="date" id="ad" value="${esc(ag?.act_date || jakartaNow().date)}">`, { req: 1 })}${field('Lokasi', `<input class="in" id="al" maxlength="150" value="${esc(ag?.location || '')}">`)}
+    ${field('Keterangan', `<textarea class="in" id="an" rows="3" maxlength="1000">${esc(ag?.description || '')}</textarea>`, { cls: 'full' })}
+    ${field('Koordinator', '<div id="ac"></div>', { req: 1, cls: 'full' })}<div class="full" id="ap"></div></div>`, { size: 'wide', footer: '<button class="btn ghost" data-close>Batal</button><button class="btn" id="as">Simpan Aktivitas</button>' });
+  const cc = combo(m.el.querySelector('#ac'), { items: cfg.koordinator.map((n) => [n, n]), value: ag?.coordinator || '', placeholder: 'Cari nama koordinator…' });
+  const pp = multiPick(m.el.querySelector('#ap'), { list: cfg.people, values: ag?.members || [], label: 'Peserta yang ditugaskan', addText: 'Tambah Peserta', placeholder: 'Ketik atau pilih nama' });
+  m.el.querySelector('#as').onclick = (e) => busy(e.target, async () => {
+    const er = m.el.querySelector('#ae'); er.hidden = true; const g = (i) => m.el.querySelector('#' + i).value;
+    const body = { grp, title: g('at'), act_date: g('ad'), location: g('al'), description: g('an'), coordinator: cc.get(), members: pp.get() };
+    try { ag ? await api('/kg/agendas/' + ag.id, { method: 'PUT', body }) : await api('/kg/agendas', { method: 'POST', body, key }); toast('Aktivitas tersimpan'); m.close(); done(); } catch (x) { er.hidden = false; er.textContent = x.message; }
+  });
+}
+
+function reportForm(el, g, confirmed, cfg, onSaved) {
+  const key = uuid(); const init = [...new Set([g.coordinator, ...g.members])];
+  el.innerHTML = `<div class="alert err" id="fe" hidden></div><div class="card"><h3>Kehadiran</h3><div id="fh"></div><div class="small muted" style="margin-top:6px">Hapus nama yang tidak hadir, lalu tambahkan nama peserta tambahan bila ada.</div><div id="fsum" class="alert info small" style="margin-top:14px"></div></div>
+    <div class="card"><h3>Laporan Kegiatan</h3>${field('Catatan', '<textarea class="in" id="fn" rows="5" maxlength="2000" placeholder="Ringkasan jalannya kegiatan, hasil, dan tindak lanjut"></textarea>', { req: 1 })}<div style="margin-top:14px">${field('Foto Kegiatan', '<div id="fp"></div>', { hint: 'Maks. 5 foto' })}</div></div>
+    <div style="margin-top:14px"><button class="btn" id="fs">Simpan Laporan</button></div>`;
+  const $ = (s) => el.querySelector(s); const A = new Set(init);
+  const sum = () => { const R = new Set(hp.get()); const li = (x) => (x.length ? esc(x.join(', ')) : '–'); $('#fsum').innerHTML = `<b>Ringkasan</b><br>Ditugaskan: ${li(init)}<br>Tidak hadir: ${li(init.filter((n) => !R.has(n)))}<br>Tambahan: ${li([...R].filter((n) => !A.has(n)))}`; };
+  const hp = multiPick($('#fh'), { onChange: sum, list: cfg.people, values: init, label: 'Peserta hadir', addText: 'Tambah peserta', placeholder: 'Ketik atau pilih nama', req: true });
+  sum(); const pp = photoPicker($('#fp'), { max: 5, kind: 'foodrescue' });
+  $('#fs').onclick = (e) => busy(e.target, async () => {
+    const er = $('#fe'); er.hidden = true; const fail = (m) => { er.hidden = false; er.textContent = m; er.scrollIntoView({ block: 'center' }); };
+    if (pp.uploading()) return fail('Tunggu hingga unggahan foto selesai');
+    try { await api(`/kg/agendas/${g.id}/report`, { method: 'POST', key, body: { hadir: hp.get(), note: $('#fn').value, photos: pp.get(), confirm_joined: confirmed ? true : undefined } }); onSaved(); } catch (x) { fail(x.message); }
+  });
+}
+
+export const aktivitas = (grp, label) => async (el) => {
+  if (!can('admin', 'executive', 'reguler')) { el.innerHTML = '<div class="card empty"><b>Akses terbatas</b>Menu ini tidak tersedia untuk kewenangan Anda.</div>'; return; }
+  const list = async () => {
+    el.innerHTML = '<div class="skeleton">Memuat dampak…</div>';
+    let ags, cfg; try { [ags, cfg] = await Promise.all([api('/kg/agendas?grp=' + grp), api('/kg/config')]); } catch (e) { el.innerHTML = `<div class="card empty"><b>Gagal memuat</b>${esc(e.message)}</div>`; return; }
+    el.innerHTML = `<div class="toolbar"><div><b>Aktivitas ${esc(label)}</b><div class="small muted">Klik salah satu aktivitas untuk mengisi laporannya.</div></div><div class="sp"></div>${ags.can_manage ? `<button class="btn" id="ta">${icon('plus')} Tambah Aktivitas</button>` : ''}</div>
+      ${ags.rows.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px">${ags.rows.map((g) => `<div class="card" data-ag="${g.id}" tabindex="0" role="button" style="cursor:pointer;margin:0"><div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:1">${esc(g.title)}</b><span class="badge ${g.mine ? 'b-ok' : 'b-gold'}">${g.mine ? 'Anda ditugaskan' : 'Belum dilaporkan'}</span></div>
+        <div class="small" style="margin:8px 0 2px"><b>${tgl(g.act_date)}</b>${g.location ? ' · ' + esc(g.location) : ''}</div><div class="small muted">Koordinator: ${esc(g.coordinator)}</div>${g.members.length ? `<div class="small muted">Peserta: ${esc(g.members.join(', '))}</div>` : ''}
+        ${ags.can_manage ? `<div class="acts" style="margin-top:10px;justify-content:flex-end"><button class="ib" data-ed="${g.id}" aria-label="Ubah aktivitas">${icon('pen')}</button><button class="ib" data-rm="${g.id}" aria-label="Hapus aktivitas">${icon('x')}</button></div>` : ''}</div>`).join('')}</div>` : `<div class="card">${empty('Belum ada aktivitas', ags.can_manage ? 'Klik Tambah Aktivitas untuk menugaskan koordinator dan peserta, lalu isi laporannya.' : 'Aktivitas akan muncul di sini setelah ditambahkan oleh Massara Hannifa atau Administrator.')}</div>`}`;
+    if (ags.can_manage) el.querySelector('#ta').onclick = () => agendaForm(grp, cfg, null, list);
+    const find = (id) => ags.rows.find((x) => String(x.id) === String(id));
+    const open = (g, confirmed) => { el.innerHTML = `<div style="margin-bottom:12px"><button class="btn ghost" id="bk">← Kembali ke daftar aktivitas</button></div><div class="alert info small">Aktivitas: <b>${esc(g.title)}</b> · ${tgl(g.act_date)}</div><div id="fr"></div>`;
+      el.querySelector('#bk').onclick = list; reportForm(el.querySelector('#fr'), g, confirmed, cfg, () => { toast('Laporan tersimpan'); list(); }); };
+    el.onclick = async (e) => {
+      const ed = e.target.closest('[data-ed]'), rm = e.target.closest('[data-rm]'), card = e.target.closest('[data-ag]');
+      if (ed) return agendaForm(grp, cfg, find(ed.dataset.ed), list);
+      if (rm) { if (!(await confirmBox({ title: 'Hapus aktivitas?', message: 'Aktivitas yang belum dilaporkan akan dihapus.', confirmText: 'Hapus', danger: true }))) return; try { await api('/kg/agendas/' + rm.dataset.rm, { method: 'DELETE' }); toast('Aktivitas dihapus'); list(); } catch (x) { toast(x.message, 'error'); } return; }
+      if (card) { const g = find(card.dataset.ag); if (g.need_confirm && !(await confirmBox({ title: 'Konfirmasi keikutsertaan', message: `Anda tidak ditugaskan pada aktivitas <b>${esc(g.title)}</b> (${tgl(g.act_date)}).<br>Apakah Anda memang mengikutinya dan akan melaporkannya?`, confirmText: 'Ya, saya mengikutinya' }))) return; open(g, g.need_confirm); }
+    };
+  };
+  list();
+};
+
+function detail(id, reload) {
+  const m = modal('Detail Kegiatan', '<div class="skeleton">Memuat dampak…</div>', { size: 'wide' });
+  api('/kg/activities/' + id).then((a) => {
+    m.body.innerHTML = `${kv([['Kode', esc(a.code)], ['Kegiatan', esc(a.title)], ['Tanggal', fmtDate(a.act_date)], ['Lokasi', esc(a.location)], ['Keterangan', esc(a.description)], ['Koordinator', esc(a.coordinator)], ['Hadir (sesuai tugas)', esc(a.kehadiran.hadir.join(', '))], ['Tidak hadir', esc(a.kehadiran.tidak_hadir.join(', '))], ['Tambahan', esc(a.kehadiran.tambahan.join(', '))], ['Catatan', esc(a.report_note).replace(/\n/g, '<br>')], ['Dilaporkan oleh', esc(a.reporter || '–')]])}
+      <div class="thumbs" style="margin-top:12px">${a.photos.map((f) => `<a class="thumb" style="width:140px;height:105px" href="${photoUrl(f)}" target="_blank" rel="noopener"><img src="${photoUrl(f)}" alt="Foto" loading="lazy"></a>`).join('')}</div>`;
+    if (can('admin')) { m.el.insertAdjacentHTML('beforeend', '<div class="mf"><button class="btn danger" id="dl">Hapus</button></div>');
+      m.el.querySelector('#dl').onclick = async () => { if (!(await confirmBox({ title: 'Hapus kegiatan?', message: `Kegiatan <b>${esc(a.code)}</b> akan dihapus permanen.`, confirmText: 'Hapus', danger: true }))) return; try { await api('/kg/activities/' + id, { method: 'DELETE' }); m.close(); toast('Kegiatan dihapus'); reload(); } catch (x) { toast(x.message, 'error'); } }; }
+  }).catch((x) => { m.body.innerHTML = `<div class="alert err">${esc(x.message)}</div>`; });
+}
+export const riwayat = (grp, label) => async (el) => {
+  const cols = [{ label: 'Tanggal', render: (r) => `<span class="nowrap">${fmtDate(r.act_date)}</span>` }, { label: 'Kegiatan', render: (r) => `<b>${esc(r.title)}</b><div class="small muted">${esc(r.code)}${r.location ? ' · ' + esc(r.location) : ''}</div>` },
+    { label: 'Koordinator', render: (r) => esc(r.coordinator) }, { label: 'Hadir', cls: 'num', render: (r) => r.hadir + ' orang' }, { label: '', render: () => `<div class="acts"><button class="ib" data-act="view" aria-label="Lihat detail">${icon('eye')}</button></div>` }];
+  listPage(el, { endpoint: '/kg/activities', initial: { grp }, limit: 10, searchPlaceholder: 'Cari kegiatan, lokasi, koordinator, kode…', filters: [{ key: 'from', label: 'Dari', type: 'date' }, { key: 'to', label: 'Sampai', type: 'date' }], columns: cols,
+    onAction: (a, r, reload) => detail(r.id, reload), empty: (f) => (f ? empty('Tidak ditemukan', 'Coba ubah kata kunci atau filter.') : empty('Belum ada riwayat', `Kegiatan ${label} yang sudah dilaporkan akan tampil di sini.`)) });
+  el.addEventListener('click', (e) => { const tr = e.target.closest('tbody tr'); if (tr && !e.target.closest('button,a')) tr.querySelector('[data-act]')?.click(); });
+};
