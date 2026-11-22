@@ -1,4 +1,5 @@
 import { api, esc, jakartaNow } from './core.js';
+import { statusBadge } from './konfirmasi.js';
 const todayJkt = () => jakartaNow().date;
 
 /* Kalender bulanan (seperti kalender di perangkat): tanda bulat di tanggal yang punya aktivitas; ketuk tanggal untuk melihat daftarnya.
@@ -26,7 +27,7 @@ export async function calendarView(el, { hl = '' } = {}) {
     $('[data-g]').innerHTML = h; list(by);
   }
   function list(by) {
-    const its = by[sel] || []; $('[data-l]').innerHTML = `<div class="cal-lh">${esc(longDay(sel))}</div>` + (its.length ? its.map((x) => `<a class="hm-row${x.frId && x.frId === hl ? ' hl' : ''}" href="${x.link}"><div class="hm-info"><div class="hm-t" style="white-space:normal">${esc(x.name)}</div><div class="hm-s">${esc(x.loc || '')}</div></div><span class="badge b-gray hm-kind">${esc(x.kind)}</span><span class="badge ${x.tag === 'Selesai' ? 'b-ok' : 'b-gold'}">${esc(x.tag === 'Direncanakan' ? 'Aktif' : x.tag || '')}</span></a>`).join('') : '<div class="hm-empty" style="border:0;padding:8px 0 14px">Tidak ada aktivitas pada tanggal ini.</div>');
+    const its = by[sel] || []; $('[data-l]').innerHTML = `<div class="cal-lh">${esc(longDay(sel))}</div>` + (its.length ? its.map((x) => `<a class="hm-row${x.frId && x.frId === hl ? ' hl' : ''}" href="${x.link}"><div class="hm-info"><div class="hm-t" style="white-space:normal">${esc(x.name)}</div><div class="hm-s">${esc(x.loc || '')}</div></div><span class="badge b-gray hm-kind">${esc(x.kind)}</span>${x.tag === 'Direncanakan' ? statusBadge(x.date) : `<span class="badge ${x.tag === 'Selesai' ? 'b-ok' : 'b-gold'}">${esc(x.tag || '')}</span>`}</a>`).join('') : '<div class="hm-empty" style="border:0;padding:8px 0 14px">Tidak ada aktivitas pada tanggal ini.</div>');
   }
   el.addEventListener('click', (e) => {
     const n = e.target.closest('[data-nav]'), d = e.target.closest('[data-d]');

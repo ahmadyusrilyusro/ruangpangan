@@ -1,4 +1,8 @@
-import { api, esc, field, modal, toast, busy } from './core.js';
+import { api, esc, field, modal, toast, busy, jakartaNow } from './core.js';
+
+/* status aktivitas dari tanggalnya: sebelum hari H = Rencana; hari H (dan setelahnya hingga dilaporkan) = Berlangsung; sudah dilaporkan = Selesai */
+export const statusOf = (date, selesai = false) => (selesai ? 'Selesai' : date > jakartaNow().date ? 'Rencana' : 'Berlangsung');
+export const statusBadge = (date, selesai = false) => { const st = statusOf(date, selesai); return `<span class="badge ${st === 'Selesai' ? 'b-ok' : st === 'Berlangsung' ? 'b-gold' : 'b-gray'}">${st}</span>`; };
 
 /* Jenis Penugasan: kolom selalu tampil; bila hanya satu pilihan, kolom terkunci */
 export const MODE_LABEL = { langsung: 'Penugasan Langsung', konfirmatif: 'Penugasan Konfirmatif' };
