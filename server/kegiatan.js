@@ -3,10 +3,12 @@
    Aktivitas = status Direncanakan (penugasan langsung oleh admin/Massara); Riwayat = status Selesai (setelah laporan kehadiran).
    kg_participants mencatat per orang per kegiatan: assigned (ditugaskan) dan hadir; dasar poin Papan IMPACTS nanti. */
 const express = require('express');
-const { q, q1, run, tx, onInit, nextCode, nowStr, audit } = require('./db');
+const { q, q1, run, tx, onInit, nextCode, nowStr, todayStr, audit } = require('./db');
 const { HttpError, bad, str, req: need, oneOf, dateOnly, FILE_RE } = require('./logic');
 const FR = require('./foodrescue');
 const KF = require('./konfirmasi');
+const PUSH = require('./push');
+const tglId = (d) => { const x = new Date(d + 'T00:00:00Z'); return `${x.getUTCDate()}/${x.getUTCMonth() + 1}/${x.getUTCFullYear()}`; };
 
 const GROUPS = { delegasi: ['Delegasi & Pemateri', 'DLG'], kemitraan_aktivitas: ['Kemitraan – Aktivitas', 'KMA'], kemitraan_akademik: ['Kemitraan – Akademik dan Penelitian', 'KMK'], kemitraan_media: ['Kemitraan – Media', 'KMM'],
   pendanaan_pengajuan: ['Pendanaan – Pengajuan Kerjasama', 'PDP'], pendanaan_program: ['Pendanaan – Program Pendanaan dan Inkubasi', 'PDI'], pendanaan_galang: ['Pendanaan – Penggalangan Dana', 'PDG'], event_internal: ['Ruang Pangan Event', 'EVT'] };
@@ -55,12 +57,13 @@ module.exports = function kegiatanRouter({ WRITE, ADMIN, idem }) {
   r.get('/kg/config', async (req, res) => res.json({ modes: modesOf(KEYS.includes(req.query.grp) ? req.query.grp : ''), can_manage: FR.canManage(req.user), people: await people(true), koordinator: await people(false) }));
   r.get('/kg/agendas', async (req, res) => {
     const grp = grpOf(req.query.grp); const al = await FR.aliases(req.user);
-    const rows = (await q("SELECT * FROM kg_activities WHERE grp=? AND status='Direncanakan' ORDER BY act_date, id", grp)).map(parse).map((g) => { const mine = al.has(g.coordinator) || g.members.some((m) => al.has(m)); return { ...g, mine, need_confirm: !mine && req.user.role !== 'admin' }; });
+    const rows = (await q("SELECT * FROM kg_activities WHERE grp=? AND status='Direncanakan' ORDER BY act_date, id", grp)).map(parse).map((g) => { const mine = al.has(g.coordinator) || g.members.some((m) => al.has(m)); return { ...g, mine, need_confirm: false, can_report: mine && g.act_date <= todayStr() }; });
     res.json({ rows: await KF.attach('kg', rows, req.user), can_manage: FR.canManage(req.user), modes: modesOf(grp) });
   });
   r.post('/kg/agendas', MANAGE, idem, async (req, res) => {
     const d = await input(req.body); const t = nowStr();
     const id = await tx(async () => { const nid = (await run('INSERT INTO kg_activities(code,grp,mode,title,act_date,location,description,coordinator,members,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', await nextCode(GROUPS[d.grp][1], d.date.slice(0, 4)), d.grp, d.mode, d.title, d.date, d.location, d.description, d.coordinator, JSON.stringify(d.members), req.user.id, t, t)).lastInsertRowid; await syncAssigned(nid, d); return nid; });
+    if (d.mode === 'konfirmatif') await PUSH.notifyAksanara({ title: 'Konfirmasi kehadiran', body: `${d.title} · ${tglId(d.date)}. Hadir atau tidak?`, url: '/#/' + d.grp, tag: 'kg-' + id });
     await audit(req.user, 'TAMBAH', 'kegiatan', id, `${GROUPS[d.grp][0]} · ${d.title}`, req.ip); res.status(201).json(parse(await q1('SELECT * FROM kg_activities WHERE id=?', id)));
   });
   r.put('/kg/agendas/:id', MANAGE, async (req, res) => {
@@ -82,7 +85,7 @@ module.exports = function kegiatanRouter({ WRITE, ADMIN, idem }) {
     await tx(async () => {
       const g = await q1('SELECT * FROM kg_activities WHERE id=?', req.params.id); if (!g) throw new HttpError(404, 'Aktivitas tidak ditemukan'); if (g.status !== 'Direncanakan') throw bad('Aktivitas ini sudah dilaporkan');
       const mine = al.has(g.coordinator) || parse(g).members.some((m) => al.has(m));
-      if (!mine && req.user.role !== 'admin' && req.body.confirm_joined !== true) throw bad('Konfirmasi keikutsertaan diperlukan untuk melaporkan aktivitas ini');
+      if (!mine) throw new HttpError(403, 'Hanya koordinator dan regu bertugas yang dapat melaporkan aktivitas ini'); if (g.act_date > todayStr()) throw bad('Laporan baru dapat diisi pada tanggal aktivitas');
       for (const n of hadir) await run('INSERT INTO kg_participants(activity_id,name,assigned,hadir) VALUES(?,?,0,1) ON CONFLICT(activity_id,name) DO UPDATE SET hadir=1', g.id, n);
       await run("UPDATE kg_activities SET status='Selesai', report_note=?, photos=?, reported_by=?, reported_at=?, updated_at=? WHERE id=?", note, JSON.stringify(photos), req.user.id, nowStr(), nowStr(), g.id);
     });

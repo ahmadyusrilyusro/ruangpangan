@@ -300,6 +300,7 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
   r.post('/fr/agendas', MANAGE, idem, async (req, res) => {
     const kind = oneOf(str(req.body.kind) || 'rescue', KINDS, 'Jenis aktivitas'); const d = await agInput(req.body, kind); const t = nowStr();
     const id = (await run('INSERT INTO fr_agendas(code,agenda_date,project_id,coordinator,heroes,kind,mode,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)', await nextCode({ rescue: 'FRG', terima: 'FDG-T', distribusi: 'FDG-D' }[kind], d.date.slice(0, 4)), d.date, d.project_id, d.coordinator, JSON.stringify(d.heroes), kind, d.mode, req.user.id, t, t)).lastInsertRowid;
+    if (d.mode === 'konfirmatif') { const pn = await q1('SELECT name FROM fr_projects WHERE id=?', d.project_id); await require('./push').notifyAksanara({ title: 'Konfirmasi kehadiran', body: `Food Drive – Distribusi · ${pn.name} · ${d.date.split('-').reverse().join('/')}. Hadir atau tidak?`, url: '/#/distribusi', tag: 'fr-' + id }); }
     await audit(req.user, 'TAMBAH', 'agenda food rescue', id, `${d.date} · ${d.coordinator}`, req.ip); res.status(201).json(agRow(await q1(`${agSel} WHERE g.id=?`, id)));
   });
   r.put('/fr/agendas/:id', MANAGE, async (req, res) => {
