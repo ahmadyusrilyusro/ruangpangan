@@ -1,0 +1,239 @@
+'use strict';
+/* Presensi: (1) Kesekretariatan = kunjungan sekret, sekali sehari, dicek GPS (radius dari titik Yayasan);
+   (2) Aktivitas = koordinator menampilkan QR yang berganti tiap 8 detik, anggota memindai dari akunnya.
+   Satu perangkat (HP) hanya boleh dipakai satu akun: perangkat dikenali lewat cookie/ID perangkat (rp_dev) dan dikunci ke akun pertama yang memakainya.
+   IP dicatat sebagai bukti (bukan pemblokir: IP sekret/Wi-Fi dipakai bersama banyak orang). */
+const express = require('express');
+const crypto = require('crypto');
+const { q, q1, run, tx, onInit, nextCode, nowStr, todayStr, addDays, getSettings, setSetting, audit } = require('./db');
+const { HttpError, bad, str } = require('./logic');
+const FR = require('./foodrescue');
+const { GROUPS } = require('./kegiatan');
+
+const DDL = [
+  `CREATE TABLE IF NOT EXISTS presensi_sekret(id SERIAL PRIMARY KEY, code TEXT UNIQUE NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id), member_no TEXT, name TEXT NOT NULL, tgl TEXT NOT NULL, jam TEXT NOT NULL, tujuan TEXT NOT NULL,
+    lat DOUBLE PRECISION, lng DOUBLE PRECISION, jarak_m INTEGER, akurasi_m INTEGER, ip TEXT, device_id TEXT, created_at TEXT NOT NULL, UNIQUE(user_id, tgl))`,
+  'CREATE INDEX IF NOT EXISTS ix_ps_tgl ON presensi_sekret(tgl)',
+  `CREATE TABLE IF NOT EXISTS presensi_sesi(id SERIAL PRIMARY KEY, code TEXT UNIQUE NOT NULL, src TEXT NOT NULL, act_id INTEGER NOT NULL, act_code TEXT, title TEXT NOT NULL, act_date TEXT NOT NULL, patokan TEXT NOT NULL, secret TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Buka', opened_by INTEGER REFERENCES users(id), created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(src, act_id))`,
+  `CREATE TABLE IF NOT EXISTS presensi_aktivitas(id SERIAL PRIMARY KEY, sesi_id INTEGER NOT NULL REFERENCES presensi_sesi(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id), member_no TEXT, name TEXT NOT NULL,
+    scan_at TEXT NOT NULL, status TEXT NOT NULL, via TEXT NOT NULL DEFAULT 'qr', ip TEXT, device_id TEXT, UNIQUE(sesi_id, user_id))`,
+  `CREATE TABLE IF NOT EXISTS presensi_devices(id SERIAL PRIMARY KEY, device_id TEXT UNIQUE NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id), ip TEXT, created_at TEXT NOT NULL, last_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS presensi_operators(id SERIAL PRIMARY KEY, src TEXT NOT NULL, act_id INTEGER NOT NULL, name TEXT NOT NULL, UNIQUE(src, act_id, name))`,
+];
+onInit(() => tx(async () => { for (const s of DDL) await run(s); }));
+
+const SLOT_MS = 8000; // QR berganti tiap 8 detik
+const KEY = { lat: 'presensi_sekret_lat', lng: 'presensi_sekret_lng', rad: 'presensi_sekret_radius_m' };
+const DEFAULT_RADIUS = 2000;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const cookieOf = (req, n) => (req.headers.cookie || '').split(';').map((s) => s.trim().split('=')).find((p) => p[0] === n)?.[1];
+function deviceOf(req, res) { // ID perangkat: cookie HttpOnly (utama) atau header dari localStorage (cadangan)
+  let d = cookieOf(req, 'rp_dev') || str(req.headers['x-device-id'], 64);
+  if (!/^[A-Za-z0-9-]{16,64}$/.test(d || '')) d = crypto.randomUUID();
+  if (cookieOf(req, 'rp_dev') !== d) res.append('Set-Cookie', `rp_dev=${d}; HttpOnly; SameSite=Strict; Path=/; Max-Age=63072000${req.secure ? '; Secure' : ''}`);
+  return d;
+}
+async function bindDevice(deviceId, user, ip) { // satu HP = satu akun
+  const t = nowStr();
+  let row = await q1('SELECT id,user_id FROM presensi_devices WHERE device_id=?', deviceId);
+  if (!row) { await run('INSERT INTO presensi_devices(device_id,user_id,ip,created_at,last_at) VALUES(?,?,?,?,?) ON CONFLICT(device_id) DO NOTHING', deviceId, user.id, ip || null, t, t); row = await q1('SELECT id,user_id FROM presensi_devices WHERE device_id=?', deviceId); }
+  if (row.user_id !== user.id) {
+    const o = await q1('SELECT name FROM users WHERE id=?', row.user_id);
+    throw new HttpError(403, `Perangkat ini sudah terdaftar untuk presensi atas nama ${o?.name || 'anggota lain'}. Satu HP hanya boleh dipakai satu akun. Hubungi admin bila ini keliru.`);
+  }
+  await run('UPDATE presensi_devices SET last_at=?, ip=? WHERE id=?', t, ip || null, row.id);
+}
+
+const toRad = (x) => (x * Math.PI) / 180;
+const haversine = (la1, lo1, la2, lo2) => { const R = 6371000, dLa = toRad(la2 - la1), dLo = toRad(lo2 - lo1); const a = Math.sin(dLa / 2) ** 2 + Math.cos(toRad(la1)) * Math.cos(toRad(la2)) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(a)); };
+const km = (m) => (m >= 1000 ? (m / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(m) + ' m');
+const numIn = (v, label, min, max) => { const n = Number(v); if (v === '' || v == null || !Number.isFinite(n) || n < min || n > max) throw bad(`${label} tidak valid`); return n; };
+
+async function sekretConfig() {
+  const s = await getSettings(); const lat = Number(s[KEY.lat]), lng = Number(s[KEY.lng]);
+  return { configured: !!(s[KEY.lat] && s[KEY.lng]) && Number.isFinite(lat) && Number.isFinite(lng), lat, lng, radius_m: Number(s[KEY.rad]) || DEFAULT_RADIUS };
+}
+
+/* ---------- aktivitas: sumber (kg = Kegiatan umum, fr = Food Rescue/Food Drive) ---------- */
+const SRC = ['kg', 'fr'];
+async function actInfo(src, id) {
+  if (!SRC.includes(src) || !/^\d+$/.test(String(id))) throw new HttpError(404, 'Aktivitas tidak ditemukan');
+  const a = src === 'kg'
+    ? await q1('SELECT id,code,grp,title,act_date,coordinator,status FROM kg_activities WHERE id=?', id)
+    : await q1('SELECT g.id,g.code,g.kind,g.agenda_date act_date,g.coordinator,g.status,p.name title FROM fr_agendas g JOIN fr_projects p ON p.id=g.project_id WHERE g.id=?', id);
+  if (!a) throw new HttpError(404, 'Aktivitas tidak ditemukan');
+  const KIND = { rescue: 'Food Rescue', terima: 'Food Drive – Terima', distribusi: 'Food Drive – Distribusi' };
+  return { src, id: a.id, code: a.code, title: a.title, date: a.act_date, coordinator: a.coordinator, status: a.status, label: src === 'kg' ? GROUPS[a.grp]?.[0] || 'Kegiatan' : KIND[a.kind] || 'Food Rescue' };
+}
+/* pemegang QR: koordinator, Vice President department koordinator (cadangan), admin, dan nama tambahan yang ditetapkan admin per aktivitas */
+async function canOperate(user, act, al) {
+  if (user.role === 'admin') return true;
+  al = al || await FR.aliases(user);
+  if (al.has(act.coordinator)) return true;
+  const vps = await q(`SELECT v.name, v.member_no FROM org_members c JOIN org_members v ON v.division=c.division AND v.org='Ruang Pangan' AND v.position='Vice President' AND v.status='Aktif' AND v.period LIKE 'Aksanara%'
+    WHERE c.name=? AND c.org='Ruang Pangan' AND c.status='Aktif' AND c.period LIKE 'Aksanara%' AND c.division IS NOT NULL`, act.coordinator);
+  if (vps.some((v) => al.has(v.name) || (user.member_no && v.member_no === user.member_no))) return true;
+  return (await q('SELECT name FROM presensi_operators WHERE src=? AND act_id=?', act.src, act.id)).some((o) => al.has(o.name));
+}
+const sesiOf = (src, id) => q1('SELECT * FROM presensi_sesi WHERE src=? AND act_id=?', src, id);
+const statusFor = (sesi, scanAt) => (scanAt.slice(0, 16) <= sesi.patokan.slice(0, 16) ? 'Tepat Waktu' : 'Terlambat');
+
+/* token QR: RP1.<sesi>.<slot>.<hmac>; slot = detik/8. Berlaku slot sekarang dan 2 slot sebelumnya (tangkapan layar tidak berguna) */
+const slotNow = () => Math.floor(Date.now() / SLOT_MS);
+const sign = (sesi, slot) => crypto.createHmac('sha256', sesi.secret).update(`${sesi.id}.${slot}`).digest('base64url').slice(0, 20);
+const makeToken = (sesi, slot = slotNow()) => `RP1.${sesi.id}.${slot}.${sign(sesi, slot)}`;
+async function readToken(token) {
+  const p = String(token || '').split('.'); if (p.length !== 4 || p[0] !== 'RP1' || !/^\d+$/.test(p[1]) || !/^\d+$/.test(p[2])) throw bad('QR tidak dikenali');
+  const sesi = await q1('SELECT * FROM presensi_sesi WHERE id=?', p[1]); if (!sesi) throw bad('QR tidak dikenali');
+  const a = Buffer.from(p[3]), b = Buffer.from(sign(sesi, Number(p[2])));
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) throw bad('QR tidak dikenali');
+  const diff = slotNow() - Number(p[2]); if (diff < -1 || diff > 2) throw bad('QR sudah kedaluwarsa. Pindai ulang QR yang sedang tampil di layar koordinator.');
+  return sesi;
+}
+
+const hadirRows = (sesiId) => q('SELECT name,member_no,scan_at,status,via FROM presensi_aktivitas WHERE sesi_id=? ORDER BY scan_at,id', sesiId);
+const shape = (r) => ({ name: r.name, member_no: r.member_no, jam: r.scan_at.slice(11, 16), status: r.status, via: r.via });
+
+module.exports = function presensiRouter({ ADMIN, idem }) {
+  const r = express.Router();
+  const NOT_ALUMNI = (req, res, next) => (req.user.role === 'alumni' ? res.status(403).json({ error: 'Presensi hanya untuk anggota Ruang Pangan dan Yayasan' }) : next());
+  const VIEW_ALL = (req, res, next) => (['admin', 'executive'].includes(req.user.role) ? next() : res.status(403).json({ error: 'Hanya admin dan executive yang dapat melihat rekap presensi' }));
+  r.use('/presensi', NOT_ALUMNI);
+
+  /* ID perangkat: klien menyimpan salinannya di localStorage */
+  r.get('/presensi/device', async (req, res) => res.json({ device_id: deviceOf(req, res) }));
+
+  /* ===== Kesekretariatan ===== */
+  r.get('/presensi/sekret', async (req, res) => {
+    const c = await sekretConfig(); const today = todayStr();
+    const riwayat = await q('SELECT code,tgl,jam,tujuan,jarak_m FROM presensi_sekret WHERE user_id=? ORDER BY tgl DESC LIMIT 30', req.user.id);
+    res.json({ configured: c.configured, radius_m: c.radius_m, hari_ini: riwayat.find((x) => x.tgl === today) || null, riwayat, can_all: ['admin', 'executive'].includes(req.user.role), device_id: deviceOf(req, res) });
+  });
+  r.post('/presensi/sekret', idem, async (req, res) => {
+    const c = await sekretConfig(); if (!c.configured) throw bad('Lokasi sekretariat belum diatur oleh admin (Pengaturan › Presensi)');
+    const tujuan = str(req.body.tujuan, 120); if (!tujuan || tujuan.length < 3) throw bad('Tujuan kehadiran wajib diisi (minimal 3 karakter)');
+    const lat = numIn(req.body.lat, 'Lokasi (lintang)', -90, 90), lng = numIn(req.body.lng, 'Lokasi (bujur)', -180, 180);
+    const akurasi = req.body.akurasi == null || req.body.akurasi === '' ? null : Math.round(numIn(req.body.akurasi, 'Akurasi GPS', 0, 1e6));
+    const jarak = Math.round(haversine(lat, lng, c.lat, c.lng));
+    if (jarak > c.radius_m) throw new HttpError(403, `Anda berada ${km(jarak)} dari sekretariat. Presensi hanya bisa dilakukan dalam radius ${km(c.radius_m)}.`);
+    const dev = deviceOf(req, res); const t = nowStr(); const tgl = t.slice(0, 10);
+    const out = await tx(async () => {
+      await bindDevice(dev, req.user, req.ip);
+      const ada = await q1('SELECT jam FROM presensi_sekret WHERE user_id=? AND tgl=?', req.user.id, tgl); if (ada) throw bad(`Anda sudah presensi sekretariat hari ini pukul ${ada.jam}. Presensi hanya sekali per hari.`);
+      const code = await nextCode('PSK', tgl.slice(0, 4));
+      await run('INSERT INTO presensi_sekret(code,user_id,member_no,name,tgl,jam,tujuan,lat,lng,jarak_m,akurasi_m,ip,device_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', code, req.user.id, req.user.member_no || null, req.user.name, tgl, t.slice(11, 16), tujuan, lat, lng, jarak, akurasi, req.ip || null, dev, t);
+      return { code, tgl, jam: t.slice(11, 16), nama: req.user.name, member_no: req.user.member_no || null, tujuan, jarak_m: jarak };
+    });
+    await audit(req.user, 'PRESENSI_SEKRET', 'presensi', out.code, `${out.tgl} ${out.jam} · ${tujuan}`, req.ip);
+    res.status(201).json(out);
+  });
+  r.get('/presensi/sekret/semua', VIEW_ALL, async (req, res) => {
+    const from = /^\d{4}-\d{2}-\d{2}$/.test(req.query.from || '') ? req.query.from : addDays(todayStr(), -30), to = /^\d{4}-\d{2}-\d{2}$/.test(req.query.to || '') ? req.query.to : todayStr();
+    res.json({ from, to, rows: await q('SELECT code,tgl,jam,name,member_no,tujuan,jarak_m FROM presensi_sekret WHERE tgl>=? AND tgl<=? ORDER BY tgl DESC, jam DESC LIMIT 1000', from, to) });
+  });
+
+  /* ===== Aktivitas ===== */
+  async function windowActs() { // aktivitas terbuka (belum dilaporkan) mulai kemarin sampai 14 hari ke depan
+    const a = addDays(todayStr(), -1), b = addDays(todayStr(), 14);
+    const kg = await q("SELECT id FROM kg_activities WHERE status='Direncanakan' AND act_date>=? AND act_date<=? ORDER BY act_date,id", a, b);
+    const fr = await q("SELECT id FROM fr_agendas WHERE status='Direncanakan' AND agenda_date>=? AND agenda_date<=? ORDER BY agenda_date,id", a, b);
+    const all = [...await Promise.all(kg.map((x) => actInfo('kg', x.id))), ...await Promise.all(fr.map((x) => actInfo('fr', x.id)))];
+    return all.sort((x, y) => x.date.localeCompare(y.date) || x.title.localeCompare(y.title));
+  }
+  r.get('/presensi/aktivitas', async (req, res) => {
+    const al = await FR.aliases(req.user); const today = todayStr(); const rows = [];
+    for (const a of await windowActs()) {
+      const s = await sesiOf(a.src, a.id); const mine = s ? await q1('SELECT scan_at,status FROM presensi_aktivitas WHERE sesi_id=? AND user_id=?', s.id, req.user.id) : null;
+      rows.push({ ...a, hari_ini: a.date === today, can_operate: await canOperate(req.user, a, al),
+        sesi: s ? { code: s.code, patokan: s.patokan.slice(11, 16), status: s.status, hadir: (await q1('SELECT COUNT(*) c FROM presensi_aktivitas WHERE sesi_id=?', s.id)).c } : null, mine: mine ? { jam: mine.scan_at.slice(11, 16), status: mine.status } : null });
+    }
+    res.json({ rows, today, device_id: deviceOf(req, res) });
+  });
+  /* operator: buka/atur sesi (jam patokan tepat waktu) */
+  r.post('/presensi/aktivitas/:src/:id/sesi', idem, async (req, res) => {
+    const act = await actInfo(req.params.src, req.params.id); if (!(await canOperate(req.user, act))) throw new HttpError(403, 'Hanya koordinator aktivitas, Vice President-nya, dan admin yang dapat menampilkan QR');
+    if (act.status !== 'Direncanakan') throw bad('Aktivitas ini sudah dilaporkan');
+    if (act.date !== todayStr()) throw bad('Presensi hanya dapat dibuka pada hari pelaksanaan aktivitas');
+    const hm = str(req.body.patokan, 5); if (!TIME_RE.test(hm)) throw bad('Isi jam patokan tepat waktu (format JJ:MM)');
+    const patokan = `${act.date}T${hm}:00`;
+    const out = await tx(async () => {
+      let s = await sesiOf(act.src, act.id); const t = nowStr();
+      if (!s) { await run('INSERT INTO presensi_sesi(code,src,act_id,act_code,title,act_date,patokan,secret,status,opened_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', await nextCode('PSA', act.date.slice(0, 4)), act.src, act.id, act.code, act.title, act.date, patokan, crypto.randomBytes(24).toString('hex'), 'Buka', req.user.id, t, t); }
+      else {
+        if (s.patokan !== patokan && (await q1('SELECT COUNT(*) c FROM presensi_aktivitas WHERE sesi_id=?', s.id)).c) throw bad('Jam patokan tidak dapat diubah setelah ada yang presensi');
+        await run("UPDATE presensi_sesi SET patokan=?, status='Buka', updated_at=? WHERE id=?", patokan, t, s.id);
+      }
+      return sesiOf(act.src, act.id);
+    });
+    await audit(req.user, 'PRESENSI_BUKA', 'presensi', out.code, `${act.code} · ${act.title} · patokan ${hm}`, req.ip);
+    res.json({ code: out.code, patokan: hm, status: out.status });
+  });
+  /* operator: QR terkini + daftar hadir (dipanggil klien tiap 8 detik) */
+  r.get('/presensi/aktivitas/:src/:id/qr', async (req, res) => {
+    const act = await actInfo(req.params.src, req.params.id); if (!(await canOperate(req.user, act))) throw new HttpError(403, 'Hanya koordinator aktivitas, Vice President-nya, dan admin yang dapat menampilkan QR');
+    const s = await sesiOf(act.src, act.id); if (!s) throw bad('Atur jam patokan terlebih dulu');
+    const hadir = (await hadirRows(s.id)).map(shape);
+    res.json({ token: s.status === 'Buka' ? makeToken(s) : null, ms_next: SLOT_MS - (Date.now() % SLOT_MS), status: s.status, code: s.code, patokan: s.patokan.slice(11, 16), act: { title: act.title, code: act.code, date: act.date }, hadir });
+  });
+  r.post('/presensi/aktivitas/:src/:id/tutup', async (req, res) => {
+    const act = await actInfo(req.params.src, req.params.id); if (!(await canOperate(req.user, act))) throw new HttpError(403, 'Hanya koordinator aktivitas, Vice President-nya, dan admin yang dapat menutup presensi');
+    const s = await sesiOf(act.src, act.id); if (!s) throw bad('Presensi belum dibuka');
+    await run("UPDATE presensi_sesi SET status=?, updated_at=? WHERE id=?", req.body.buka ? 'Buka' : 'Tutup', nowStr(), s.id);
+    await audit(req.user, req.body.buka ? 'PRESENSI_BUKA_LAGI' : 'PRESENSI_TUTUP', 'presensi', s.code, act.title, req.ip); res.json({ ok: true });
+  });
+  /* koordinator tidak bisa memindai QR di HP yang sama: kehadirannya dicatat langsung (tetap terikat perangkat) */
+  r.post('/presensi/aktivitas/:src/:id/saya', async (req, res) => {
+    const act = await actInfo(req.params.src, req.params.id); if (!(await canOperate(req.user, act))) throw new HttpError(403, 'Hanya pemegang QR yang dapat mencatat kehadirannya langsung');
+    const s = await sesiOf(act.src, act.id); if (!s || s.status !== 'Buka') throw bad('Presensi belum dibuka');
+    res.json(await record(req, res, s, 'langsung'));
+  });
+  r.get('/presensi/aktivitas/:src/:id/hadir', async (req, res) => {
+    const act = await actInfo(req.params.src, req.params.id); if (!(await canOperate(req.user, act)) && !['admin', 'executive'].includes(req.user.role)) throw new HttpError(403, 'Tidak memiliki izin');
+    const s = await sesiOf(act.src, act.id); res.json({ act, sesi: s ? { code: s.code, patokan: s.patokan.slice(11, 16), status: s.status } : null, rows: s ? (await hadirRows(s.id)).map(shape) : [] });
+  });
+
+  async function record(req, res, s, via) {
+    if (s.act_date !== todayStr()) throw bad('Sesi presensi ini sudah berakhir');
+    const dev = deviceOf(req, res);
+    return tx(async () => {
+      await bindDevice(dev, req.user, req.ip);
+      const ada = await q1('SELECT scan_at,status FROM presensi_aktivitas WHERE sesi_id=? AND user_id=?', s.id, req.user.id); if (ada) throw bad(`Anda sudah presensi pukul ${ada.scan_at.slice(11, 16)} (${ada.status})`);
+      const t = nowStr(); const st = statusFor(s, t);
+      await run('INSERT INTO presensi_aktivitas(sesi_id,user_id,member_no,name,scan_at,status,via,ip,device_id) VALUES(?,?,?,?,?,?,?,?,?)', s.id, req.user.id, req.user.member_no || null, req.user.name, t, st, via, req.ip || null, dev);
+      await audit(req.user, 'PRESENSI_AKTIVITAS', 'presensi', s.code, `${s.act_code} · ${s.title} · ${t.slice(11, 16)} ${st}`, req.ip);
+      return { ok: true, jam: t.slice(11, 16), status: st, title: s.title, act_code: s.act_code, nama: req.user.name, member_no: req.user.member_no || null };
+    });
+  }
+  /* anggota: pindai QR */
+  r.post('/presensi/scan', async (req, res) => {
+    const s = await readToken(req.body.token); if (s.status !== 'Buka') throw bad('Presensi untuk aktivitas ini sudah ditutup');
+    res.json(await record(req, res, s, 'qr'));
+  });
+
+  /* ===== Admin: lokasi sekret, pemegang QR tambahan, perangkat ===== */
+  r.get('/presensi/config', ADMIN, async (req, res) => res.json(await sekretConfig()));
+  r.put('/presensi/config', ADMIN, async (req, res) => {
+    const lat = numIn(req.body.lat, 'Lintang', -90, 90), lng = numIn(req.body.lng, 'Bujur', -180, 180), rad = Math.round(numIn(req.body.radius_m, 'Radius (meter)', 50, 50000));
+    await setSetting(KEY.lat, lat); await setSetting(KEY.lng, lng); await setSetting(KEY.rad, rad);
+    await audit(req.user, 'UBAH', 'presensi', 'lokasi sekret', `${lat}, ${lng} · radius ${rad} m`, req.ip); res.json(await sekretConfig());
+  });
+  r.get('/presensi/admin/aktivitas', ADMIN, async (req, res) => {
+    const rows = []; for (const a of await windowActs()) rows.push({ ...a, operators: (await q('SELECT name FROM presensi_operators WHERE src=? AND act_id=? ORDER BY name', a.src, a.id)).map((x) => x.name) });
+    res.json({ rows, people: await FR.people(true) });
+  });
+  r.put('/presensi/admin/operators/:src/:id', ADMIN, async (req, res) => {
+    const act = await actInfo(req.params.src, req.params.id); const ok = await FR.people(true);
+    const names = [...new Set((Array.isArray(req.body.names) ? req.body.names : []).map((n) => str(n, 150)).filter(Boolean))];
+    for (const n of names) if (!ok.includes(n)) throw bad(`"${n}" tidak ada dalam daftar anggota`);
+    await tx(async () => { await run('DELETE FROM presensi_operators WHERE src=? AND act_id=?', act.src, act.id); for (const n of names) await run('INSERT INTO presensi_operators(src,act_id,name) VALUES(?,?,?)', act.src, act.id, n); });
+    await audit(req.user, 'UBAH', 'presensi', act.code, `pemegang QR tambahan: ${names.join(', ') || '–'}`, req.ip); res.json({ ok: true, names });
+  });
+  r.get('/presensi/admin/devices', ADMIN, async (req, res) => res.json({ rows: await q('SELECT d.id, substr(d.device_id,1,8) kode, u.name, u.member_no, d.ip, d.created_at, d.last_at FROM presensi_devices d JOIN users u ON u.id=d.user_id ORDER BY d.last_at DESC LIMIT 500') }));
+  r.delete('/presensi/admin/devices/:id', ADMIN, async (req, res) => {
+    const d = await q1('SELECT d.id, u.name FROM presensi_devices d JOIN users u ON u.id=d.user_id WHERE d.id=?', req.params.id); if (!d) throw new HttpError(404, 'Perangkat tidak ditemukan');
+    await run('DELETE FROM presensi_devices WHERE id=?', d.id); await audit(req.user, 'HAPUS', 'presensi', d.id, `lepas perangkat milik ${d.name}`, req.ip); res.json({ ok: true });
+  });
+  return r;
+};

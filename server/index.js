@@ -124,6 +124,7 @@ require('./seed-panti');
 api.use(require('./impacts')());
 api.use(require('./foodrescue')({ WRITE, ADMIN, idem }));
 api.use(require('./kegiatan')({ WRITE, ADMIN, idem }));
+api.use(require('./presensi')({ ADMIN, idem }));
 api.use(require('./konfirmasi').router({ WRITE }));
 const MEM = require('./members'); // setelah directories: akun anggota dibuat lebih dulu, lalu Nomor ID dicocokkan
 api.get('/lookups', async (req, res) => req.user.role === 'alumni' ? res.json({ partners: [], beneficiaries: [], foods: [], staff: [], constants: C }) : res.json({

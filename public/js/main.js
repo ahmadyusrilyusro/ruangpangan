@@ -2,7 +2,7 @@ import { landing } from './landing.js';
 import { ROLE, ALUMNI_PAGES, eyeify, state, api, esc, icon, logoSvg, rkLogo, setFavicon, toast, modal, busy, destroyCharts, can, field, lookups } from './core.js';
 
 const SECTIONS = [
-  { title: '', items: [['home', 'Homepage', 'home'], ['dashboard', 'Dashboard', 'grid']] },
+  { title: '', items: [['home', 'Homepage', 'home'], ['dashboard', 'Dashboard', 'grid'], { group: 'Presensi', icon: 'check', items: [['presensi_aktivitas', 'Aktivitas', 'calendar', null, 'Presensi – Aktivitas'], ['presensi_sekret', 'Kesekretariatan', 'home', null, 'Presensi – Kesekretariatan']] }] },
   { title: 'Berdampak', items: [['foodrescue', 'Food Rescue', 'heart'], { group: 'Food Drive', icon: 'food', items: [['terima', 'Terima', 'download', null, 'Food Drive – Terima'], ['stok', 'Manajemen Stok', 'box', null, 'Food Drive – Manajemen Stok'], ['kelola', 'Kelola (segera hadir)', 'file', null, 'Food Drive – Kelola'], ['distribusi', 'Distribusi', 'users', null, 'Food Drive – Distribusi']] }, ['sustainability', 'Food Sustainability & Campaign', 'award'], ['delegasi', 'Delegasi & Pemateri', 'megaphone'], { group: 'Kemitraan', icon: 'users', items: [['kemitraan_aktivitas', 'Kemitraan Aktivitas', 'users', null, 'Kemitraan – Aktivitas'], ['kemitraan_akademik', 'Kemitraan Akademik dan Penelitian', 'file', null, 'Kemitraan – Akademik dan Penelitian'], ['kemitraan_media', 'Kemitraan Media', 'megaphone', null, 'Kemitraan – Media']] }, { group: 'Pendanaan', icon: 'coins', items: [['pendanaan_pengajuan', 'Pengajuan Kerjasama', 'file', null, 'Pendanaan – Pengajuan Kerjasama'], ['pendanaan_program', 'Program Pendanaan dan Inkubasi', 'trend', null, 'Pendanaan – Program Pendanaan dan Inkubasi'], ['pendanaan_galang', 'Penggalangan Dana', 'heart', null, 'Pendanaan – Penggalangan Dana']] }, ['mitra', 'Direktori Mitra', 'briefcase']] },
   { title: 'Bertumbuh', items: [['impacts', 'Papan IMPACTS', 'trend'], ['event_internal', 'Ruang Pangan Event', 'calendar'], ['dokumen', 'Direktori Dokumen dan Aset', 'file'], ['struktur', 'Struktur Organisasi', 'sitemap'], ['alumni', 'Direktori Alumni', 'award']] },
 ];
@@ -17,6 +17,7 @@ const PAGES = { home: () => import('./home.js'), dashboard: () => import('./dash
   mitra: comp('mitra'), delegasi: comp('delegasi'), kemitraan_aktivitas: comp('kemitraan_aktivitas'), kemitraan_akademik: comp('kemitraan_akademik'), kemitraan_media: comp('kemitraan_media'), pendanaan_pengajuan: comp('pendanaan_pengajuan'), pendanaan_program: comp('pendanaan_program'), pendanaan_galang: comp('pendanaan_galang'), event_internal: comp('event_internal'), dokumen: comp('dokumen'), agenda: comp('agenda'),
   profile: () => import('./profile.js'), settings: () => import('./settings.js'),
   struktur: comp('struktur'),
+  presensi_aktivitas: () => import('./presensi.js').then((m) => ({ default: m.aktivitas })), presensi_sekret: () => import('./presensi.js').then((m) => ({ default: m.sekret })),
   alumni: () => import('./alumni.js'), impacts: () => import('./impacts.js') };
 const app = document.getElementById('app');
 const allowedPage = (id) => state.user?.role !== 'alumni' || ALUMNI_PAGES.includes(id);
