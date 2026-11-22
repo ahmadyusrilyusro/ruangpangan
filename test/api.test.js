@@ -682,7 +682,7 @@ test('food rescue: pengaturan donasi, aktivitas, narasi, riwayat, hak akses', as
   assert.ok(!ok.body.narasi.split('*Terima kasih kepada :*')[1].split('*Dilaporkan')[0].includes(ok.body.coordinator));
   // admin mengisi konversi buah, lalu dua project dalam satu aktivitas
   const all = (await call('GET', '/api/fr/projects')).body.projects.find((p) => p.id === fruit.id);
-  const put = await call('PUT', '/api/fr/projects/' + fruit.id, { ...all, variants: all.variants.map((v) => ({ ...v, kg_per_unit: 2, rupiah_per_unit: 20000, co2e_per_unit: 5 })) }); assert.equal(put.status, 200);
+  const put = await call('PUT', '/api/fr/projects/' + fruit.id, { ...all, variants: all.variants.map((v) => ({ ...v, units: v.units.map((u) => ({ ...u, kg_per_unit: 2, rupiah_per_unit: 20000, co2e_per_unit: 5 })) })) }); assert.equal(put.status, 200);
   const two = await post({ projects: [body().projects[0], { project_id: fruit.id, people: 30, lines: [{ variant_id: all.variants[0].id, qty: 10 }, { variant_id: all.variants[1].id, qty: 5 }] }] }); assert.equal(two.status, 201);
   assert.equal(two.body.totals.rupiah, 325000 + 300000); assert.equal(two.body.totals.kg, 3 + 30);
   assert.equal((await post({ projects: [body().projects[0], body().projects[0], body().projects[0]] })).status, 400);
@@ -738,10 +738,10 @@ test('food drive: terima → stok → distribusi (stok tidak boleh negatif)', as
   assert.equal(t.body.kind, 'terima'); assert.match(t.body.narasi, /LAPORAN FOOD DRIVE: TERIMA/); assert.match(t.body.narasi, /\*Detail Donasi:\*\n1\. Jumlah Porsi: 50 pcs/); assert.match(t.body.narasi, /2\. Lokasi Penerimaan: Kantor Ruang Pangan/);
   assert.ok(!/Penerima Manfaat|Keluasan Dampak/.test(t.body.narasi));
   // Stok
-  const stok = async () => (await call('GET', '/api/fd/stok')).body.projects.find((p) => p.id === bread.id).variants[0];
+  const stok = async () => { const pr = (await call('GET', '/api/fd/stok')).body.projects.find((p) => p.id === bread.id); return pr ? pr.variants[0].units[0] : { in: 0, stock: 0 }; }; // project/varian tanpa stok tidak ditampilkan
   assert.deepEqual([(await stok()).in, (await stok()).stock], [50, 50]);
   // Distribusi: tidak boleh melebihi stok; varian mengikuti stok
-  const cfgD = (await call('GET', '/api/fr/config?kind=distribusi')).body; assert.equal(cfgD.projects.find((p) => p.id === bread.id).variants[0].stock, 50);
+  const cfgD = (await call('GET', '/api/fr/config?kind=distribusi')).body; assert.equal(cfgD.projects.find((p) => p.id === bread.id).variants[0].units[0].stock, 50);
   const dist = (a, qty) => call('POST', '/api/fr/activities', rep(a, { location: 'Asrama Uji', photo_group: f2, projects: [{ project_id: bread.id, people: 14, lines: [{ variant_id: vid, qty }] }] }));
   const a2 = await ag('distribusi', bread.id); const over = await dist(a2, 60); assert.equal(over.status, 400); assert.match(over.body.error, /Stok .* tidak mencukupi/);
   const d = await dist(a2, 20); assert.equal(d.status, 201); assert.match(d.body.narasi, /LAPORAN FOOD DRIVE: DISTRIBUSI/); assert.match(d.body.narasi, /\*Keluasan Dampak:\*/); assert.equal((await stok()).stock, 30);
@@ -751,4 +751,36 @@ test('food drive: terima → stok → distribusi (stok tidak boleh negatif)', as
   assert.equal((await call('DELETE', '/api/fr/activities/' + t.body.id)).status, 200); assert.equal((await stok()).stock, 0);
   // Riwayat dipisah per jenis
   assert.equal((await call('GET', '/api/fr/activities?kind=terima')).body.total, 0); assert.ok((await call('GET', '/api/fr/agendas?kind=all')).body.rows.length >= 2);
+});
+
+test('pengaturan donasi: satuan ganda per varian, stok per satuan, hapus varian dan project', async () => {
+  const up = async () => { const fd = new FormData(); fd.append('kind', 'foodrescue'); fd.append('file', new Blob([PNG], { type: 'image/png' }), 'f.png'); const r = await fetch(base + '/api/upload', { method: 'POST', headers: { cookie }, body: fd }); return (await r.json()).file; };
+  const f1 = await up(); const cfg = (await call('GET', '/api/fr/config?kind=terima')).body;
+  const fruit = (await call('GET', '/api/fr/projects?kind=terima')).body.projects.find((p) => p.name === 'Fruit Drive x Sunpride');
+  // Nanas HC10: pcs dan box, masing-masing dengan berat dan harga sendiri
+  const vs = fruit.variants.map((v, i) => ({ id: v.id, name: v.name, units: i === 0 ? [{ unit: 'pcs', kg_per_unit: 1.5, rupiah_per_unit: 15000, co2e_per_unit: 3 }, { unit: 'box', kg_per_unit: 12, rupiah_per_unit: 150000, co2e_per_unit: 24 }] : [{ unit: 'pcs', kg_per_unit: 2, rupiah_per_unit: 20000, co2e_per_unit: 4 }] }));
+  assert.equal((await call('PUT', '/api/fr/projects/' + fruit.id, { ...fruit, variants: vs })).status, 200);
+  assert.equal((await call('PUT', '/api/fr/projects/' + fruit.id, { ...fruit, variants: [{ ...vs[0], units: [vs[0].units[0], vs[0].units[0]] }, vs[1]] })).status, 400); // satuan ganda ditolak
+  const proj = (await call('GET', '/api/fr/config?kind=distribusi')).body.projects.find((p) => p.id === fruit.id); assert.deepEqual(proj.variants[0].units.map((u) => u.unit), ['pcs', 'box']);
+  const ag = async (kind) => (await call('POST', '/api/fr/agendas', { kind, agenda_date: '2026-11-23', project_id: fruit.id, coordinator: cfg.koordinator[0], heroes: cfg.heroes.slice(0, 1) })).body;
+  const rep = (a, o) => ({ agenda_id: a.id, act_date: '2026-11-23', coordinator: cfg.koordinator[0], volunteers: cfg.heroes.slice(0, 1), photo_receive: f1, ...o });
+  const a1 = await ag('terima'); const t = await call('POST', '/api/fr/activities', rep(a1, { location: 'Gudang', projects: [{ project_id: fruit.id, lines: [{ variant_id: vs[0].id, unit: 'box', qty: 5 }, { variant_id: vs[0].id, unit: 'pcs', qty: 10 }] }] })); assert.equal(t.status, 201);
+  assert.match(t.body.narasi, /Jumlah Porsi: 5 box \+ 10 pcs/);
+  const stokP = async () => (await call('GET', '/api/fd/stok')).body.projects.find((p) => p.id === fruit.id);
+  assert.deepEqual((await stokP()).variants[0].units.map((u) => [u.unit, u.stock]).sort(), [['box', 5], ['pcs', 10]]); assert.equal((await stokP()).variants.length, 1); // varian tanpa stok (HC15) tidak tampil
+  const a2 = await ag('distribusi'); const dist = (qty, unit) => call('POST', '/api/fr/activities', rep(a2, { location: 'Asrama Uji', photo_group: f1, projects: [{ project_id: fruit.id, people: 9, lines: [{ variant_id: vs[0].id, unit, qty }] }] }));
+  assert.equal((await dist(6, 'box')).status, 400); // stok dihitung per satuan
+  const dd = await dist(2, 'box'); assert.equal(dd.status, 201); assert.equal(dd.body.totals.kg, 24); assert.equal(dd.body.totals.rupiah, 300000);
+  // hapus varian/project: ditolak selama stok ada atau masih ada aktivitas terbuka; riwayat tetap utuh sesudahnya
+  assert.equal((await call('DELETE', '/api/fr/variants/' + vs[0].id)).status, 400);
+  assert.equal((await call('PUT', '/api/fr/projects/' + fruit.id, { ...fruit, variants: [vs[1]] })).status, 400); // menghapus varian lewat form pun dicek stoknya
+  assert.equal((await call('DELETE', '/api/fr/projects/' + fruit.id)).status, 400);
+  assert.equal((await call('DELETE', '/api/fr/activities/' + dd.body.id)).status, 200); assert.equal((await call('DELETE', '/api/fr/activities/' + t.body.id)).status, 200);
+  const a3 = await ag('terima'); assert.equal((await call('DELETE', '/api/fr/projects/' + fruit.id)).status, 400); // ada aktivitas belum dilaporkan
+  await call('DELETE', '/api/fr/agendas/' + a3.id); await call('DELETE', '/api/fr/agendas/' + a2.id); await call('DELETE', '/api/fr/agendas/' + a1.id);
+  assert.equal((await call('DELETE', '/api/fr/variants/' + vs[1].id)).status, 200); assert.equal((await call('DELETE', '/api/fr/variants/' + vs[0].id)).status, 400); // varian terakhir tidak boleh dihapus
+  assert.equal((await call('DELETE', '/api/fr/projects/' + fruit.id)).status, 200);
+  assert.ok(!(await call('GET', '/api/fr/config?kind=terima')).body.projects.some((p) => p.id === fruit.id));
+  assert.equal((await call('POST', '/api/fr/projects', { name: 'Fruit Drive x Sunpride', donor: 'Sunpride', form: 'Buah', program: 'drive', variants: [{ name: 'Nanas', units: [{ unit: 'pcs', kg_per_unit: 1, rupiah_per_unit: 1000 }] }] })).status, 201); // nama bisa dipakai lagi
+  assert.equal((await call('GET', '/api/fr/projects')).status, 200);
 });

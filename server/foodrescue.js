@@ -37,6 +37,9 @@ const DDL = [
   "ALTER TABLE fr_activities ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'rescue'",
   'ALTER TABLE fr_activities ALTER COLUMN photo_group DROP NOT NULL',
   'CREATE INDEX IF NOT EXISTS ix_fr_act_kind ON fr_activities(kind, act_date)',
+  /* satuan per varian (mis. Nanas: pcs dan box), masing-masing dengan berat, rupiah, dan emisi per satuan */
+  `CREATE TABLE IF NOT EXISTS fr_variant_units(id SERIAL PRIMARY KEY, variant_id INTEGER NOT NULL REFERENCES fr_variants(id), unit TEXT NOT NULL, kg_per_unit DOUBLE PRECISION, rupiah_per_unit DOUBLE PRECISION, co2e_per_unit DOUBLE PRECISION, active INTEGER NOT NULL DEFAULT 1, sort_no INTEGER NOT NULL DEFAULT 0, UNIQUE(variant_id, unit))`,
+  'ALTER TABLE fr_projects ADD COLUMN IF NOT EXISTS deleted INTEGER NOT NULL DEFAULT 0',
 ];
 onInit(() => tx(async () => {
   for (const s of DDL) await run(s);
@@ -67,35 +70,47 @@ onInit(() => tx(async () => { // project Food Drive awal (idempoten; penanda dic
   await setSetting('seed_fooddrive', '1');
 }));
 
+onInit(() => tx(async () => { // varian yang belum punya satuan: satuan awal diambil dari kolom varian (idempoten)
+  await run('INSERT INTO fr_variant_units(variant_id,unit,kg_per_unit,rupiah_per_unit,co2e_per_unit,active,sort_no) SELECT v.id,v.unit,v.kg_per_unit,v.rupiah_per_unit,v.co2e_per_unit,v.active,1 FROM fr_variants v WHERE NOT EXISTS (SELECT 1 FROM fr_variant_units u WHERE u.variant_id=v.id)');
+}));
+
 /* ---------- pengaturan donasi ---------- */
 const KINDS = ['rescue', 'terima', 'distribusi'];
 const programOf = (kind) => (kind === 'terima' || kind === 'distribusi' ? 'drive' : 'rescue');
 /* stok Food Drive per varian = total laporan Terima − total laporan Distribusi */
-async function stockMap() {
+const sk = (variantId, unit) => `${variantId}|${unit}`;
+async function stockMap() { // kunci: "varianId|satuan"
   const m = new Map();
-  for (const r of await q("SELECT l.variant_id, a.kind, SUM(l.qty) qty, MAX(a.act_date) last FROM fr_act_lines l JOIN fr_act_projects ap ON ap.id=l.act_project_id JOIN fr_activities a ON a.id=ap.activity_id WHERE a.kind IN ('terima','distribusi') AND l.variant_id IS NOT NULL GROUP BY l.variant_id, a.kind")) {
-    const x = m.get(r.variant_id) || { in: 0, out: 0, last: null }; if (r.kind === 'terima') { x.in = r3(r.qty); x.last = r.last; } else x.out = r3(r.qty); m.set(r.variant_id, x);
+  for (const r of await q("SELECT l.variant_id, l.unit, a.kind, SUM(l.qty) qty, MAX(a.act_date) last FROM fr_act_lines l JOIN fr_act_projects ap ON ap.id=l.act_project_id JOIN fr_activities a ON a.id=ap.activity_id WHERE a.kind IN ('terima','distribusi') AND l.variant_id IS NOT NULL GROUP BY l.variant_id, l.unit, a.kind")) {
+    const k = sk(r.variant_id, r.unit); const x = m.get(k) || { in: 0, out: 0, last: null }; if (r.kind === 'terima') { x.in = r3(r.qty); x.last = r.last; } else x.out = r3(r.qty); m.set(k, x);
   }
   return m;
 }
+const stockOf = (m, variantId, unit) => { const x = m.get(sk(variantId, unit)); return x ? r3(x.in - x.out) : 0; };
 async function projectsWithVariants(all, program, withStock) {
   const ps = await q(`SELECT * FROM fr_projects WHERE 1=1 ${all ? '' : 'AND active=1'} ${program ? 'AND program=?' : ''} ORDER BY sort_no, id`, ...(program ? [program] : []));
-  const vs = await q(`SELECT * FROM fr_variants ${all ? '' : 'WHERE active=1'} ORDER BY sort_no, id`); const sm = withStock ? await stockMap() : null;
-  return ps.map((p) => ({ ...p, variants: vs.filter((v) => v.project_id === p.id).map((v) => (sm ? { ...v, stock: r3((sm.get(v.id)?.in || 0) - (sm.get(v.id)?.out || 0)) } : v)) }));
+  const vs = await q(`SELECT * FROM fr_variants ${all ? '' : 'WHERE active=1'} ORDER BY sort_no, id`); const us = await q(`SELECT * FROM fr_variant_units ${all ? '' : 'WHERE active=1'} ORDER BY sort_no, id`); const sm = withStock ? await stockMap() : null;
+  return ps.map((p) => ({ ...p, variants: vs.filter((v) => v.project_id === p.id).map((v) => {
+    const units = us.filter((u) => u.variant_id === v.id).map((u) => ({ unit: u.unit, kg_per_unit: u.kg_per_unit, rupiah_per_unit: u.rupiah_per_unit, co2e_per_unit: u.co2e_per_unit, active: u.active, ...(sm ? { stock: stockOf(sm, v.id, u.unit) } : {}) }));
+    return { ...v, units, ...(units[0] ? { unit: units[0].unit, kg_per_unit: units[0].kg_per_unit, rupiah_per_unit: units[0].rupiah_per_unit, co2e_per_unit: units[0].co2e_per_unit } : {}) };
+  }) }));
 }
-async function assertStock(ids) { // stok tidak boleh negatif setelah perubahan apa pun (dipanggil di dalam tx)
-  const want = [...new Set(ids.filter(Boolean))]; if (!want.length) return; const m = await stockMap();
-  for (const id of want) { const x = m.get(id); const left = x ? r3(x.in - x.out) : 0; if (left < -0.0005) { const v = await q1('SELECT name,unit FROM fr_variants WHERE id=?', id); throw bad(`Stok ${v.name} tidak mencukupi (kekurangan ${dec(-left)} ${v.unit})`); } }
+async function assertStock(keys) { // stok tidak boleh negatif setelah perubahan apa pun (dipanggil di dalam tx); keys = ["varianId|satuan", ...]
+  const want = [...new Set(keys)]; if (!want.length) return; const m = await stockMap();
+  for (const k of want) { const [id, unit] = k.split('|'); const x = m.get(k); const left = x ? r3(x.in - x.out) : 0; if (left < -0.0005) { const v = await q1('SELECT name FROM fr_variants WHERE id=?', id); throw bad(`Stok ${v.name} (${unit}) tidak mencukupi (kekurangan ${dec(-left)} ${unit})`); } }
 }
-const variantIdsOf = async (activityId) => (await q('SELECT l.variant_id FROM fr_act_lines l JOIN fr_act_projects p ON p.id=l.act_project_id WHERE p.activity_id=?', activityId)).map((x) => x.variant_id);
+const variantIdsOf = async (activityId) => (await q('SELECT l.variant_id, l.unit FROM fr_act_lines l JOIN fr_act_projects p ON p.id=l.act_project_id WHERE p.activity_id=? AND l.variant_id IS NOT NULL', activityId)).map((x) => sk(x.variant_id, x.unit));
 function projectInput(b) {
   const name = need(b.name, 'Nama project', 120), donor = need(b.donor, 'Donatur', 120), form = need(b.form, 'Bentuk donasi', 60), emoji = str(b.emoji, 8) || '🍽️';
   if (!Array.isArray(b.variants) || !b.variants.length) throw bad('Minimal satu varian donasi');
   const seen = new Set();
   const variants = b.variants.map((v, i) => {
     const n = need(v.name, `Nama varian #${i + 1}`, 80); if (seen.has(n.toLowerCase())) throw bad(`Varian "${n}" ganda`); seen.add(n.toLowerCase());
-    return { id: /^\d+$/.test(String(v.id || '')) ? Number(v.id) : null, name: n, unit: oneOf(str(v.unit) || 'pcs', C.UNITS, `Satuan ${n}`),
-      kg: num(v.kg_per_unit, `Berat per porsi ${n}`, { allowNull: true }), rupiah: num(v.rupiah_per_unit, `Rupiah per porsi ${n}`, { allowNull: true }), co2e: num(v.co2e_per_unit, `Emisi karbon per porsi ${n}`, { allowNull: true }) };
+    const raw = Array.isArray(v.units) && v.units.length ? v.units : [{ unit: v.unit, kg_per_unit: v.kg_per_unit, rupiah_per_unit: v.rupiah_per_unit, co2e_per_unit: v.co2e_per_unit }]; // bentuk lama: satu satuan
+    const us = new Set();
+    const units = raw.map((u) => { const un = oneOf(str(u.unit) || 'pcs', C.UNITS, `Satuan ${n}`); if (us.has(un)) throw bad(`Satuan ${un} pada varian "${n}" ganda`); us.add(un);
+      return { unit: un, kg: num(u.kg_per_unit, `Berat per ${un} (${n})`, { allowNull: true }), rupiah: num(u.rupiah_per_unit, `Rupiah per ${un} (${n})`, { allowNull: true }), co2e: num(u.co2e_per_unit, `Emisi karbon per ${un} (${n})`, { allowNull: true }) }; });
+    return { id: /^\d+$/.test(String(v.id || '')) ? Number(v.id) : null, name: n, units };
   });
   const program = oneOf(str(b.program) || 'rescue', ['rescue', 'drive'], 'Program');
   return { name, donor, form, emoji, program, active: b.active === false || b.active === 0 || b.active === '0' ? 0 : 1, variants };
@@ -106,13 +121,28 @@ async function saveProject(id, d) {
     if (await q1('SELECT 1 FROM fr_projects WHERE lower(name)=lower(?) AND id<>?', d.name, id || 0)) throw bad('Nama project sudah ada');
     if (id) await run('UPDATE fr_projects SET name=?,donor=?,form=?,emoji=?,program=?,active=?,updated_at=? WHERE id=?', d.name, d.donor, d.form, d.emoji, d.program, d.active, t, id);
     else id = (await run('INSERT INTO fr_projects(name,donor,form,emoji,program,active,sort_no,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)', d.name, d.donor, d.form, d.emoji, d.program, d.active, (await q1('SELECT COALESCE(MAX(sort_no),0)+1 m FROM fr_projects')).m, t, t)).lastInsertRowid;
-    const keep = [];
+    const keep = []; const sm = await stockMap();
     for (const [i, v] of d.variants.entries()) {
       const cur = v.id ? await q1('SELECT id FROM fr_variants WHERE id=? AND project_id=?', v.id, id) : await q1('SELECT id FROM fr_variants WHERE project_id=? AND lower(name)=lower(?)', id, v.name);
-      if (cur) { await run('UPDATE fr_variants SET name=?,unit=?,kg_per_unit=?,rupiah_per_unit=?,co2e_per_unit=?,active=1,sort_no=? WHERE id=?', v.name, v.unit, v.kg, v.rupiah, v.co2e, i + 1, cur.id); keep.push(cur.id); }
-      else keep.push((await run('INSERT INTO fr_variants(project_id,name,unit,kg_per_unit,rupiah_per_unit,co2e_per_unit,sort_no) VALUES(?,?,?,?,?,?,?)', id, v.name, v.unit, v.kg, v.rupiah, v.co2e, i + 1)).lastInsertRowid);
+      const u0 = v.units[0]; let vid;
+      if (cur) { vid = cur.id; await run('UPDATE fr_variants SET name=?,unit=?,kg_per_unit=?,rupiah_per_unit=?,co2e_per_unit=?,active=1,sort_no=? WHERE id=?', v.name, u0.unit, u0.kg, u0.rupiah, u0.co2e, i + 1, vid); }
+      else vid = (await run('INSERT INTO fr_variants(project_id,name,unit,kg_per_unit,rupiah_per_unit,co2e_per_unit,sort_no) VALUES(?,?,?,?,?,?,?)', id, v.name, u0.unit, u0.kg, u0.rupiah, u0.co2e, i + 1)).lastInsertRowid;
+      keep.push(vid); const ukeep = [];
+      for (const [j, u] of v.units.entries()) {
+        const uc = await q1('SELECT id FROM fr_variant_units WHERE variant_id=? AND unit=?', vid, u.unit);
+        if (uc) await run('UPDATE fr_variant_units SET kg_per_unit=?,rupiah_per_unit=?,co2e_per_unit=?,active=1,sort_no=? WHERE id=?', u.kg, u.rupiah, u.co2e, j + 1, uc.id);
+        else await run('INSERT INTO fr_variant_units(variant_id,unit,kg_per_unit,rupiah_per_unit,co2e_per_unit,sort_no) VALUES(?,?,?,?,?,?)', vid, u.unit, u.kg, u.rupiah, u.co2e, j + 1);
+        ukeep.push(u.unit);
+      }
+      for (const u of await q('SELECT unit FROM fr_variant_units WHERE variant_id=? AND active=1', vid)) if (!ukeep.includes(u.unit)) { // satuan yang dihapus: tidak boleh bila stoknya masih ada
+        if (stockOf(sm, vid, u.unit) > 0.0005) throw bad(`Satuan ${u.unit} pada varian "${v.name}" tidak dapat dihapus: stok masih ${dec(stockOf(sm, vid, u.unit))}`);
+        await run('UPDATE fr_variant_units SET active=0 WHERE variant_id=? AND unit=?', vid, u.unit);
+      }
     }
-    await run(`UPDATE fr_variants SET active=0 WHERE project_id=? AND id NOT IN (${keep.map(() => '?').join(',')})`, id, ...keep); // varian yang dihapus dinonaktifkan (riwayat tetap utuh)
+    for (const old of await q('SELECT id,name FROM fr_variants WHERE project_id=? AND active=1', id)) if (!keep.includes(old.id)) { // varian yang dihapus dinonaktifkan (riwayat tetap utuh), kecuali stoknya masih ada
+      for (const u of await q('SELECT unit FROM fr_variant_units WHERE variant_id=?', old.id)) if (stockOf(sm, old.id, u.unit) > 0.0005) throw bad(`Varian "${old.name}" tidak dapat dihapus: stok masih ada`);
+      await run('UPDATE fr_variants SET active=0 WHERE id=?', old.id); await run('UPDATE fr_variant_units SET active=0 WHERE variant_id=?', old.id);
+    }
     return id;
   });
 }
@@ -165,11 +195,13 @@ async function activityInput(b, kind = 'rescue') {
     if (!Array.isArray(bp.lines) || !bp.lines.length) throw bad(`Minimal satu varian donasi untuk ${p.name}`);
     const usedV = new Set(); let tk = 0, tc = 0, tr = 0; const lines = [];
     for (const l of bp.lines) {
-      const v = await q1('SELECT * FROM fr_variants WHERE id=? AND project_id=?', l.variant_id, p.id); if (!v) throw bad(`Varian tidak valid untuk ${p.name}`);
-      if (usedV.has(v.id)) throw bad(`Varian ${v.name} dipilih dua kali`); usedV.add(v.id);
-      if (kind !== 'terima' && (!(v.kg_per_unit > 0) || !(v.rupiah_per_unit > 0))) throw bad(`Konversi berat dan rupiah varian ${v.name} belum diatur. Hubungi admin: Pengaturan › Pengaturan Donasi`);
-      const qty = num(l.qty, `Jumlah porsi ${v.name}`, { gt: true }); const k = qty * (v.kg_per_unit || 0), r = qty * (v.rupiah_per_unit || 0), c = qty * (v.co2e_per_unit || 0);
-      tk += k; tc += c; tr += r; lines.push({ variant_id: v.id, variant_name: v.name, unit: v.unit, qty, kgu: v.kg_per_unit || 0, rpu: v.rupiah_per_unit || 0, cu: v.co2e_per_unit || 0, kg: r3(k), co2e: r3(c), rupiah: Math.round(r) });
+      const v = await q1('SELECT * FROM fr_variants WHERE id=? AND project_id=?', l.variant_id, p.id); if (!v || (!v.active && !bp.keep)) throw bad(`Varian tidak valid untuk ${p.name}`);
+      const us = await q('SELECT * FROM fr_variant_units WHERE variant_id=? ORDER BY sort_no, id', v.id); const un = str(l.unit) || (us.find((x) => x.active) || {}).unit;
+      const u = us.find((x) => x.unit === un && (x.active || bp.keep)); if (!u) throw bad(`Satuan ${un || ''} tidak tersedia untuk ${v.name}`);
+      const dk = v.id + '|' + u.unit; if (usedV.has(dk)) throw bad(`Varian ${v.name} (${u.unit}) dipilih dua kali`); usedV.add(dk);
+      if (kind !== 'terima' && (!(u.kg_per_unit > 0) || !(u.rupiah_per_unit > 0))) throw bad(`Konversi berat dan rupiah varian ${v.name} (${u.unit}) belum diatur. Hubungi admin: Pengaturan › Pengaturan Donasi`);
+      const qty = num(l.qty, `Jumlah porsi ${v.name}`, { gt: true }); const k = qty * (u.kg_per_unit || 0), r = qty * (u.rupiah_per_unit || 0), c = qty * (u.co2e_per_unit || 0);
+      tk += k; tc += c; tr += r; lines.push({ variant_id: v.id, variant_name: v.name, unit: u.unit, qty, kgu: u.kg_per_unit || 0, rpu: u.rupiah_per_unit || 0, cu: u.co2e_per_unit || 0, kg: r3(k), co2e: r3(c), rupiah: Math.round(r) });
     }
     const ppl = kind === 'terima' ? 0 : Number(bp.people); if (kind !== 'terima' && (!Number.isInteger(ppl) || ppl < 1)) throw bad(`Jumlah penerima manfaat ${p.name} harus bilangan bulat minimal 1`);
     projects.push({ p, people: ppl, lines, kg: r3(tk), co2e: r3(tc), rupiah: Math.round(tr) });
@@ -317,10 +349,30 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
     await tx(async () => { const ids = await variantIdsOf(cur.id); await run("UPDATE fr_agendas SET status='Direncanakan', activity_id=NULL WHERE activity_id=?", cur.id); await run('DELETE FROM fr_activities WHERE id=?', cur.id); if (cur.kind !== 'rescue') await assertStock(ids); }); /* agenda kembali menunggu laporan */ await audit(req.user, 'HAPUS', cur.kind === 'rescue' ? 'food rescue' : 'food drive ' + cur.kind, cur.code, cur.location, req.ip); res.json({ ok: true });
   });
   /* Manajemen Stok Food Drive: donasi diterima (laporan Terima) − didistribusikan (laporan Distribusi), per project dan varian */
-  r.get('/fd/stok', async (req, res) => {
+  r.get('/fd/stok', async (req, res) => { // hanya yang benar-benar ada stoknya (project dan varian kosong tidak ditampilkan)
     const sm = await stockMap(); const ps = await projectsWithVariants(true, 'drive', true);
-    const rows = ps.map((p) => ({ id: p.id, name: p.name, donor: p.donor, form: p.form, emoji: p.emoji, active: p.active, variants: p.variants.filter((v) => v.active || sm.has(v.id)).map((v) => { const x = sm.get(v.id) || { in: 0, out: 0, last: null }; return { id: v.id, name: v.name, unit: v.unit, in: x.in, out: x.out, stock: r3(x.in - x.out), kg: v.kg_per_unit ? r3((x.in - x.out) * v.kg_per_unit) : null, last_in: x.last }; }) }));
+    const rows = ps.map((p) => ({ id: p.id, name: p.name, donor: p.donor, form: p.form, emoji: p.emoji, variants: p.variants.map((v) => ({ id: v.id, name: v.name, units: v.units.map((u) => { const x = sm.get(sk(v.id, u.unit)) || { in: 0, out: 0, last: null }; return { unit: u.unit, in: x.in, out: x.out, stock: r3(x.in - x.out), kg: u.kg_per_unit ? r3((x.in - x.out) * u.kg_per_unit) : null, last_in: x.last }; }).filter((u) => u.stock > 0.0005) })).filter((v) => v.units.length) })).filter((p) => p.variants.length);
     res.json({ projects: rows });
+  });
+  /* hapus varian / project (admin): disembunyikan, riwayat laporan tetap utuh; ditolak bila stok masih ada */
+  r.delete('/fr/variants/:id', ADMIN, async (req, res) => {
+    const v = await q1('SELECT * FROM fr_variants WHERE id=?', req.params.id); if (!v || !v.active) throw new HttpError(404, 'Varian tidak ditemukan');
+    await tx(async () => {
+      if ((await q1('SELECT COUNT(*) c FROM fr_variants WHERE project_id=? AND active=1', v.project_id)).c <= 1) throw bad('Project harus punya minimal satu varian. Hapus project bila tidak dipakai lagi.');
+      const sm = await stockMap(); for (const u of await q('SELECT unit FROM fr_variant_units WHERE variant_id=?', v.id)) if (stockOf(sm, v.id, u.unit) > 0.0005) throw bad(`Varian "${v.name}" tidak dapat dihapus: stok masih ada (${dec(stockOf(sm, v.id, u.unit))} ${u.unit})`);
+      await run('UPDATE fr_variants SET active=0 WHERE id=?', v.id); await run('UPDATE fr_variant_units SET active=0 WHERE variant_id=?', v.id);
+    });
+    await audit(req.user, 'HAPUS', 'pengaturan donasi', v.id, `varian ${v.name}`, req.ip); res.json({ ok: true });
+  });
+  r.delete('/fr/projects/:id', ADMIN, async (req, res) => {
+    const p = await q1('SELECT * FROM fr_projects WHERE id=? AND deleted=0', req.params.id); if (!p) throw new HttpError(404, 'Project tidak ditemukan');
+    await tx(async () => {
+      const open = (await q1("SELECT COUNT(*) c FROM fr_agendas WHERE project_id=? AND status='Direncanakan'", p.id)).c; if (open) throw bad(`Project masih dipakai ${open} aktivitas yang belum dilaporkan. Hapus atau laporkan aktivitas itu dulu.`);
+      const sm = await stockMap(); for (const v of await q('SELECT id,name FROM fr_variants WHERE project_id=?', p.id)) for (const u of await q('SELECT unit FROM fr_variant_units WHERE variant_id=?', v.id)) if (stockOf(sm, v.id, u.unit) > 0.0005) throw bad(`Project tidak dapat dihapus: stok ${v.name} masih ada (${dec(stockOf(sm, v.id, u.unit))} ${u.unit})`);
+      await run('UPDATE fr_projects SET deleted=1, active=0, name=?, updated_at=? WHERE id=?', `${p.name} (dihapus #${p.id})`, nowStr(), p.id); // nama dibebaskan agar bisa dipakai lagi
+      await run('UPDATE fr_variants SET active=0 WHERE project_id=?', p.id); await run('UPDATE fr_variant_units SET active=0 WHERE variant_id IN (SELECT id FROM fr_variants WHERE project_id=?)', p.id);
+    });
+    await audit(req.user, 'HAPUS', 'pengaturan donasi', p.id, `project ${p.name}`, req.ip); res.json({ ok: true });
   });
   return r;
 };
