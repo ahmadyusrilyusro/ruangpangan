@@ -52,7 +52,7 @@ module.exports = function kegiatanRouter({ WRITE, ADMIN, idem }) {
     await run('DELETE FROM kg_participants WHERE activity_id=?', id);
     for (const n of new Set([d.coordinator, ...d.members])) await run('INSERT INTO kg_participants(activity_id,name,assigned,hadir) VALUES(?,?,1,0)', id, n);
   }
-  r.get('/kg/config', async (req, res) => res.json({ modes: modesOf(req.query.grp), can_manage: FR.canManage(req.user), people: await people(true), koordinator: await people(false) }));
+  r.get('/kg/config', async (req, res) => res.json({ modes: modesOf(KEYS.includes(req.query.grp) ? req.query.grp : ''), can_manage: FR.canManage(req.user), people: await people(true), koordinator: await people(false) }));
   r.get('/kg/agendas', async (req, res) => {
     const grp = grpOf(req.query.grp); const al = await FR.aliases(req.user);
     const rows = (await q("SELECT * FROM kg_activities WHERE grp=? AND status='Direncanakan' ORDER BY act_date, id", grp)).map(parse).map((g) => { const mine = al.has(g.coordinator) || g.members.some((m) => al.has(m)); return { ...g, mine, need_confirm: !mine && req.user.role !== 'admin' }; });
