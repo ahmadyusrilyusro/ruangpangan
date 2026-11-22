@@ -118,7 +118,8 @@ async function saveProject(id, d) {
 }
 
 /* ---------- aktivitas ---------- */
-const people = async (all) => (await q(`SELECT DISTINCT name FROM org_members WHERE status='Aktif' AND ${all ? "(org='Yayasan' OR (org='Ruang Pangan' AND period LIKE 'Aksanara%'))" : "org='Ruang Pangan' AND period LIKE 'Aksanara%'"} ORDER BY name`)).map((x) => x.name);
+/* koordinator: hanya Struktur Organisasi Ruang Pangan terkini (Aksanara); Food Heroes: Aksanara dan Yayasan (anggota aktif) */
+const people = async (withYayasan) => (await q(`SELECT DISTINCT name FROM org_members WHERE status='Aktif' AND ${withYayasan ? "(org='Yayasan' OR (org='Ruang Pangan' AND period LIKE 'Aksanara%'))" : "org='Ruang Pangan' AND period LIKE 'Aksanara%'"} ORDER BY name`)).map((x) => x.name);
 
 /* Catatan keaktifan (untuk papan peringkat): satu baris per orang per aktivitas.
    assigned_role = peran penugasan awal dari agenda (NULL = tidak ditugaskan, jadi pengganti/tambahan); actual_role = peran yang benar-benar hadir (NULL = ditugaskan tetapi tidak hadir). */
@@ -173,8 +174,8 @@ async function activityInput(b, kind = 'rescue') {
     const ppl = kind === 'terima' ? 0 : Number(bp.people); if (kind !== 'terima' && (!Number.isInteger(ppl) || ppl < 1)) throw bad(`Jumlah penerima manfaat ${p.name} harus bilangan bulat minimal 1`);
     projects.push({ p, people: ppl, lines, kg: r3(tk), co2e: r3(tc), rupiah: Math.round(tr) });
   }
-  const coordinator = need(b.coordinator, 'Koordinator', 100); if (!(await people(true)).includes(coordinator)) throw bad('Koordinator harus anggota aktif Struktur Organisasi');
-  const vols = pick(b.volunteers, await people(false), 'Food Heroes', { min: 1 }); const collab = pick(b.collab, await collabs(), 'Kolaborator');
+  const coordinator = need(b.coordinator, 'Koordinator', 100); if (!(await people(false)).includes(coordinator)) throw bad('Koordinator harus anggota aktif Struktur Organisasi Ruang Pangan terkini');
+  const vols = pick(b.volunteers, await people(true), 'Food Heroes', { min: 1 }); const collab = pick(b.collab, await collabs(), 'Kolaborator');
   const ph = (v, label) => { const f = str(v, 80); if (!FILE_RE.test(f) || /\.pdf$/.test(f)) throw bad(`${label} wajib diunggah (1 foto)`); return f; };
   return { kind, act_date, beneficiary_id, location, projects, coordinator, vols, collab, photo_receive: ph(b.photo_receive, kind === 'distribusi' ? 'Foto saat pembagian' : 'Foto saat penerimaan'), photo_group: kind === 'terima' ? null : ph(b.photo_group, 'Foto bersama penerima manfaat') };
 }
@@ -244,7 +245,7 @@ async function myAgendas(user) {
 
 module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
   const r = express.Router();
-  r.get('/fr/config', async (req, res) => { const kind = KINDS.includes(req.query.kind) ? req.query.kind : 'rescue'; res.json({ can_manage: canManage(req.user), projects: await projectsWithVariants(false, programOf(kind), kind === 'distribusi'), heroes: await people(false), koordinator: await people(true), kolaborator: await collabs(), units: C.UNITS }); });
+  r.get('/fr/config', async (req, res) => { const kind = KINDS.includes(req.query.kind) ? req.query.kind : 'rescue'; res.json({ can_manage: canManage(req.user), projects: await projectsWithVariants(false, programOf(kind), kind === 'distribusi'), heroes: await people(true), koordinator: await people(false), kolaborator: await collabs(), units: C.UNITS }); });
   r.get('/fr/projects', ADMIN, async (req, res) => res.json({ projects: await projectsWithVariants(true, KINDS.includes(req.query.kind) ? programOf(req.query.kind) : null, req.query.kind === 'distribusi'), units: C.UNITS }));
   r.post('/fr/projects', ADMIN, async (req, res) => { const d = projectInput(req.body); const id = await saveProject(null, d); await audit(req.user, 'TAMBAH', 'pengaturan donasi', id, d.name, req.ip); res.status(201).json({ id }); });
   r.put('/fr/projects/:id', ADMIN, async (req, res) => {
@@ -255,8 +256,8 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
   const agSel = 'SELECT g.*, p.name project_name, p.emoji FROM fr_agendas g JOIN fr_projects p ON p.id=g.project_id';
   async function agInput(b, kind) {
     const p = await q1('SELECT id FROM fr_projects WHERE id=? AND active=1 AND program=?', b.project_id, programOf(kind)); if (!p) throw bad(`Pilih project ${kind === 'rescue' ? 'Food Rescue' : 'Food Drive'}`);
-    const coordinator = need(b.coordinator, 'Koordinator', 100); if (!(await people(true)).includes(coordinator)) throw bad('Koordinator harus anggota aktif Struktur Organisasi');
-    return { date: dateOnly(b.agenda_date, 'Tanggal agenda', true), project_id: p.id, coordinator, heroes: pick(b.heroes, await people(false), 'Food Heroes', { min: 1 }) };
+    const coordinator = need(b.coordinator, 'Koordinator', 100); if (!(await people(false)).includes(coordinator)) throw bad('Koordinator harus anggota aktif Struktur Organisasi Ruang Pangan terkini');
+    return { date: dateOnly(b.agenda_date, 'Tanggal agenda', true), project_id: p.id, coordinator, heroes: pick(b.heroes, await people(true), 'Food Heroes', { min: 1 }) };
   }
   r.get('/fr/agendas', async (req, res) => {
     const st = req.query.status === 'Selesai' ? 'Selesai' : 'Direncanakan'; const al = await aliases(req.user); const kind = req.query.kind === 'all' ? null : KINDS.includes(req.query.kind) ? req.query.kind : 'rescue'; // 'all' = semua jenis (untuk Homepage)

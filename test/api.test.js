@@ -659,6 +659,8 @@ test('food rescue: pengaturan donasi, aktivitas, narasi, riwayat, hak akses', as
   assert.equal((await call('POST', '/api/partners', { name: 'Komunitas Uji Pangan', mitra_type: 'Mitra Organisasi dan Komunitas', address: 'Jl. Uji 1', city: 'Bandar Lampung' })).status, 201);
   const cfg = (await call('GET', '/api/fr/config')).body;
   const bread = cfg.projects.find((p) => p.name === 'Bread Rescue x Holland Bakery'); const fruit = cfg.projects.find((p) => p.name === 'Fruit Rescue x Sunpride');
+  assert.ok(cfg.heroes.some((n) => !cfg.koordinator.includes(n)) && cfg.koordinator.every((n) => cfg.heroes.includes(n) || true)); // Yayasan hanya bisa jadi Food Heroes
+  const yay = cfg.heroes.find((n) => !cfg.koordinator.includes(n));
   assert.ok(bread && fruit && cfg.heroes.length >= 2 && cfg.koordinator.length);
   const up = async () => { const fd = new FormData(); fd.append('kind', 'foodrescue'); fd.append('file', new Blob([PNG], { type: 'image/png' }), 'f.png'); const r = await fetch(base + '/api/upload', { method: 'POST', headers: { cookie }, body: fd }); return (await r.json()).file; };
   const [f1, f2] = [await up(), await up()]; assert.ok(f1 && f2);
@@ -691,6 +693,8 @@ test('food rescue: pengaturan donasi, aktivitas, narasi, riwayat, hak akses', as
   assert.deepEqual(first.body.penugasan.heroes, [cfg.heroes[0], cfg.heroes[1]]);
   assert.deepEqual((await call('GET', '/api/fr/activities/' + ok.body.id)).body.kehadiran.pengganti, []);
   const again = await call('POST', '/api/fr/activities', { ...body(), agenda_id: a2.id }); assert.equal(again.status, 400); assert.match(again.body.error, /sudah dilaporkan/);
+  assert.equal((await post({ coordinator: yay })).status, 400); // anggota Yayasan tidak bisa menjadi koordinator
+  assert.equal((await post({ volunteers: [yay] })).status, 201); // tetapi bisa menjadi Food Heroes
   assert.equal((await post({ collab: ['Bukan Mitra'] })).status, 400); assert.equal((await post({ volunteers: [] })).status, 400);
   assert.equal((await call('DELETE', '/api/fr/activities/' + first.body.id)).status, 200); // agenda kembali menunggu laporan
   assert.equal((await call('GET', '/api/fr/agendas')).body.rows.some((g) => g.id === a2.id), true);
