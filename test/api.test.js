@@ -901,3 +901,10 @@ test('Presensi: sekret (GPS, sekali sehari), QR aktivitas, satu HP satu akun', a
   assert.equal((await P('PUT', `/admin/operators/kg/${a2}`, { names: ['Orang Asing'] }, adm)).status, 400);
   cookie = adm;
 });
+
+test('Konfigurasi mode per kategori', async () => {
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const m = async (g) => (await call('GET', '/api/kg/config?grp=' + g)).body.modes;
+  assert.deepEqual(await m('event_internal'), ['konfirmatif']); assert.deepEqual(await m('delegasi'), ['langsung', 'konfirmatif']); assert.deepEqual(await m('kemitraan_media'), ['langsung']);
+  assert.deepEqual((await call('GET', '/api/kg/agendas?grp=event_internal')).body.modes, ['konfirmatif']);
+});
