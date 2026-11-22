@@ -49,4 +49,4 @@ export const kemitraan_media = kg('kemitraan_media', 'Kemitraan – Media', 'Keg
 export const pendanaan_pengajuan = kg('pendanaan_pengajuan', 'Pendanaan – Pengajuan Kerjasama', 'Aktivitas pengajuan kerjasama pendanaan.');
 export const pendanaan_program = kg('pendanaan_program', 'Pendanaan – Program Pendanaan dan Inkubasi', 'Aktivitas program pendanaan dan inkubasi.');
 export const pendanaan_galang = kg('pendanaan_galang', 'Pendanaan – Penggalangan Dana', 'Aktivitas penggalangan dana.');
-export const event_internal = kg('event_internal', 'Event', 'Kegiatan internal untuk mempererat kebersamaan (bukan program dampak): Open Recruitment, Welcoming Party, One Fine Day, Farewell Party, dan lainnya.');
+export const event_internal = kg('event_internal', 'Ruang Pangan Event', 'Kegiatan internal untuk mempererat kebersamaan (bukan program dampak): Open Recruitment, Welcoming Party, One Fine Day, Farewell Party, dan lainnya.');

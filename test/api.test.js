@@ -832,3 +832,15 @@ test('Kegiatan umum: penugasan, laporan kehadiran, riwayat', async () => {
   const d = (await call('GET', `/api/kg/activities/${a.body.id}`)).body; assert.equal(d.kehadiran.hadir.includes(cfg.koordinator[0]), true); assert.equal(d.kehadiran.tambahan.length, 1);
   assert.equal((await call('DELETE', `/api/kg/activities/${a.body.id}`)).status, 200);
 });
+
+test('Jenis penugasan: langsung/konfirmatif dan jawaban kehadiran', async () => {
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const cfg = (await call('GET', '/api/kg/config?grp=delegasi')).body; assert.deepEqual(cfg.modes, ['langsung', 'konfirmatif']);
+  const mk = (o) => call('POST', '/api/kg/agendas', { title: 'X', act_date: '2026-12-10', coordinator: cfg.koordinator[0], members: [], ...o });
+  assert.equal((await mk({ grp: 'event_internal', mode: 'langsung' })).status, 400); assert.equal((await mk({ grp: 'kemitraan_media', mode: 'konfirmatif' })).status, 400);
+  assert.equal((await mk({ grp: 'kemitraan_media' })).body.mode, 'langsung'); assert.equal((await mk({ grp: 'event_internal' })).body.mode, 'konfirmatif');
+  const d = await mk({ grp: 'delegasi', mode: 'konfirmatif' }); assert.equal(d.status, 201);
+  const row = (await call('GET', '/api/kg/agendas?grp=delegasi')).body.rows.find((g) => g.id === d.body.id); assert.ok(row.resp); assert.equal(row.resp.belum.length >= 1, true);
+  const res = await call('POST', '/api/ag/respond', { src: 'kg', agenda_id: d.body.id, answer: 'Tidak hadir' }); assert.equal(res.status === 400 || res.status === 403, true); // tanpa catatan / bukan Aksanara
+  const pend = (await call('GET', '/api/notifications')).body.agenda; assert.ok(Array.isArray(pend));
+});

@@ -124,6 +124,7 @@ require('./seed-panti');
 api.use(require('./impacts')());
 api.use(require('./foodrescue')({ WRITE, ADMIN, idem }));
 api.use(require('./kegiatan')({ WRITE, ADMIN, idem }));
+api.use(require('./konfirmasi').router({ WRITE }));
 const MEM = require('./members'); // setelah directories: akun anggota dibuat lebih dulu, lalu Nomor ID dicocokkan
 api.get('/lookups', async (req, res) => req.user.role === 'alumni' ? res.json({ partners: [], beneficiaries: [], foods: [], staff: [], constants: C }) : res.json({
   partners: await q('SELECT id,code,name,status FROM partners ORDER BY name'), beneficiaries: await q('SELECT id,code,name,category,status,est_people FROM beneficiaries ORDER BY name'),
@@ -383,7 +384,7 @@ api.get('/notifications', async (req, res) => {
   const rows = await q(`SELECT b.id, b.code, b.exp_date, ${REM} remaining, b.unit, f.name food_name, ${await statusSql('b')} status FROM batches b JOIN foods f ON f.id=b.food_id
     WHERE b.voided=0 AND b.approved=1 AND ${REM}>0.0005 AND b.exp_date IS NOT NULL AND b.exp_date<=? ORDER BY b.exp_date LIMIT 30`, near);
   const held = await q(`SELECT b.id, b.code, f.name food_name FROM batches b JOIN foods f ON f.id=b.food_id WHERE b.voided=0 AND b.approved=0 LIMIT 20`);
-  res.json({ expiring: rows, held, agenda: [...await require('./foodrescue').myAgendas(req.user), ...await require('./kegiatan').myActivities(req.user)] });
+  res.json({ expiring: rows, held, agenda: [...await require('./foodrescue').myAgendas(req.user), ...await require('./kegiatan').myActivities(req.user), ...await require('./konfirmasi').pending(req.user)] });
 });
 
 /* ---------- pengaturan & pengguna (admin) ---------- */
