@@ -1,18 +1,17 @@
 'use strict';
 /* Papan IMPACTS: peringkat keaktifan anggota Ruang Pangan (Aksanara) per kuartal kalender, dari poin yang bertambah per kejadian.
-   Skor dihitung langsung dari data (laporan Food Rescue/Drive, kelengkapan profil), jadi otomatis berubah setiap ada laporan baru.
+   Skor dihitung langsung dari data (laporan Food Rescue/Drive), jadi otomatis berubah setiap ada laporan baru.
    Aspek yang datanya belum ada di Rangkulan (Innovative, Memory, Thriving) tampil '–' dan belum dihitung. */
 const express = require('express');
 const { q, getSettings, setSetting, audit, todayStr } = require('./db');
 const { HttpError, bad, r3 } = require('./logic');
-const { completeness, progressRows } = require('./profile');
+const { completeness } = require('./profile'); // dipakai hanya untuk gerbang: profil belum 100% tidak dapat membuka papan (bukan bagian skor)
 const { aliases } = require('./foodrescue');
 
 /* Variabel poin (dapat diubah admin di Pengaturan › Papan IMPACTS). aktif=false: datanya belum tersedia, nilai tetap disimpan untuk nanti. */
 const VARS = [
   { key: 'active_project_hadir', aspek: 'A', label: 'Hadir di project (Food Rescue, Terima, Distribusi)', unit: 'poin per kegiatan', def: 10, aktif: true },
   { key: 'active_tidak_hadir', aspek: 'A', label: 'Ditugaskan tetapi tidak hadir', unit: 'poin per kejadian (negatif = pengurang)', def: -5, aktif: true },
-  { key: 'active_profil_lengkap', aspek: 'A', label: 'Profil lengkap 100%', unit: 'poin per kuartal', def: 5, aktif: true },
   { key: 'active_partnership_hadir', aspek: 'A', label: 'Hadir di partnership', unit: 'poin per kegiatan', def: 10, aktif: false },
   { key: 'active_konfirmasi_tepat', aspek: 'A', label: 'Konfirmasi kehadiran tepat waktu', unit: 'poin per konfirmasi', def: 2, aktif: false },
   { key: 'active_hadir_sesuai_konfirmasi', aspek: 'A', label: 'Hadir sesuai konfirmasi', unit: 'poin per kegiatan', def: 3, aktif: false },
@@ -45,16 +44,10 @@ function range(id) {
   const m = /^(\d{4})-Q([1-4])$/.exec(id); const y = +m[1], n = +m[2];
   return { from: `${y}-${String((n - 1) * 3 + 1).padStart(2, '0')}-01`, to: new Date(Date.UTC(y, n * 3, 0)).toISOString().slice(0, 10) };
 }
-let profCache = { t: 0, v: null }; // kelengkapan profil seluruh pengguna: cukup disegarkan tiap 60 detik
-async function profilLengkap() {
-  if (Date.now() - profCache.t < 60000 && profCache.v) return profCache.v;
-  const rows = await progressRows(); const byNo = new Set(rows.filter((r) => r.status === 'Lengkap' && r.member_no).map((r) => r.member_no)), byName = new Set(rows.filter((r) => r.status === 'Lengkap').map((r) => r.name));
-  profCache = { t: Date.now(), v: { byNo, byName } }; return profCache.v;
-}
 const round1 = (x) => Math.round(x * 10) / 10;
 
 async function board(qid, user) {
-  const P = await points(); const { from, to } = range(qid); const prof = await profilLengkap();
+  const P = await points(); const { from, to } = range(qid);
   const seen = new Set(); const members = [];
   for (const m of await q("SELECT name,position,division,team,member_no FROM org_members WHERE org='Ruang Pangan' AND period LIKE 'Aksanara%' AND status='Aktif' ORDER BY sort_no, id")) if (!seen.has(m.name)) { seen.add(m.name); members.push(m); }
   const part = await q('SELECT p.name,p.assigned_role,p.actual_role,a.id activity_id,a.kind FROM fr_participants p JOIN fr_activities a ON a.id=p.activity_id WHERE a.act_date>=? AND a.act_date<=?', from, to);
@@ -64,10 +57,9 @@ async function board(qid, user) {
   const rows = members.map((m) => {
     const L = by.get(m.name) || []; const hadir = L.filter((x) => x.actual_role); const tidak = L.filter((x) => x.assigned_role && !x.actual_role).length; const peng = L.filter((x) => !x.assigned_role && x.actual_role).length;
     const koor = L.filter((x) => x.actual_role === 'Koordinator').length; const rupiah = hadir.filter((x) => x.kind !== 'terima').reduce((s, x) => s + (rp.get(x.activity_id) || 0), 0);
-    const lengkap = (m.member_no && prof.byNo.has(m.member_no)) || prof.byName.has(m.name);
-    const sc = { I: 0, M: 0, T: 0, P: round1(peng * P.passionate_tambahan), C: round1(koor * P.collab_koordinator), S: round1((rupiah / 100000) * P.social_per_100rb), A: round1(hadir.length * P.active_project_hadir + tidak * P.active_tidak_hadir + (lengkap ? P.active_profil_lengkap : 0)) };
+    const sc = { I: 0, M: 0, T: 0, P: round1(peng * P.passionate_tambahan), C: round1(koor * P.collab_koordinator), S: round1((rupiah / 100000) * P.social_per_100rb), A: round1(hadir.length * P.active_project_hadir + tidak * P.active_tidak_hadir) };
     const rincian = [
-      ['A', 'Hadir di project', hadir.length, P.active_project_hadir], ['A', 'Ditugaskan tetapi tidak hadir', tidak, P.active_tidak_hadir], ['A', 'Profil lengkap 100%', lengkap ? 1 : 0, P.active_profil_lengkap],
+      ['A', 'Hadir di project', hadir.length, P.active_project_hadir], ['A', 'Ditugaskan tetapi tidak hadir', tidak, P.active_tidak_hadir],
       ['P', 'Ikut tanpa ditugaskan (pengganti / tambahan)', peng, P.passionate_tambahan], ['C', 'Menjadi koordinator', koor, P.collab_koordinator], ['S', `Dampak Rp${String(Math.round(rupiah)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`, round1(rupiah / 100000), P.social_per_100rb],
     ].map(([a, label, n, pt]) => ({ aspek: a, label, jumlah: n, poin: pt, subtotal: round1(n * pt) })).filter((x) => x.jumlah);
     return { name: m.name, posisi: POS[m.position] || m.position || '', departemen: m.division || '', tim: m.team || '', ...sc, total: round1(Object.values(sc).reduce((s, v) => s + v, 0)), rincian, me: al.has(m.name) };
