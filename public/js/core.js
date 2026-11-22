@@ -165,9 +165,9 @@ export const gallery = (files) => (files?.length ? `<div class="thumbs">${files.
 export function photoPicker(el, { initial = [], max = 5, kind = 'photo', label = 'Unggah foto' } = {}) {
   let files = [...initial]; let uploading = 0;
   const accept = kind === 'receipt' ? 'image/*,.heic,.heif,application/pdf' : 'image/*,.heic,.heif';
-  /* HP: dua pilihan, galeri/berkas (tanpa capture) dan kamera langsung; laptop: hanya pilih berkas */
-  const touch = window.matchMedia?.('(pointer:coarse)').matches; const multi = max > 1 ? 'multiple' : '';
-  el.innerHTML = `<div class="thumbs"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><label class="drop" style="margin:0;flex:1;min-width:180px">${icon('image')} <span>${esc(label)}${touch ? ' dari galeri' : ''} (maks. ${max}, ${kind === 'foodrescue' ? '4,5' : '5'} MB)</span><input type="file" data-gal accept="${accept}" hidden ${multi}></label>${touch ? `<label class="drop" style="margin:0;min-width:140px">${icon('image')} <span>Ambil foto</span><input type="file" data-cam accept="${accept}" capture="environment" hidden></label>` : ''}</div><div class="small" style="color:var(--error)" data-err></div>`;
+  /* tanpa atribut capture: di HP muncul pilihan galeri/berkas/kamera dari sistem */
+  const multi = max > 1 ? 'multiple' : '';
+  el.innerHTML = `<div class="thumbs"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><label class="drop" style="margin:0;flex:1;min-width:180px">${icon('image')} <span>${esc(label)} (maks. ${max}, ${kind === 'foodrescue' ? '4,5' : '5'} MB)</span><input type="file" data-gal accept="${accept}" hidden ${multi}></label></div><div class="small" style="color:var(--error)" data-err></div>`;
   const list = el.querySelector('.thumbs'), err = el.querySelector('[data-err]');
   const draw = () => { list.innerHTML = files.map((f, i) => `<div class="thumb">${f.endsWith('.pdf') ? 'PDF' : `<img src="${photoUrl(f)}" alt="">`}<button type="button" data-i="${i}" aria-label="Hapus">×</button></div>`).join('') + (uploading ? '<div class="thumb">…</div>' : ''); };
   list.addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (b) { files.splice(+b.dataset.i, 1); draw(); } });
