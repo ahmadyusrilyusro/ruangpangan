@@ -4,9 +4,9 @@ const HF = [['rupiah_idr', 'Estimasi rupiah diselamatkan (Rp, angka penuh)'], ['
 
 export default async function (el) {
   if (!can('admin')) { el.innerHTML = '<div class="card empty"><b>Akses terbatas</b>Pengaturan hanya untuk administrator.</div>'; return; }
-  const tabs = [['users', 'Pengguna'], ['profil', 'Kelengkapan Profil'], ['donasi', 'Pengaturan Donasi'], ['app', 'Aplikasi'], ['audit', 'Jejak Audit']];
+  const tabs = [['users', 'Pengguna'], ['profil', 'Kelengkapan Profil'], ['donasi', 'Pengaturan Donasi'], ['impacts', 'Papan IMPACTS'], ['app', 'Aplikasi'], ['audit', 'Jejak Audit']];
   el.innerHTML = `<div class="pagehead"><div><h2>Pengaturan</h2><p>Pengguna, kelengkapan profil, pengaturan donasi, konfigurasi aplikasi, dan jejak audit.</p></div></div><div class="tabs" id="tabs">${tabs.map(([v, l], i) => `<button data-t="${v}" class="${i ? '' : 'on'}">${l}</button>`).join('')}</div><div id="tab"></div>`;
-  const tab = el.querySelector('#tab'); const show = (t) => { el.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); tab.innerHTML = ''; ({ users, profil, donasi, app, audit })[t](tab); };
+  const tab = el.querySelector('#tab'); const show = (t) => { el.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); tab.innerHTML = ''; ({ users, profil, donasi, impacts, app, audit })[t](tab); };
   el.querySelector('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
   show('users');
 }
@@ -136,4 +136,21 @@ async function donasi(el) {
     else if (b.dataset.dp) { const p = projects.find((x) => String(x.id) === b.dataset.dp); del('Hapus project?', `Project <b>${esc(p.name)}</b> beserta variannya akan dihapus dari pengaturan. Riwayat laporan tetap tersimpan.`, '/fr/projects/' + p.id); }
     else { const v = projects.flatMap((x) => x.variants).find((x) => String(x.id) === b.dataset.dv); del('Hapus varian?', `Varian <b>${esc(v.name)}</b> akan dihapus dari pengaturan. Riwayat laporan tetap tersimpan.`, '/fr/variants/' + v.id); }
   };
+}
+
+/* Pengaturan Papan IMPACTS: poin per variabel (pembobotan tercermin dari besarnya poin). Nilai bawaan = rencana awal. */
+async function impacts(el) {
+  el.innerHTML = '<div class="skeleton">Memuat dampak…</div>';
+  let d; try { d = await api('/impacts/settings'); } catch (e) { el.innerHTML = `<div class="card empty"><b>Gagal memuat</b>${esc(e.message)}</div>`; return; }
+  const order = ['A', 'P', 'C', 'S', 'M', 'T', 'I'];
+  el.innerHTML = `<div class="alert info small" style="margin-bottom:14px">Atur berapa poin yang diberikan untuk tiap kejadian. Besarnya poin sudah mencerminkan bobot, jadi tidak ada pembobotan terpisah. Angka negatif = pengurang. Perubahan langsung berlaku pada Papan IMPACTS (semua kuartal dihitung ulang). Variabel bertanda <b>belum aktif</b> disimpan untuk nanti dan baru dihitung setelah datanya tersedia di Rangkulan.</div>
+    ${order.map((a) => { const vs = d.vars.filter((v) => v.aspek === a); return vs.length ? `<div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 10px">${a} · ${esc(d.aspek[a])}</h3>${vs.map((v) => `<div style="display:grid;grid-template-columns:1fr 110px;gap:8px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--border)"><div><div>${esc(v.label)} ${v.aktif ? '' : '<span class="badge b-gray">belum aktif</span>'}</div><div class="small muted">${esc(v.unit)} · bawaan ${String(v.def).replace('.', ',')}</div></div><input class="in" type="number" step="any" inputmode="decimal" data-k="${v.key}" value="${v.value}"></div>`).join('')}</div>` : ''; }).join('')}
+    <div class="alert err" id="ie" hidden></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="is">Simpan Poin</button><button class="btn ghost" id="ir">Kembalikan ke bawaan</button></div>`;
+  const inputs = () => [...el.querySelectorAll('[data-k]')];
+  el.querySelector('#ir').onclick = () => inputs().forEach((i) => { i.value = d.vars.find((v) => v.key === i.dataset.k).def; });
+  el.querySelector('#is').onclick = (e) => busy(e.target, async () => {
+    const er = el.querySelector('#ie'); er.hidden = true;
+    try { await api('/impacts/settings', { method: 'PUT', body: { values: Object.fromEntries(inputs().map((i) => [i.dataset.k, i.value.trim()])) } }); toast('Poin Papan IMPACTS tersimpan'); } catch (x) { er.hidden = false; er.textContent = x.message; }
+  });
 }

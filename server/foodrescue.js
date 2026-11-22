@@ -378,4 +378,5 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
 };
 module.exports.MAX_PHOTO = MAX_PHOTO;
 module.exports.myAgendas = myAgendas;
+module.exports.aliases = aliases;
 module.exports.narasi = narasi;

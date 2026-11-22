@@ -784,3 +784,33 @@ test('pengaturan donasi: satuan ganda per varian, stok per satuan, hapus varian 
   assert.equal((await call('POST', '/api/fr/projects', { name: 'Fruit Drive x Sunpride', donor: 'Sunpride', form: 'Buah', program: 'drive', variants: [{ name: 'Nanas', units: [{ unit: 'pcs', kg_per_unit: 1, rupiah_per_unit: 1000 }] }] })).status, 201); // nama bisa dipakai lagi
   assert.equal((await call('GET', '/api/fr/projects')).status, 200);
 });
+
+test('papan IMPACTS: poin dari laporan, kuartal, pengaturan poin, dan gerbang profil', async () => {
+  const cfg = (await call('GET', '/api/fr/config')).body; const bread = cfg.projects.find((p) => p.name === 'Bread Rescue x Holland Bakery');
+  const up = async () => { const fd = new FormData(); fd.append('kind', 'foodrescue'); fd.append('file', new Blob([PNG], { type: 'image/png' }), 'f.png'); const r = await fetch(base + '/api/upload', { method: 'POST', headers: { cookie }, body: fd }); return (await r.json()).file; };
+  const [f1, f2] = [await up(), await up()];
+  const board = async () => (await call('GET', '/api/impacts?kuartal=2026-Q4')).body;
+  const b0 = await board(); assert.ok(b0.kuartal_list.includes('2026-Q4') && b0.rows.length >= 50); assert.deepEqual(b0.belum_tersedia, ['I', 'M', 'T']);
+  assert.ok(b0.rows.every((r, i, a) => i === 0 || a[i - 1].total >= r.total)); assert.equal(b0.rows[0].rank, 1); assert.ok(['P', 'VP', 'TL', 'TM'].includes(b0.rows[1].posisi));
+  const row = (b, n) => b.rows.find((r) => r.name === n);
+  const [X, Y, Z, W] = cfg.koordinator.slice(0, 4); // semua dari Struktur Organisasi Ruang Pangan terkini
+  const rep = async (heroes) => { const ag = (await call('POST', '/api/fr/agendas', { agenda_date: '2026-12-30', project_id: bread.id, coordinator: X, heroes: [Y, Z] })).body;
+    return call('POST', '/api/fr/activities', { agenda_id: ag.id, act_date: '2026-12-30', location: 'Lokasi Uji IMPACTS', coordinator: X, volunteers: heroes, photo_receive: f1, photo_group: f2, projects: [{ project_id: bread.id, people: 10, lines: [{ variant_id: bread.variants[0].id, qty: 100 }] }] }); };
+  // W = pengganti (tidak ditugaskan); Z = ditugaskan tetapi tidak hadir
+  assert.equal((await rep([Y, W])).status, 201); const b1 = await board();
+  const d = (n, k) => Math.round((row(b1, n)[k] - row(b0, n)[k]) * 10) / 10;
+  assert.deepEqual([d(X, 'C'), d(X, 'A'), d(X, 'S')], [8, 10, 13]); // koordinator: +8 Collaborative, +10 Active, Rp1.300.000 = 13 poin
+  assert.deepEqual([d(Y, 'A'), d(Y, 'P'), d(Y, 'S')], [10, 0, 13]); assert.deepEqual([d(W, 'P'), d(W, 'A')], [8, 10]); // pengganti: Passionate
+  assert.deepEqual([d(Z, 'A'), d(Z, 'S')], [-5, 0]); // ditugaskan tetapi tidak hadir: pengurang
+  // kuartal lain tidak terpengaruh; pengaturan poin mengubah skor
+  assert.ok(!(await call('GET', '/api/impacts?kuartal=2020-Q1')).body.kuartal.startsWith('2020')); // kuartal di luar daftar diabaikan
+  const set = (await call('GET', '/api/impacts/settings')).body; assert.equal(set.vars.find((v) => v.key === 'active_project_hadir').value, 10);
+  const vals = Object.fromEntries(set.vars.map((v) => [v.key, v.value])); assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, collab_koordinator: 'abc' } })).status, 400);
+  assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, collab_koordinator: 20 } })).status, 200); assert.equal(row(await board(), X).C, (row(b1, X).C / 8) * 20); // poin koordinator mengikuti pengaturan
+  await call('PUT', '/api/impacts/settings', { values: vals });
+  // gerbang: profil belum 100% tidak dapat membuka papan; admin dapat
+  assert.equal((await call('POST', '/api/users', { name: 'Anggota Uji Impacts', username: 'ujiimpacts', password: 'sandi12345', role: 'reguler' })).status, 201);
+  const adminCookie = cookie; cookie = ''; await call('POST', '/api/auth/login', { username: 'ujiimpacts', password: 'sandi12345' });
+  const g = await call('GET', '/api/impacts'); assert.equal(g.status, 403); assert.equal(g.body.locked, true); assert.equal((await call('GET', '/api/impacts/akses')).body.locked, true); assert.equal((await call('GET', '/api/impacts/settings')).status, 403);
+  cookie = adminCookie; assert.equal((await call('GET', '/api/impacts/akses')).body.locked, false);
+});

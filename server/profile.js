@@ -350,6 +350,7 @@ module.exports = function profileRouter() {
   return r;
 };
 module.exports.OPT = OPT;
+module.exports.progressRows = progressRows;
 module.exports.upgrade = upgrade;
 /* kelengkapan profil 100% (seluruh isian wajib terisi) — dipakai untuk membuka Direktori Alumni */
 module.exports.completeness = async (user) => {

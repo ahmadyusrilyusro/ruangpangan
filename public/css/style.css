@@ -420,3 +420,15 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 .cb{position:relative}.cb-list{position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:60;max-height:240px;overflow:auto;background:var(--card,#fff);border:1px solid var(--border);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.14)}
 .cb-list [data-k]{padding:8px 12px;cursor:pointer;font-size:13.5px}.cb-list [data-k]:hover,.cb-list [data-k].on{background:rgba(43,107,92,.12)}.cb-list b{color:#2B6B5C}.cb-empty{padding:8px 12px;font-size:13px;color:var(--muted)}
 .hm-row.hl{background:rgba(43,107,92,.12);box-shadow:inset 3px 0 0 #2B6B5C;border-radius:6px}
+
+/* Papan IMPACTS */
+.imp-cards{display:grid;gap:10px}.imp-tbl{display:none}
+.imp-card{position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;background:var(--card,#fff);border:1px solid var(--border);border-radius:12px;padding:12px 14px;cursor:pointer}
+.imp-card.me,.imp-tbl tr.me{background:rgba(43,107,92,.09);border-color:#2B6B5C}
+.imp-rank{display:inline-grid;place-items:center;min-width:30px;height:30px;border-radius:50%;background:#eef2ef;color:#2B6B5C;font-weight:600;font-size:13px}.imp-rank.r1{background:#C9B76D;color:#fff}.imp-rank.r2{background:#A9B2AC;color:#fff}.imp-rank.r3{background:#C58B5B;color:#fff}
+.imp-who{display:flex;flex-direction:column;min-width:0}.imp-who b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.imp-total{font-size:20px;color:#2B6B5C}
+.imp-mini{grid-column:1/-1;display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px}.imp-mini span{display:flex;flex-direction:column;align-items:center;background:#f6f8f6;border-radius:8px;padding:4px 0;font-size:12.5px}.imp-mini i{font-style:normal;font-size:10.5px;font-weight:700;color:#2B6B5C}
+.imp-meCard{display:flex;justify-content:space-between;align-items:center;gap:12px;background:linear-gradient(135deg,#2B6B5C,#5C8F82);color:#fff;border-radius:14px;padding:14px 18px;margin-bottom:12px}.imp-meRank{font-size:26px;font-weight:700}
+.imp-h{cursor:pointer;user-select:none}.imp-tools{flex-wrap:wrap}.imp-tools>div{min-width:0}.imp-tools .search{flex:1 1 220px}
+@media(min-width:760px){.imp-cards{display:none}.imp-tbl{display:block}}
+@media(max-width:759px){.imp-tools>div{flex:1 1 45%}.imp-tools .search{flex:1 1 100%}}

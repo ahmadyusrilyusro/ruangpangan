@@ -4,7 +4,7 @@ import { ROLE, ALUMNI_PAGES, eyeify, state, api, esc, icon, logoSvg, rkLogo, set
 const SECTIONS = [
   { title: '', items: [['home', 'Homepage', 'home'], ['dashboard', 'Dashboard', 'grid']] },
   { title: 'Berdampak', items: [['foodrescue', 'Food Rescue', 'heart'], { group: 'Food Drive', icon: 'food', items: [['terima', 'Terima', 'download', null, 'Food Drive – Terima'], ['stok', 'Manajemen Stok', 'box', null, 'Food Drive – Manajemen Stok'], ['kelola', 'Kelola (segera hadir)', 'file', null, 'Food Drive – Kelola'], ['distribusi', 'Distribusi', 'users', null, 'Food Drive – Distribusi']] }, ['sustainability', 'Food Sustainability & Campaign', 'award'], ['mitra', 'Direktori Mitra', 'briefcase']] },
-  { title: 'Bertumbuh', items: [['dokumen', 'Direktori Dokumen dan Aset', 'file'], ['struktur', 'Struktur Organisasi', 'sitemap'], ['alumni', 'Direktori Alumni', 'award']] },
+  { title: 'Bertumbuh', items: [['impacts', 'Papan IMPACTS', 'trend'], ['dokumen', 'Direktori Dokumen dan Aset', 'file'], ['struktur', 'Struktur Organisasi', 'sitemap'], ['alumni', 'Direktori Alumni', 'award']] },
 ];
 const HIDDEN = [['agenda', 'Agenda', 'calendar'], ['profile', 'Profil', 'user'],  ['settings', 'Pengaturan', 'sliders', 'admin']]; // dibuka dari menu pengguna (kanan atas), tidak ada di sidebar
 const flat = (items) => items.flatMap((i) => (i.group ? i.items : [i]));
@@ -17,7 +17,7 @@ const PAGES = { home: () => import('./home.js'), dashboard: () => import('./dash
   mitra: comp('mitra'), dokumen: comp('dokumen'), agenda: comp('agenda'),
   profile: () => import('./profile.js'), settings: () => import('./settings.js'),
   struktur: comp('struktur'),
-  alumni: () => import('./alumni.js') };
+  alumni: () => import('./alumni.js'), impacts: () => import('./impacts.js') };
 const app = document.getElementById('app');
 const allowedPage = (id) => state.user?.role !== 'alumni' || ALUMNI_PAGES.includes(id);
 
