@@ -14,7 +14,12 @@ export function progress(r) {
     <div class="small" style="display:flex;gap:6px 14px;flex-wrap:wrap;margin-top:6px">${leg('#2B6B5C', 'Hadir', r.hadir.length)}${leg('#d64545', 'Tidak hadir', r.tidak.length)}${leg('#b8bec6', 'Belum menjawab', r.belum.length)}</div></div>`;
 }
 /* tombol jawaban: Hadir selalu hijau penuh (mengajak hadir) */
-export const respButtons = (g) => (g.can_respond ? `<div class="small" style="margin:10px 0 8px">${g.my_response ? `Jawaban Anda: <b>${esc(g.my_response.answer)}</b>${g.my_response.note ? ' – ' + esc(g.my_response.note) : ''}` : '<b>Konfirmasi kehadiran Anda:</b>'}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" style="background:#2B6B5C;color:#fff;font-weight:600;${g.my_response?.answer === 'Hadir' ? 'box-shadow:0 0 0 3px #b7dccf' : ''}" data-ans="Hadir" data-id="${g.id}">${g.my_response?.answer === 'Hadir' ? '✓ ' : ''}Hadir</button><button type="button" class="btn ${g.my_response?.answer === 'Tidak hadir' ? 'danger' : 'ghost'}" data-ans="Tidak hadir" data-id="${g.id}">Tidak hadir</button></div>` : '');
+export const respButtons = (g) => {
+  if (!g.can_respond) return ''; const my = g.my_response;
+  if (my?.answer === 'Hadir') return '<div class="small" style="margin:10px 0 0"><span class="badge b-ok">✓ Anda menjawab Hadir</span></div>'; // Hadir terkunci: tidak bisa diubah ke Tidak hadir
+  const hadir = `<button type="button" class="btn" style="background:#2B6B5C;color:#fff;font-weight:600" data-ans="Hadir" data-id="${g.id}">Hadir</button>`;
+  return `<div class="small" style="margin:10px 0 8px">${my ? `Jawaban Anda: <b>Tidak hadir</b>${my.note ? ' – ' + esc(my.note) : ''}. Berubah pikiran? Anda masih bisa memilih Hadir.` : '<b>Konfirmasi kehadiran Anda:</b>'}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${hadir}${my ? '' : `<button type="button" class="btn ghost" data-ans="Tidak hadir" data-id="${g.id}">Tidak hadir</button>`}</div>${my ? '' : '<div class="small muted" style="margin-top:6px">Setelah memilih Hadir, jawaban tidak dapat diubah.</div>'}`;
+};
 /* daftar nama per jawaban (untuk detail) */
 export const respLists = (r) => `<dl class="kv"><dt>Hadir (${r.hadir.length})</dt><dd>${r.hadir.length ? esc(r.hadir.join(', ')) : '–'}</dd><dt>Tidak hadir (${r.tidak.length})</dt><dd>${r.tidak.length ? r.tidak.map((t) => `${esc(t.name)} <span class="muted">– ${esc(t.note)}</span>`).join('<br>') : '–'}</dd><dt>Belum menjawab (${r.belum.length})</dt><dd>${r.belum.length ? esc(r.belum.join(', ')) : '–'}</dd></dl>`;
 /* blok ringkas di kartu */

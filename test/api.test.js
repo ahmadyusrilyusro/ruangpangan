@@ -920,3 +920,20 @@ test('Konfigurasi mode per kategori', async () => {
   assert.deepEqual(await m('event_internal'), ['konfirmatif']); assert.deepEqual(await m('delegasi'), ['langsung', 'konfirmatif']); assert.deepEqual(await m('kemitraan_media'), ['langsung']);
   assert.deepEqual((await call('GET', '/api/kg/agendas?grp=event_internal')).body.modes, ['konfirmatif']);
 });
+
+test('Kalender Agenda dan kunci jawaban Hadir', async () => {
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const cfg = (await call('GET', '/api/kg/config?grp=event_internal')).body;
+  const a = await call('POST', '/api/kg/agendas', { grp: 'event_internal', title: 'One Fine Day', act_date: '2031-03-15', coordinator: cfg.koordinator[0], members: [] }); assert.equal(a.status, 201);
+  const cal = (await call('GET', '/api/agenda/calendar?month=2031-03')).body; assert.equal(cal.items.some((x) => x.name === 'One Fine Day' && x.date === '2031-03-15'), true);
+  assert.equal((await call('GET', '/api/agenda/calendar?month=2031-04')).body.items.some((x) => x.name === 'One Fine Day'), false);
+  assert.equal((await call('GET', '/api/agenda/calendar?month=ngawur')).status, 200);
+  assert.equal((await call('POST', '/api/users', { name: cfg.koordinator[0], username: 'koordkal', password: 'sandi12345', role: 'reguler' })).status, 201);
+  const adminC = cookie; cookie = ''; assert.equal((await call('POST', '/api/auth/login', { username: 'koordkal', password: 'sandi12345' })).status, 200);
+  {
+    const R = (answer, note) => call('POST', '/api/ag/respond', { src: 'kg', agenda_id: a.body.id, answer, note });
+    assert.equal((await R('Tidak hadir', 'Ada acara')).status, 200); assert.equal((await R('Hadir')).status, 200); assert.equal((await R('Tidak hadir', 'berubah')).status, 400);
+    assert.equal((await call('GET', '/api/kg/agendas?grp=event_internal')).body.rows.find((g) => g.id === a.body.id).my_response.answer, 'Hadir');
+  }
+  cookie = adminC;
+});

@@ -60,6 +60,14 @@ module.exports = function kegiatanRouter({ WRITE, ADMIN, idem }) {
     const rows = (await q("SELECT * FROM kg_activities WHERE grp=? AND status='Direncanakan' ORDER BY act_date, id", grp)).map(parse).map((g) => { const mine = al.has(g.coordinator) || g.members.some((m) => al.has(m)); return { ...g, mine, need_confirm: false, can_report: mine && g.act_date <= todayStr() }; });
     res.json({ rows: await KF.attach('kg', rows, req.user), can_manage: FR.canManage(req.user), modes: modesOf(grp) });
   });
+  /* kalender Agenda: seluruh aktivitas (kegiatan umum + Food Rescue/Drive), semua status, pada satu bulan */
+  r.get('/agenda/calendar', async (req, res) => {
+    const m = /^\d{4}-(0[1-9]|1[0-2])$/.test(req.query.month || '') ? req.query.month : todayStr().slice(0, 7); const a = m + '-01', b = m + '-31';
+    const kg = await q('SELECT id,grp,title,act_date,location,status FROM kg_activities WHERE act_date>=? AND act_date<=? ORDER BY act_date,id', a, b);
+    const fr = await q('SELECT g.id,g.kind,g.agenda_date,g.status,g.coordinator,p.name project_name FROM fr_agendas g JOIN fr_projects p ON p.id=g.project_id WHERE g.agenda_date>=? AND g.agenda_date<=? ORDER BY g.agenda_date,g.id', a, b);
+    const FRK = { rescue: ['Food Rescue', '#/foodrescue'], terima: ['Food Drive · Terima', '#/terima'], distribusi: ['Food Drive · Distribusi', '#/distribusi'] };
+    res.json({ month: m, items: [...kg.map((x) => ({ date: x.act_date, kind: GROUPS[x.grp][0], name: x.title, loc: x.location, tag: x.status, link: '#/' + x.grp })), ...fr.map((x) => ({ date: x.agenda_date, kind: FRK[x.kind][0], name: x.project_name, loc: 'Koordinator: ' + x.coordinator, tag: x.status, link: FRK[x.kind][1], frId: String(x.id) }))] });
+  });
   r.post('/kg/agendas', MANAGE, idem, async (req, res) => {
     const d = await input(req.body); const t = nowStr();
     const id = await tx(async () => { const nid = (await run('INSERT INTO kg_activities(code,grp,mode,title,act_date,location,description,coordinator,members,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', await nextCode(GROUPS[d.grp][1], d.date.slice(0, 4)), d.grp, d.mode, d.title, d.date, d.location, d.description, d.coordinator, JSON.stringify(d.members), req.user.id, t, t)).lastInsertRowid; await syncAssigned(nid, d); return nid; });

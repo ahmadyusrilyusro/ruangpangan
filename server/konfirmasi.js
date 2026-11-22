@@ -37,6 +37,7 @@ function router({ WRITE }) {
     await tx(async () => {
       const g = await q1(`SELECT id,status,mode FROM ${TABLE[src]} WHERE id=?`, req.body.agenda_id); if (!g) throw new HttpError(404, 'Aktivitas tidak ditemukan');
       if (g.mode !== 'konfirmatif') throw bad('Aktivitas ini tidak memakai konfirmasi kehadiran'); if (g.status !== 'Direncanakan') throw bad('Aktivitas sudah dilaporkan; konfirmasi ditutup');
+      const old = await q1('SELECT answer FROM ag_responses WHERE src=? AND agenda_id=? AND name=?', src, g.id, me); if (old?.answer === 'Hadir' && answer === 'Tidak hadir') throw bad('Jawaban Hadir tidak dapat diubah menjadi Tidak hadir');
       await run('INSERT INTO ag_responses(src,agenda_id,name,answer,note,answered_at) VALUES(?,?,?,?,?,?) ON CONFLICT(src,agenda_id,name) DO UPDATE SET answer=excluded.answer, note=excluded.note, answered_at=excluded.answered_at', src, g.id, me, answer, answer === 'Hadir' ? '' : note, nowStr());
     });
     res.json({ ok: true });
