@@ -1,7 +1,7 @@
 'use strict';
 /* Presensi: (1) Kesekretariatan = kunjungan sekret, sekali sehari, dicek GPS (radius dari titik Yayasan);
    (2) Aktivitas = koordinator menampilkan QR yang berganti tiap 8 detik, anggota memindai dari akunnya.
-   Satu perangkat (HP) hanya boleh dipakai satu akun: perangkat dikenali lewat cookie/ID perangkat (rp_dev) dan dikunci ke akun pertama yang memakainya.
+   Kunci dua arah: satu HP hanya untuk satu akun, dan satu akun hanya punya satu HP terdaftar. Perangkat dikenali lewat cookie/ID perangkat (rp_dev) dan dikunci ke akun pertama yang memakainya.
    IP dicatat sebagai bukti (bukan pemblokir: IP sekret/Wi-Fi dipakai bersama banyak orang). */
 const express = require('express');
 const crypto = require('crypto');
@@ -38,6 +38,8 @@ function deviceOf(req, res) { // ID perangkat: cookie HttpOnly (utama) atau head
 async function bindDevice(deviceId, user, ip) { // satu HP = satu akun
   const t = nowStr();
   let row = await q1('SELECT id,user_id FROM presensi_devices WHERE device_id=?', deviceId);
+  if (!row && await q1('SELECT 1 FROM presensi_devices WHERE user_id=?', user.id)) // satu akun = satu HP terdaftar
+    throw new HttpError(403, 'Akun Anda sudah memiliki HP terdaftar untuk presensi. Gunakan HP dan browser yang sama seperti presensi sebelumnya. Jika ganti HP atau browser, minta admin melepas perangkat lama di Pengaturan › Presensi.');
   if (!row) { await run('INSERT INTO presensi_devices(device_id,user_id,ip,created_at,last_at) VALUES(?,?,?,?,?) ON CONFLICT(device_id) DO NOTHING', deviceId, user.id, ip || null, t, t); row = await q1('SELECT id,user_id FROM presensi_devices WHERE device_id=?', deviceId); }
   if (row.user_id !== user.id) {
     const o = await q1('SELECT name FROM users WHERE id=?', row.user_id);

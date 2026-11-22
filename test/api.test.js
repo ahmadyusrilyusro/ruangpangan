@@ -866,6 +866,7 @@ test('Presensi: sekret (GPS, sekali sehari), QR aktivitas, satu HP satu akun', a
   assert.match((await P('POST', '/sekret', { ...near, tujuan: 'Lagi' }, ca, DEV_A)).body.error, /sekali per hari/);
   assert.equal((await P('GET', '/sekret', null, ca)).body.hari_ini.tujuan, 'Rapat tim');
   const dup = await P('POST', '/sekret', { ...near, tujuan: 'Pinjam HP' }, cb, DEV_A); assert.equal(dup.status, 403); assert.match(dup.body.error, /Satu HP/); // HP milik akun lain
+  const second = await P('POST', '/sekret', { ...near, tujuan: 'Coba HP lain' }, ca, 'd'.repeat(32)); assert.equal(second.status, 403); assert.match(second.body.error, /sudah memiliki HP terdaftar/); // satu akun satu HP
   assert.equal((await P('POST', '/sekret', { ...near, tujuan: 'Piket' }, cb, DEV_B)).status, 201);
   assert.equal((await P('GET', '/sekret/semua', null, ca)).status, 403); assert.equal((await P('GET', '/sekret/semua', null, adm)).body.rows.length, 2);
   // --- Aktivitas + QR ---
@@ -897,6 +898,7 @@ test('Presensi: sekret (GPS, sekali sehari), QR aktivitas, satu HP satu akun', a
   // admin: lepas perangkat, pemegang QR tambahan
   const dv = (await P('GET', '/admin/devices', null, adm)).body.rows; assert.ok(dv.length >= 3);
   assert.equal((await P('DELETE', '/admin/devices/' + dv.find((d) => d.name === 'Uji presensia').id, null, adm)).status, 200);
+  assert.equal((await P('GET', '/sekret', null, ca, 'd'.repeat(32))).status, 200); // setelah dilepas admin, HP baru dapat dipakai (presensi hari ini sudah tercatat)
   const ops = await P('PUT', `/admin/operators/kg/${a2}`, { names: [kc.people[1]] }, adm); assert.equal(ops.status, 200);
   assert.equal((await P('PUT', `/admin/operators/kg/${a2}`, { names: ['Orang Asing'] }, adm)).status, 400);
   cookie = adm;
