@@ -458,3 +458,7 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 .cal-d:hover{background:#eaf1ee}.cal-d.today span{background:#2B6B5C;color:#fff;border-radius:50%;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center}.cal-d.sel{background:#dcebe6;outline:2px solid #2B6B5C}
 .cal-dots{display:flex;gap:3px;height:6px}.cal-dots u{width:6px;height:6px;border-radius:50%;background:#2B6B5C;display:block}.cal-d.today .cal-dots u{background:#2B6B5C}
 .cal-lh{font-weight:600;font-size:14px;margin:16px 0 4px}
+
+/* daftar konfirmasi bernomor */
+.rl-h{font-weight:600;margin:12px 0 4px}.rl-d{font-weight:600;color:var(--primary);margin:10px 0 2px;font-size:13px}
+.rl-ol{margin:2px 0 6px;padding-left:24px}.rl-ol li{padding:1px 0}

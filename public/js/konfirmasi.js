@@ -24,8 +24,14 @@ export const respButtons = (g) => {
   const hadir = `<button type="button" class="btn" style="background:#2B6B5C;color:#fff;font-weight:600" data-ans="Hadir" data-id="${g.id}">Hadir</button>`;
   return `<div class="small" style="margin:10px 0 8px">${my ? `Jawaban Anda: <b>Tidak hadir</b>${my.note ? ' – ' + esc(my.note) : ''}. Berubah pikiran? Anda masih bisa memilih Hadir.` : '<b>Konfirmasi kehadiran Anda:</b>'}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${hadir}${my ? '' : `<button type="button" class="btn ghost" data-ans="Tidak hadir" data-id="${g.id}">Tidak hadir</button>`}</div>${my ? '' : '<div class="small muted" style="margin-top:6px">Setelah memilih Hadir, jawaban tidak dapat diubah.</div>'}`;
 };
-/* daftar nama per jawaban (untuk detail) */
-export const respLists = (r) => `<dl class="kv"><dt>Hadir (${r.hadir.length})</dt><dd>${r.hadir.length ? esc(r.hadir.join(', ')) : '–'}</dd><dt>Tidak hadir (${r.tidak.length})</dt><dd>${r.tidak.length ? r.tidak.map((t) => `${esc(t.name)} <span class="muted">– ${esc(t.note)}</span>`).join('<br>') : '–'}</dd><dt>Belum menjawab (${r.belum.length})</dt><dd>${r.belum.length ? esc(r.belum.join(', ')) : '–'}</dd></dl>`;
+/* daftar nama per jawaban (untuk detail): menurun dengan nomor; hadir dan tidak hadir menurut urutan konfirmasi; belum menjawab per department menurut urutan struktur */
+const ol = (items) => `<ol class="rl-ol">${items.map((x) => `<li>${x}</li>`).join('')}</ol>`;
+export const respLists = (r) => {
+  const grup = r.belum_grup || (r.belum.length ? [{ dept: '', names: r.belum }] : []);
+  return `<div class="rl"><div class="rl-h">Hadir (${r.hadir.length})</div>${r.hadir.length ? ol(r.hadir.map(esc)) : '<div class="muted">–</div>'}
+    <div class="rl-h">Tidak hadir (${r.tidak.length})</div>${r.tidak.length ? ol(r.tidak.map((t) => `${esc(t.name)}${t.note ? ` <span class="muted">– ${esc(t.note)}</span>` : ''}`)) : '<div class="muted">–</div>'}
+    <div class="rl-h">Belum menjawab (${r.belum.length})</div>${grup.length ? grup.map((g) => `${g.dept ? `<div class="rl-d">${esc(g.dept)}</div>` : ''}${ol(g.names.map(esc))}`).join('') : '<div class="muted">–</div>'}</div>`;
+};
 /* blok ringkas di kartu */
 const respCache = new Map();
 export function respBlock(g) {

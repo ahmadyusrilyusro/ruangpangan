@@ -866,6 +866,13 @@ test('Jenis penugasan: langsung/konfirmatif dan jawaban kehadiran', async () => 
   assert.equal((await call('POST', '/api/ag/respond/hapus', { src: 'kg', agenda_id: d.body.id, name: 'Bukan Anggota' })).status, 404);
   assert.equal((await call('POST', '/api/ag/respond/hapus', { src: 'kg', agenda_id: d.body.id, name: who })).status, 200);
   const after = await had(d.body.id); assert.ok(!after.hadir.includes(who) && after.belum.includes(who));
+  // urutan konfirmasi: jawaban pertama lebih dulu; belum menjawab dikelompokkan per department (President dulu, lalu urutan struktur)
+  const [n1, n2] = [cfg.people[1], cfg.people[2]];
+  await DB.run("INSERT INTO ag_responses(src,agenda_id,name,answer,note,answered_at,first_answered_at) VALUES('kg',?,?,'Hadir','','2026-11-21T10:00:00','2026-11-21T10:00:00')", d.body.id, n1);
+  await DB.run("INSERT INTO ag_responses(src,agenda_id,name,answer,note,answered_at,first_answered_at) VALUES('kg',?,?,'Hadir','','2026-11-22T10:00:00','2026-11-20T09:00:00')", d.body.id, n2); // menjawab pertama lebih awal, lalu mengubah jawabannya
+  const ord = await had(d.body.id); assert.ok(ord.hadir.indexOf(n2) < ord.hadir.indexOf(n1), 'urut menurut jawaban pertama');
+  const dn = ord.belum_grup.map((g) => g.dept); assert.equal(dn[0], 'President'); const O = ['Governance & Strategy', 'Social Impact', 'Public Relation', 'Media & Creative', 'Talent Management'];
+  assert.deepEqual(dn.filter((x) => O.includes(x)), O.filter((x) => dn.includes(x)), 'urutan department mengikuti struktur'); assert.equal(ord.belum_grup.reduce((s, g) => s + g.names.length, 0), ord.belum.length);
   assert.equal((await call('POST', '/api/auth/login', { username: 'ujiimpacts', password: 'sandi12345' })).status, 200); assert.equal((await call('POST', '/api/ag/respond/hapus', { src: 'kg', agenda_id: d.body.id, name: who })).status, 403); // hanya admin
   await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
 });
