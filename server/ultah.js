@@ -34,7 +34,7 @@ function router({ WRITE }) {
     const m = (await members()).find((x) => x.id === id); if (!m) throw new HttpError(404, 'Anggota tidak ditemukan');
     const t = todayStr(), y = +t.slice(0, 4); if (dayOf(m.md, y) !== t) throw bad('Perayaan hanya dapat dikirim pada hari ulang tahunnya');
     const ins = await run('INSERT INTO birthday_wishes(celebrant_id,from_id,year,created_at) VALUES(?,?,?,?) ON CONFLICT(celebrant_id,from_id,year) DO NOTHING', id, req.user.id, y, nowStr());
-    if (ins.changes > 0) await PUSH.sendToUsers([id], { title: 'Selamat ulang tahun 🎂', body: `${req.user.name} merayakan ulang tahunmu di Rangkulan!`, url: '/#/home', tag: 'ultah-' + id }).catch(() => {});
+    if (ins.changes > 0) await PUSH.sendToUsers([id], { title: 'Selamat ulang tahun 🎂', body: 'Seorang rekan merayakan ulang tahunmu di Rangkulan!', url: '/#/home', tag: 'ultah-' + id }).catch(() => {});
     res.status(201).json({ ok: true, count: (await q1('SELECT COUNT(*) c FROM birthday_wishes WHERE celebrant_id=? AND year=?', id, y)).c });
   });
   return r;
