@@ -2,7 +2,7 @@
 /* Penugasan Konfirmatif: seluruh anggota Aksanara aktif diminta menjawab Hadir / Tidak hadir (Tidak hadir wajib catatan) sebelum aktivitas.
    Dipakai oleh Kegiatan umum (src 'kg') dan Food Drive Distribusi (src 'fr'). */
 const express = require('express');
-const { q, q1, run, tx, onInit, nowStr } = require('./db');
+const { q, q1, run, tx, onInit, nowStr, audit } = require('./db');
 const { HttpError, bad, str, oneOf } = require('./logic');
 
 onInit(() => tx(async () => { await run(`CREATE TABLE IF NOT EXISTS ag_responses(id SERIAL PRIMARY KEY, src TEXT NOT NULL, agenda_id INTEGER NOT NULL, name TEXT NOT NULL, answer TEXT NOT NULL CHECK(answer IN ('Hadir','Tidak hadir')), note TEXT NOT NULL DEFAULT '', answered_at TEXT NOT NULL, UNIQUE(src, agenda_id, name))`); }));
@@ -28,7 +28,7 @@ async function pending(user) {
   return [...kg.map((g) => ({ id: g.id, agenda_date: g.act_date, project_name: g.title, role: 'Konfirmasi kehadiran', link: '#/' + g.grp })), ...fr.map((g) => ({ id: g.id, agenda_date: g.act_date, project_name: g.title, role: 'Konfirmasi kehadiran', link: '#/distribusi' }))];
 }
 
-function router({ WRITE }) {
+function router({ WRITE, ADMIN }) {
   const r = express.Router();
   r.post('/ag/respond', WRITE, async (req, res) => {
     const src = oneOf(str(req.body.src), ['kg', 'fr'], 'Sumber'); const answer = oneOf(str(req.body.answer), ['Hadir', 'Tidak hadir'], 'Jawaban'); const note = str(req.body.note, 500) || '';
@@ -41,6 +41,13 @@ function router({ WRITE }) {
       await run('INSERT INTO ag_responses(src,agenda_id,name,answer,note,answered_at) VALUES(?,?,?,?,?,?) ON CONFLICT(src,agenda_id,name) DO UPDATE SET answer=excluded.answer, note=excluded.note, answered_at=excluded.answered_at', src, g.id, me, answer, answer === 'Hadir' ? '' : note, nowStr());
     });
     res.json({ ok: true });
+  });
+  /* admin menghapus jawaban konfirmasi seorang anggota (anggota dapat menjawab ulang selama konfirmasi masih dibuka) */
+  r.post('/ag/respond/hapus', ADMIN, async (req, res) => {
+    const src = oneOf(str(req.body.src), ['kg', 'fr'], 'Sumber'); const name = str(req.body.name, 150);
+    const g = await q1(`SELECT id FROM ${TABLE[src]} WHERE id=?`, req.body.agenda_id); if (!g) throw new HttpError(404, 'Aktivitas tidak ditemukan');
+    const d = await run('DELETE FROM ag_responses WHERE src=? AND agenda_id=? AND name=?', src, g.id, name); if (!d.changes) throw new HttpError(404, 'Jawaban tidak ditemukan');
+    await audit(req.user, 'HAPUS', 'konfirmasi kehadiran', `${src}:${g.id}`, name, req.ip); res.json({ ok: true });
   });
   return r;
 }

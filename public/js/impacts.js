@@ -5,18 +5,8 @@ const COLS = [['I', 'Innovative'], ['M', 'Memory'], ['P', 'Passionate'], ['A', '
 const f1 = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
 const qLabel = (id) => id.replace('-', ' ');
 
-function locked(el, g) { // profil belum 100%: papan tampil buram dan tidak bisa dibuka
-  const fake = Array.from({ length: 10 }, (_, i) => `<div class="imp-card al-fake"><span class="imp-rank">${i + 1}</span><div class="imp-who"><b>Nama Anggota ${i + 1}</b><span class="small muted">TM · Department</span></div><b class="imp-total">000</b></div>`).join('');
-  el.innerHTML = `<div class="pagehead"><div><h2>Papan IMPACTS</h2><p>Peringkat keaktifan anggota Ruang Pangan berdasarkan nilai-nilai IMPACTS.</p></div></div>
-    <div class="al-lock"><div class="al-blur" aria-hidden="true"><div class="imp-cards">${fake}</div></div>
-      <div class="al-gate"><div class="al-gate-card" role="alert"><div class="al-gate-ic">${icon('shield')}</div><h3>Papan IMPACTS terkunci</h3><p>Papan ini terbuka setelah profil Anda <b>lengkap 100%</b>.${g.kosong ? ` Masih ada <b>${g.kosong}</b> isian wajib yang belum terisi.` : ''}</p>
-        ${g.contoh?.length ? `<ul class="al-gate-list">${g.contoh.map((x) => `<li>${esc(x)}</li>`).join('')}${g.kosong > g.contoh.length ? `<li class="muted">dan ${g.kosong - g.contoh.length} lainnya…</li>` : ''}</ul>` : ''}
-        <a class="btn" href="#/profile">${icon('user')} Lengkapi Profil Sekarang</a></div></div></div>`;
-}
-
 export default async function (el) {
   el.innerHTML = '<div class="pagehead"><div><h2>Papan IMPACTS</h2></div></div><div class="skeleton">Memuat dampak…</div>';
-  const g = await api('/impacts/akses'); if (g.locked) return locked(el, g);
   const st = { q: '', dept: '', kuartal: '', sort: 'total', dir: -1 }; let data = null;
   el.innerHTML = `<div class="pagehead"><div><h2>Papan IMPACTS</h2><p>Peringkat poin keaktifan anggota Ruang Pangan berdasarkan nilai <b>I</b>nnovative · <b>M</b>emory · <b>P</b>assionate · <b>A</b>ctive · <b>C</b>ollaborative · <b>T</b>hriving · <b>S</b>ocial Oriented. Poin bertambah otomatis setiap ada laporan kegiatan.</p></div></div>
     <div id="imp-me"></div>

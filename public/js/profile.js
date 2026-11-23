@@ -255,7 +255,7 @@ export default async function (el, { tab } = {}) {
   const save = (btn, draft) => busy(btn, async () => {
     const err = el.querySelector('#pf-err'); err.hidden = true;
     try { if (orgAda() === 'ya' && readOrgs().some((j) => j._partial)) throw new Error('Tanggal organisasi: pilih bulan dan tahun sekaligus (atau kosongkan keduanya)'); if (readJobs().some((j) => j._partial)) throw new Error('Tanggal pekerjaan: pilih bulan dan tahun sekaligus (atau kosongkan keduanya)'); const r = await api('/profile' + Q, { method: 'PUT', body: { ...collect(), draft } }); if (!uid) { state.user.name = r.account.name; window.dispatchEvent(new CustomEvent('rp-title', { detail: r.title })); } el.querySelector('#pf-sub').textContent = r.title || ROLE[r.account.role]; const nm = uid ? null : document.querySelector('#uc .who b'); if (nm) nm.textContent = r.account.name; el.querySelector('#pf-name').textContent = r.account.name;
-      el.querySelector('#pf-saved').textContent = 'Tersimpan ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }); toast(draft ? 'Progres tersimpan. Lengkapi sisanya lalu tekan Simpan Profil.' : 'Profil tersimpan'); }
+      el.querySelector('#pf-saved').textContent = 'Tersimpan ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }); toast(draft ? 'Progres tersimpan. Lengkapi sisanya lalu tekan Simpan Profil.' : 'Profil tersimpan'); if (!uid) window.dispatchEvent(new Event('rp-profile-changed')); }
     catch (x) { err.hidden = false; err.textContent = x.message; err.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   });
   form.onsubmit = (e) => { e.preventDefault(); save(el.querySelector('#pf-ok'), false); };
@@ -273,10 +273,10 @@ export default async function (el, { tab } = {}) {
       prev.style.opacity = .5;
       try { const blob = await compress(file, kind === 'formal' ? 900 : 1400); const fd = new FormData(); fd.append('file', blob, 'foto.jpg');
         const r = await fetch(`/api/profile/photo/${kind}${Q}`, { method: 'POST', body: fd, credentials: 'same-origin' }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Unggah gagal');
-        photos[kind] = j.file; show(); toast('Foto tersimpan'); } catch (x) { toast(x.message, 'error'); }
+        photos[kind] = j.file; show(); toast('Foto tersimpan'); if (!uid) window.dispatchEvent(new Event('rp-profile-changed')); } catch (x) { toast(x.message, 'error'); }
       prev.style.opacity = 1;
     });
-    del.addEventListener('click', async () => { const ok = await confirmBox({ title: 'Hapus foto?', message: 'Foto ini akan dihapus dari profil Anda.', danger: true, confirmText: 'Hapus' }); if (!ok) return; try { await api(`/profile/photo/${kind}${Q}`, { method: 'DELETE' }); photos[kind] = null; show(); toast('Foto dihapus'); } catch (x) { toast(x.message, 'error'); } });
+    del.addEventListener('click', async () => { const ok = await confirmBox({ title: 'Hapus foto?', message: 'Foto ini akan dihapus dari profil Anda.', danger: true, confirmText: 'Hapus' }); if (!ok) return; try { await api(`/profile/photo/${kind}${Q}`, { method: 'DELETE' }); photos[kind] = null; show(); toast('Foto dihapus'); if (!uid) window.dispatchEvent(new Event('rp-profile-changed')); } catch (x) { toast(x.message, 'error'); } });
   });
 
   if (!uid) pushSection(el.querySelector('#pushsec'));

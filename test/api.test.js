@@ -1,7 +1,7 @@
 'use strict';
 const os = require('os'), fs = require('fs'), path = require('path');
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-'));
-process.env.ADMIN_PASSWORD = 'rahasia123'; process.env.SEED_SAMPLE_AGENDA = '0'; // dua agenda contoh diuji terpisah
+process.env.ADMIN_PASSWORD = 'rahasia123'; process.env.PROFILE_LOCK = 'off'; process.env.SEED_SAMPLE_AGENDA = '0'; // dua agenda contoh diuji terpisah; kunci profil 100% hanya dinyalakan di tesnya sendiri
 const test = require('node:test'); const assert = require('node:assert');
 const app = require('../server/index.js');
 let base, cookie = '';
@@ -92,7 +92,7 @@ test('kewenangan: alumni hanya menu terbatas, reguler tanpa tambah mitra/agenda,
   // alumni: hanya Homepage, Struktur Organisasi, Direktori Alumni, Profil
   await call('POST', '/api/auth/login', { username: 'alumni1', password: 'password1' });
   for (const u of ['/api/dashboard', '/api/partners', '/api/beneficiaries', '/api/foods', '/api/incoming', '/api/distributions', '/api/stock', '/api/reports/rekap', '/api/dir/project', '/api/dir/event', '/api/dir/jadwal', '/api/dir/prosedur', '/api/dir/aset', '/api/notifications', '/api/audit', '/api/users']) assert.equal((await call('GET', u)).status, 403, u);
-  for (const u of ['/api/dir/struktur?all=1', '/api/dir/meta', '/api/profile', '/api/wilayah', '/api/alumni/akses', '/api/auth/me']) assert.equal((await call('GET', u)).status, 200, u);
+  for (const u of ['/api/dir/struktur?all=1', '/api/dir/meta', '/api/profile', '/api/wilayah', '/api/auth/me']) assert.equal((await call('GET', u)).status, 200, u);
   const lk = (await call('GET', '/api/lookups')).body; assert.deepEqual([lk.partners, lk.foods, lk.beneficiaries, lk.staff], [[], [], [], []], 'lookups alumni kosong'); assert.ok(lk.constants);
   assert.equal((await call('POST', '/api/dir/struktur', { name: 'X', position: 'Y', org: 'Yayasan' })).status, 403);
   // reguler: semua menu dibaca, mencatat terima & distribusi, tetapi tidak menambah mitra/agenda
@@ -520,16 +520,21 @@ test('peran RP terakhir: President memakai format "President Ruang Pangan <kepen
   assert.equal((await call('GET', '/api/alumni/HDLRP2527')).body.peran_rp, 'President Ruang Pangan Bhavana');
 });
 
-test('Direktori Alumni terkunci sampai profil 100% (admin dikecualikan)', async () => {
-  await call('POST', '/api/auth/login', { username: 'devipermatasari', password: 'bertumbuh' });
-  const g = (await call('GET', '/api/alumni/akses')).body; assert.equal(g.locked, true); assert.ok(g.kosong > 20); assert.ok(g.contoh.length > 0 && g.contoh.includes('Foto formal'));
-  const r = await call('GET', '/api/alumni'); assert.equal(r.status, 403); assert.equal(r.body.locked, true); assert.ok(!JSON.stringify(r.body).includes('HDLRP'), 'tidak ada data anggota yang bocor');
-  assert.equal((await call('GET', '/api/alumni/HDLRP2001')).status, 403);
-  await call('POST', '/api/auth/login', { username: 'nazilaazzahra', password: 'bertumbuh' });
-  assert.equal((await call('GET', '/api/profile')).body.title.length > 0, true); assert.equal((await call('GET', '/api/alumni/akses')).body.locked, false, 'profil lengkap = terbuka'); assert.equal((await call('GET', '/api/alumni')).status, 200);
-  assert.equal((await call('PUT', '/api/profile', { ...(await fullBody()), social: { email: '', linkedin: '', instagram: '' } })).status, 400);
-  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
-  assert.equal((await call('GET', '/api/alumni/akses')).body.locked, false, 'admin selalu bisa'); assert.equal((await call('GET', '/api/alumni')).status, 200);
+test('kunci profil penuh: profil belum 100% hanya dapat membuka Profil (admin dikecualikan)', async () => {
+  process.env.PROFILE_LOCK = 'on';
+  try {
+    await call('POST', '/api/auth/login', { username: 'devipermatasari', password: 'bertumbuh' });
+    const me = (await call('GET', '/api/auth/me')).body; assert.ok(me.profile_lock && me.profile_lock.kosong > 20); assert.ok(me.profile_lock.contoh.includes('Foto formal'));
+    for (const u of ['/api/alumni', '/api/alumni/HDLRP2001', '/api/impacts', '/api/partners', '/api/stock', '/api/notifications', '/api/lookups', '/api/fr/agendas', '/api/kg/agendas?grp=delegasi', '/api/presensi/aktivitas']) { const r = await call('GET', u); assert.equal(r.status, 403, u); assert.equal(r.body.locked, true, u); assert.ok(!JSON.stringify(r.body).includes('HDLRP'), 'tidak ada data bocor'); }
+    assert.equal((await call('POST', '/api/ag/respond', { src: 'kg', agenda_id: 1, answer: 'Hadir' })).status, 403); // konfirmasi juga terkunci
+    for (const u of ['/api/profile', '/api/wilayah', '/api/auth/me']) assert.equal((await call('GET', u)).status, 200, u); // hanya Profil dan akunnya
+    await call('POST', '/api/auth/login', { username: 'nazilaazzahra', password: 'bertumbuh' });
+    assert.equal((await call('GET', '/api/auth/me')).body.profile_lock, null, 'profil lengkap = tidak terkunci');
+    assert.equal((await call('GET', '/api/alumni')).status, 200); assert.equal((await call('GET', '/api/partners')).status, 200); assert.equal((await call('GET', '/api/impacts')).status, 200);
+    assert.equal((await call('PUT', '/api/profile', { ...(await fullBody()), social: { email: '', linkedin: '', instagram: '' } })).status, 400);
+    await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+    assert.equal((await call('GET', '/api/auth/me')).body.profile_lock, null, 'admin selalu bisa'); assert.equal((await call('GET', '/api/alumni')).status, 200);
+  } finally { process.env.PROFILE_LOCK = 'off'; }
 });
 
 test('akun untuk seluruh alumni + masuk memakai Nomor ID RP', async () => {
@@ -808,11 +813,11 @@ test('papan IMPACTS: poin dari laporan, kuartal, pengaturan poin, dan gerbang pr
   const vals = Object.fromEntries(set.vars.map((v) => [v.key, v.value])); assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, collab_koordinator: 'abc' } })).status, 400);
   assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, collab_koordinator: 20 } })).status, 200); assert.equal(row(await board(), X).C, (row(b1, X).C / 8) * 20); // poin koordinator mengikuti pengaturan
   await call('PUT', '/api/impacts/settings', { values: vals });
-  // gerbang: profil belum 100% tidak dapat membuka papan; admin dapat
+  // pengaturan poin hanya untuk admin
   assert.equal((await call('POST', '/api/users', { name: 'Anggota Uji Impacts', username: 'ujiimpacts', password: 'sandi12345', role: 'reguler' })).status, 201);
   const adminCookie = cookie; cookie = ''; await call('POST', '/api/auth/login', { username: 'ujiimpacts', password: 'sandi12345' });
-  const g = await call('GET', '/api/impacts'); assert.equal(g.status, 403); assert.equal(g.body.locked, true); assert.equal((await call('GET', '/api/impacts/akses')).body.locked, true); assert.equal((await call('GET', '/api/impacts/settings')).status, 403);
-  cookie = adminCookie; assert.equal((await call('GET', '/api/impacts/akses')).body.locked, false);
+  assert.equal((await call('GET', '/api/impacts/settings')).status, 403); assert.equal((await call('GET', '/api/impacts')).status, 200);
+  cookie = adminCookie;
 });
 
 test('Kegiatan umum: penugasan, laporan kehadiran, riwayat', async () => {
@@ -853,6 +858,16 @@ test('Jenis penugasan: langsung/konfirmatif dan jawaban kehadiran', async () => 
   const row = (await call('GET', '/api/kg/agendas?grp=delegasi')).body.rows.find((g) => g.id === d.body.id); assert.ok(row.resp); assert.equal(row.resp.belum.length >= 1, true);
   const res = await call('POST', '/api/ag/respond', { src: 'kg', agenda_id: d.body.id, answer: 'Tidak hadir' }); assert.equal(res.status === 400 || res.status === 403, true); // tanpa catatan / bukan Aksanara
   const pend = (await call('GET', '/api/notifications')).body.agenda; assert.ok(Array.isArray(pend));
+  // admin menghapus jawaban konfirmasi seorang anggota
+  const DB = require('../server/db'); const who = cfg.people[0];
+  await DB.run("INSERT INTO ag_responses(src,agenda_id,name,answer,note,answered_at) VALUES('kg',?,?,'Hadir','','2026-11-20T08:00:00')", d.body.id, who);
+  const had = (id) => call('GET', '/api/kg/agendas?grp=delegasi').then((r) => r.body.rows.find((g) => g.id === id).resp);
+  assert.ok((await had(d.body.id)).hadir.includes(who));
+  assert.equal((await call('POST', '/api/ag/respond/hapus', { src: 'kg', agenda_id: d.body.id, name: 'Bukan Anggota' })).status, 404);
+  assert.equal((await call('POST', '/api/ag/respond/hapus', { src: 'kg', agenda_id: d.body.id, name: who })).status, 200);
+  const after = await had(d.body.id); assert.ok(!after.hadir.includes(who) && after.belum.includes(who));
+  assert.equal((await call('POST', '/api/auth/login', { username: 'ujiimpacts', password: 'sandi12345' })).status, 200); assert.equal((await call('POST', '/api/ag/respond/hapus', { src: 'kg', agenda_id: d.body.id, name: who })).status, 403); // hanya admin
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
 });
 
 test('Presensi: sekret (GPS, sekali sehari), QR aktivitas, satu HP satu akun', async () => {

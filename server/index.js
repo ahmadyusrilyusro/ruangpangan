@@ -12,6 +12,7 @@ const storage = require('./storage');
 const IMG = require('./images');
 const { C, HttpError, bad, str, req: need, oneOf, num, dateOnly, statusSql, REM, r3 } = L;
 const R = require('./reports');
+const { completeness } = require('./profile');
 const { sendDoc } = require('./export');
 
 const app = express();
@@ -72,7 +73,10 @@ api.post('/auth/logout', auth, async (req, res) => {
   await audit(req.user, 'LOGOUT', 'user', req.user.username, null, ip(req));
   res.append('Set-Cookie', 'rp_token=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'); res.json({ ok: true });
 });
-api.get('/auth/me', auth, async (req, res) => res.json({ user: publicUser(req.user), settings: await getSettings(), constants: C }));
+/* kunci profil: pengguna (selain admin) yang profilnya belum 100% hanya dapat membuka Profil sampai melengkapinya */
+const LOCK_OPEN = [/^\/auth\//, /^\/profile(\/|$)/, /^\/wilayah/];
+const profileLock = async (user) => { if (user.role === 'admin' || process.env.PROFILE_LOCK === 'off') return null; const g = await completeness(user); return g.complete ? null : { kosong: g.kosong, contoh: g.contoh }; };
+api.get('/auth/me', auth, async (req, res) => res.json({ user: publicUser(req.user), settings: await getSettings(), constants: C, profile_lock: await profileLock(req.user) }));
 api.post('/auth/password', auth, async (req, res) => {
   const { current, next } = req.body;
   if (!bcrypt.compareSync(String(current || ''), req.user.password_hash)) throw bad('Kata sandi saat ini salah');
@@ -89,6 +93,7 @@ api.get('/public/landing', async (req, res) => {
   res.json({ org: { name: s.org_name, city: s.org_city }, hist, partners: await q("SELECT name, logo_url, industry FROM partners WHERE public_display=1 AND status='Aktif' ORDER BY name LIMIT 80") });
 });
 api.use(auth);
+api.use(async (req, res, next) => { if (LOCK_OPEN.some((re) => re.test(req.path))) return next(); const l = await profileLock(req.user); if (!l) return next(); res.status(403).json({ error: 'Lengkapi profil Anda hingga 100% untuk membuka menu lain.', locked: true, ...l }); });
 /* kewenangan Alumni: hanya endpoint untuk Homepage, Struktur Organisasi, Direktori Alumni, dan Profil */
 const ALUMNI_OK = [/^\/auth\//, /^\/profile/, /^\/wilayah/, /^\/alumni/, /^\/dir\/(meta|struktur)/, /^\/lookups$/];
 api.use((req, res, next) => (req.user.role !== 'alumni' || ALUMNI_OK.some((re) => re.test(req.path)) ? next() : res.status(403).json({ error: 'Menu ini tidak tersedia untuk kewenangan Alumni' })));
@@ -125,7 +130,7 @@ api.use(require('./impacts')());
 api.use(require('./foodrescue')({ WRITE, ADMIN, idem }));
 api.use(require('./kegiatan')({ WRITE, ADMIN, idem }));
 api.use(require('./presensi')({ ADMIN, idem }));
-api.use(require('./konfirmasi').router({ WRITE }));
+api.use(require('./konfirmasi').router({ WRITE, ADMIN }));
 api.use(require('./push').router());
 const MEM = require('./members'); // setelah directories: akun anggota dibuat lebih dulu, lalu Nomor ID dicocokkan
 api.get('/lookups', async (req, res) => req.user.role === 'alumni' ? res.json({ partners: [], beneficiaries: [], foods: [], staff: [], constants: C }) : res.json({

@@ -1,4 +1,4 @@
-import { api, esc, field, modal, toast, busy, jakartaNow } from './core.js';
+import { api, esc, field, modal, toast, busy, jakartaNow, can, confirmBox } from './core.js';
 
 /* status aktivitas dari tanggalnya: sebelum hari H = Rencana; hari H (dan setelahnya hingga dilaporkan) = Berlangsung; sudah dilaporkan = Selesai */
 export const statusOf = (date, selesai = false) => (selesai ? 'Selesai' : date > jakartaNow().date ? 'Rencana' : 'Berlangsung');
@@ -27,12 +27,26 @@ export const respButtons = (g) => {
 /* daftar nama per jawaban (untuk detail) */
 export const respLists = (r) => `<dl class="kv"><dt>Hadir (${r.hadir.length})</dt><dd>${r.hadir.length ? esc(r.hadir.join(', ')) : '–'}</dd><dt>Tidak hadir (${r.tidak.length})</dt><dd>${r.tidak.length ? r.tidak.map((t) => `${esc(t.name)} <span class="muted">– ${esc(t.note)}</span>`).join('<br>') : '–'}</dd><dt>Belum menjawab (${r.belum.length})</dt><dd>${r.belum.length ? esc(r.belum.join(', ')) : '–'}</dd></dl>`;
 /* blok ringkas di kartu */
+const respCache = new Map();
 export function respBlock(g) {
   if (g.mode !== 'konfirmatif' || !g.resp) return '';
-  return `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line,#e5e7eb)">${progress(g.resp)}${respButtons(g)}</div>`;
+  respCache.set(String(g.id), g.resp);
+  return `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line,#e5e7eb)">${progress(g.resp)}${respButtons(g)}${can('admin') ? `<button type="button" class="btn ghost" style="margin-top:8px" data-manage="${g.id}">Kelola jawaban</button>` : ''}</div>`;
 }
 /* tangani klik tombol Hadir / Tidak hadir; true bila klik ditangani */
+/* admin: lihat dan hapus jawaban konfirmasi per anggota */
+function manage(id, src, reload) {
+  const r = respCache.get(String(id)); if (!r) return;
+  const rows = [...r.hadir.map((n) => ({ name: n, ans: 'Hadir', note: '' })), ...r.tidak.map((t) => ({ name: t.name, ans: 'Tidak hadir', note: t.note }))];
+  const m = modal('Kelola jawaban konfirmasi', rows.length ? `<div class="small muted" style="margin-bottom:8px">Menghapus jawaban membuat anggota tersebut kembali berstatus belum menjawab dan dapat menjawab ulang.</div>${rows.map((x, i) => `<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)"><div style="flex:1"><b>${esc(x.name)}</b> <span class="badge ${x.ans === 'Hadir' ? 'b-ok' : 'b-err'}">${x.ans}</span>${x.note ? `<div class="small muted">${esc(x.note)}</div>` : ''}</div><button class="btn ghost" data-del="${i}">Hapus</button></div>`).join('')}` : '<p class="muted">Belum ada jawaban.</p>', { size: 'sm' });
+  m.el.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-del]'); if (!b) return; const x = rows[+b.dataset.del];
+    if (!(await confirmBox({ title: 'Hapus jawaban?', message: `Jawaban <b>${esc(x.ans)}</b> milik <b>${esc(x.name)}</b> akan dihapus.`, confirmText: 'Hapus', danger: true }))) return;
+    try { await api('/ag/respond/hapus', { method: 'POST', body: { src, agenda_id: id, name: x.name } }); toast('Jawaban dihapus'); m.close(); reload(); } catch (er) { toast(er.message, 'error'); }
+  });
+}
 export async function handleRespond(e, src, reload) {
+  const mg = e.target.closest('[data-manage]'); if (mg) { manage(mg.dataset.manage, src, reload); return true; }
   const b = e.target.closest('[data-ans]'); if (!b) return false;
   const id = b.dataset.id, answer = b.dataset.ans;
   const send = async (note) => { try { await api('/ag/respond', { method: 'POST', body: { src, agenda_id: id, answer, note } }); toast('Jawaban tersimpan'); reload(); return true; } catch (x) { toast(x.message, 'error'); return false; } };

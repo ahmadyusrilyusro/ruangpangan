@@ -23,19 +23,8 @@ async function openCard(no) {
     ${d.profil_terisi ? '' : '<p class="small muted" style="margin:14px 0 0">Anggota ini belum melengkapi profil di Rangkulan, sehingga detail belum tersedia.</p>'}</div>`, { footer: '<button class="btn" data-close>Tutup</button>' });
 }
 
-/* pengguna yang profilnya belum 100%: direktori tampil buram (tanpa data asli), tidak bisa diklik, tetap bisa di-scroll */
-function locked(el, g) {
-  const fake = Array.from({ length: 48 }, (_, i) => `<div class="pcard al-card al-fake"><div class="pav">RP</div><div class="pinfo"><div class="pn">Nama Anggota ${i + 1}</div><div class="pj">HDLRP0000</div></div><span class="badge b-gray al-tag">Alumni</span></div>`).join('');
-  el.innerHTML = `<div class="pagehead"><div><h2>Direktori Alumni</h2><p>Seluruh anggota Ruang Pangan berdasarkan nomor anggota.</p></div></div>
-    <div class="al-lock"><div class="al-blur" aria-hidden="true"><div class="toolbar"><div class="search">${icon('search')}<input class="in" placeholder="Cari nama atau nomor anggota…" tabindex="-1" disabled></div><div><label class="f">Kepengurusan Bergabung</label><select class="in" tabindex="-1" disabled><option>Semua</option></select></div></div><div class="al-grid">${fake}</div></div>
-      <div class="al-gate"><div class="al-gate-card" role="alert"><div class="al-gate-ic">${icon('shield')}</div><h3>Direktori Alumni terkunci</h3><p>Direktori ini terbuka setelah profil Anda <b>lengkap 100%</b>.${g.kosong ? ` Masih ada <b>${g.kosong}</b> isian wajib yang belum terisi.` : ''}</p>
-        ${g.contoh?.length ? `<ul class="al-gate-list">${g.contoh.map((x) => `<li>${esc(x)}</li>`).join('')}${g.kosong > g.contoh.length ? `<li class="muted">dan ${g.kosong - g.contoh.length} lainnya…</li>` : ''}</ul>` : ''}
-        <a class="btn" href="#/profile">${icon('user')} Lengkapi Profil Sekarang</a></div></div></div>`;
-}
-
 export default async function (el) {
   el.innerHTML = '<div class="pagehead"><div><h2>Direktori Alumni</h2></div></div><div class="skeleton">Memuat dampak…</div>';
-  const g = await api('/alumni/akses'); if (g.locked) return locked(el, g);
   const data = await api('/alumni'); const st = { q: '', angkatan: '', label: '' };
   el.innerHTML = `<div class="pagehead"><div><h2>Direktori Alumni</h2><p>${desc()}</p></div></div>
     <div class="toolbar"><div class="search" style="min-width:280px">${icon('search')}<input class="in" id="al-q" placeholder="Cari nama atau nomor anggota…" autocomplete="off"></div>
