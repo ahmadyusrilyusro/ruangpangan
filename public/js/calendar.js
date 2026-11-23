@@ -40,8 +40,8 @@ export async function calendarView(el, { hl = '' } = {}) {
   function list(by) {
     const its = by[sel] || []; $('[data-l]').innerHTML = `<div class="cal-lh">${esc(longDay(sel))}</div>` + (its.length ? its.map((x) => (x.type === 'birthday' ? birthdayRow(x) : `<a class="hm-row${x.frId && x.frId === hl ? ' hl' : ''}" href="${x.link}"><div class="hm-info"><div class="hm-t" style="white-space:normal">${esc(x.name)}</div><div class="hm-s">${esc(x.loc || '')}</div></div><span class="badge b-gray hm-kind">${esc(x.kind)}</span>${x.tag === 'Direncanakan' ? statusBadge(x.date) : `<span class="badge ${x.tag === 'Selesai' ? 'b-ok' : 'b-gold'}">${esc(x.tag || '')}</span>`}</a>`)).join('') : '<div class="hm-empty" style="border:0;padding:8px 0 14px">Tidak ada aktivitas pada tanggal ini.</div>');
   }
-  /* seperti like di Instagram: belum merayakan = tombol Rayakan; sudah = 👏 (jumlah) berwarna, ketuk lagi untuk membatalkan */
-  const clap = (x, mine) => `<button type="button" ${mine ? `data-unwish="${x.userId}" aria-pressed="true" aria-label="Batalkan perayaan"` : 'disabled'} style="border:1px solid ${mine ? '#EC5FA6' : '#d9dde3'};background:${mine ? '#fde7f2' : '#f6f7f9'};color:inherit;border-radius:99px;padding:6px 12px;font:inherit;font-size:14px;cursor:${mine ? 'pointer' : 'default'}"><span aria-hidden="true">👏</span> <b>${x.count}</b></button>`;
+  /* seperti like di Instagram: belum merayakan = tombol Rayakan; sudah = 🎉 (jumlah) berwarna, ketuk lagi untuk membatalkan */
+  const clap = (x, mine) => `<button type="button" ${mine ? `data-unwish="${x.userId}" aria-pressed="true" aria-label="Batalkan perayaan"` : 'disabled'} style="border:1px solid ${mine ? '#EC5FA6' : '#d9dde3'};background:${mine ? '#fde7f2' : '#f6f7f9'};color:inherit;border-radius:99px;padding:6px 12px;font:inherit;font-size:14px;cursor:${mine ? 'pointer' : 'default'}"><span aria-hidden="true">🎉</span> <b>${x.count}</b></button>`;
   const birthdayRow = (x) => {
     const hariH = x.date === today; let act = '';
     if (x.self) act = x.count ? clap(x, false) : '<span class="small muted">Selamat ulang tahun! 🎉</span>';
