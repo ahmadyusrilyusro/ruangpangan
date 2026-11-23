@@ -48,6 +48,12 @@ function router({ WRITE }) {
     if (ins.changes > 0) await PUSH.sendToUsers([id], { title: 'Selamat ulang tahun 🎂', body: 'Seorang rekan merayakan ulang tahunmu di Rangkulan!', url: '/#/home', tag: 'ultah-' + id }).catch(() => {});
     res.status(201).json({ ok: true, count: (await q1('SELECT COUNT(*) c FROM birthday_wishes WHERE celebrant_id=? AND year=?', id, y)).c });
   });
+  /* batalkan perayaan (seperti membatalkan like) */
+  r.delete('/ultah/rayakan/:id', WRITE, async (req, res) => {
+    const id = parseInt(req.params.id, 10); if (!id) throw bad('Anggota tidak valid'); const y = +todayStr().slice(0, 4);
+    await run('DELETE FROM birthday_wishes WHERE celebrant_id=? AND from_id=? AND year=?', id, req.user.id, y);
+    res.json({ ok: true, count: (await q1('SELECT COUNT(*) c FROM birthday_wishes WHERE celebrant_id=? AND year=?', id, y)).c });
+  });
   return r;
 }
 module.exports = { router, inMonth, received };

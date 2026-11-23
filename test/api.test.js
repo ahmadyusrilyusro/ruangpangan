@@ -981,6 +981,7 @@ test('Kalender bertipe dan Rayakan ulang tahun', async () => {
   assert.equal((await call('POST', '/api/ultah/rayakan', { user_id: cal.userId })).body.count, 1); assert.equal((await call('POST', '/api/ultah/rayakan', { user_id: cal.userId })).body.count, 1, 'idempoten: sekali per orang per tahun');
   const c2 = (await call('GET', '/api/agenda/calendar?month=' + bln)).body.items.find((x) => x.type === 'birthday' && x.name === 'Ulta'); assert.equal(c2.wished, true); assert.equal(c2.count, 1); assert.equal('tanggal_lahir' in c2, false);
   assert.equal((await call('POST', '/api/ultah/rayakan', { user_id: 999999 })).status, 404);
+  assert.equal((await call('DELETE', `/api/ultah/rayakan/${cal.userId}`)).body.count, 0, 'batal merayakan seperti unlike'); assert.equal((await call('POST', '/api/ultah/rayakan', { user_id: cal.userId })).body.count, 1);
   cookie = ''; await call('POST', '/api/auth/login', { username: 'ultahA', password: 'sandi12345' });
   assert.equal((await call('GET', '/api/notifications')).body.agenda.some((x) => x.id === 'ultah'), true);
   cookie = adminC;
