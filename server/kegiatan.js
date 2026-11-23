@@ -8,6 +8,8 @@ const { HttpError, bad, str, req: need, oneOf, dateOnly, FILE_RE } = require('./
 const FR = require('./foodrescue');
 const KF = require('./konfirmasi');
 const PUSH = require('./push');
+const ULTAH = require('./ultah');
+const typeOf = (grp) => (grp === 'event_internal' ? 'event' : 'partnership'); // Food Rescue/Drive = project; Event = event; Delegasi, Kemitraan, Pendanaan = partnership
 const tglId = (d) => { const x = new Date(d + 'T00:00:00Z'); return `${x.getUTCDate()}/${x.getUTCMonth() + 1}/${x.getUTCFullYear()}`; };
 
 const GROUPS = { delegasi: ['Delegasi & Pemateri', 'DLG'], kemitraan_aktivitas: ['Kemitraan – Aktivitas', 'KMA'], kemitraan_akademik: ['Kemitraan – Akademik dan Penelitian', 'KMK'], kemitraan_media: ['Kemitraan – Media', 'KMM'],
@@ -66,7 +68,7 @@ module.exports = function kegiatanRouter({ WRITE, ADMIN, idem }) {
     const kg = await q('SELECT id,grp,title,act_date,location,status FROM kg_activities WHERE act_date>=? AND act_date<=? ORDER BY act_date,id', a, b);
     const fr = await q('SELECT g.id,g.kind,g.agenda_date,g.status,g.coordinator,p.name project_name FROM fr_agendas g JOIN fr_projects p ON p.id=g.project_id WHERE g.agenda_date>=? AND g.agenda_date<=? ORDER BY g.agenda_date,g.id', a, b);
     const FRK = { rescue: ['Food Rescue', '#/foodrescue'], terima: ['Food Drive · Terima', '#/terima'], distribusi: ['Food Drive · Distribusi', '#/distribusi'] };
-    res.json({ month: m, items: [...kg.map((x) => ({ date: x.act_date, kind: GROUPS[x.grp][0], name: x.title, loc: x.location, tag: x.status, link: '#/' + x.grp })), ...fr.map((x) => ({ date: x.agenda_date, kind: FRK[x.kind][0], name: x.project_name, loc: 'Koordinator: ' + x.coordinator, tag: x.status, link: FRK[x.kind][1], frId: String(x.id) }))] });
+    res.json({ month: m, items: [...await ULTAH.inMonth(m, req.user), ...kg.map((x) => ({ type: typeOf(x.grp), date: x.act_date, kind: GROUPS[x.grp][0], name: x.title, loc: x.location, tag: x.status, link: '#/' + x.grp })), ...fr.map((x) => ({ type: 'project', date: x.agenda_date, kind: FRK[x.kind][0], name: x.project_name, loc: 'Koordinator: ' + x.coordinator, tag: x.status, link: FRK[x.kind][1], frId: String(x.id) }))] });
   });
   r.post('/kg/agendas', MANAGE, idem, async (req, res) => {
     const d = await input(req.body); const t = nowStr();

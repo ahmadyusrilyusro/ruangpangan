@@ -959,3 +959,25 @@ test('Kalender Agenda dan kunci jawaban Hadir', async () => {
   }
   cookie = adminC;
 });
+
+test('Kalender bertipe dan Rayakan ulang tahun', async () => {
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const adminC = cookie; const hari = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10), bln = hari.slice(0, 7);
+  const cfg = (await call('GET', '/api/kg/config?grp=event_internal')).body;
+  for (const [grp, title] of [['event_internal', 'Tipe Event'], ['kemitraan_media', 'Tipe Mitra'], ['delegasi', 'Tipe Delegasi']]) assert.equal((await call('POST', '/api/kg/agendas', { grp, title, act_date: hari, coordinator: cfg.koordinator[0], members: [] })).status, 201);
+  const items = (await call('GET', '/api/agenda/calendar?month=' + bln)).body.items; const ty = (n) => items.find((x) => x.name === n)?.type;
+  assert.equal(ty('Tipe Event'), 'event'); assert.equal(ty('Tipe Mitra'), 'partnership'); assert.equal(ty('Tipe Delegasi'), 'partnership');
+  for (const [u, n] of [['ultahA', 'Anggota Ultah A'], ['ultahB', 'Anggota Ultah B']]) assert.equal((await call('POST', '/api/users', { name: n, username: u, password: 'sandi12345', role: 'reguler' })).status, 201);
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'ultahA', password: 'sandi12345' });
+  const body = await fullBody(); body.identity.tanggal_lahir = '2000-' + hari.slice(5); body.identity.nama_panggilan = 'Ulta';
+  assert.equal((await call('PUT', '/api/profile', { ...body, draft: true })).status, 200);
+  const cal = (await call('GET', '/api/agenda/calendar?month=' + bln)).body.items.find((x) => x.type === 'birthday' && x.name === 'Ulta'); assert.ok(cal); assert.equal(cal.date, hari); assert.equal(cal.self, true);
+  assert.equal((await call('POST', '/api/ultah/rayakan', { user_id: cal.userId })).status, 400, 'tidak bisa merayakan diri sendiri');
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'ultahB', password: 'sandi12345' });
+  assert.equal((await call('POST', '/api/ultah/rayakan', { user_id: cal.userId })).body.count, 1); assert.equal((await call('POST', '/api/ultah/rayakan', { user_id: cal.userId })).body.count, 1, 'idempoten: sekali per orang per tahun');
+  const c2 = (await call('GET', '/api/agenda/calendar?month=' + bln)).body.items.find((x) => x.type === 'birthday' && x.name === 'Ulta'); assert.equal(c2.wished, true); assert.equal(c2.count, 1); assert.equal('tanggal_lahir' in c2, false);
+  assert.equal((await call('POST', '/api/ultah/rayakan', { user_id: 999999 })).status, 404);
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'ultahA', password: 'sandi12345' });
+  assert.equal((await call('GET', '/api/notifications')).body.agenda.some((x) => x.id === 'ultah'), true);
+  cookie = adminC;
+});

@@ -39,7 +39,7 @@ async function pending(user) {
   const me = await myName(user); if (!me) return [];
   const kg = await q("SELECT x.id,x.grp,x.title,x.act_date FROM kg_activities x WHERE x.status='Direncanakan' AND x.mode='konfirmatif' AND NOT EXISTS(SELECT 1 FROM ag_responses r WHERE r.src='kg' AND r.agenda_id=x.id AND r.name=?) ORDER BY x.act_date", me);
   const fr = await q("SELECT g.id,g.agenda_date act_date,p.name title FROM fr_agendas g JOIN fr_projects p ON p.id=g.project_id WHERE g.status='Direncanakan' AND g.mode='konfirmatif' AND NOT EXISTS(SELECT 1 FROM ag_responses r WHERE r.src='fr' AND r.agenda_id=g.id AND r.name=?) ORDER BY g.agenda_date", me);
-  return [...kg.map((g) => ({ id: g.id, agenda_date: g.act_date, project_name: g.title, role: 'Konfirmasi kehadiran', link: '#/' + g.grp })), ...fr.map((g) => ({ id: g.id, agenda_date: g.act_date, project_name: g.title, role: 'Konfirmasi kehadiran', link: '#/distribusi' }))];
+  return [...kg.map((g) => ({ id: g.id, agenda_date: g.act_date, project_name: g.title, label: 'Konfirmasi kehadiran', role: 'Hadir atau tidak?', link: '#/' + g.grp })), ...fr.map((g) => ({ id: g.id, agenda_date: g.act_date, project_name: g.title, label: 'Konfirmasi kehadiran', role: 'Hadir atau tidak?', link: '#/distribusi' }))];
 }
 
 function router({ WRITE, ADMIN }) {
