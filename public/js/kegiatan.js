@@ -1,6 +1,6 @@
 import { api, esc, icon, fmtDate, field, empty, listPage, modal, toast, busy, can, uuid, jakartaNow, photoPicker, photoUrl, confirmBox } from './core.js';
 import { combo, multiPick } from './foodrescue.js';
-import { modeField, modeBadge, respBlock, handleRespond } from './konfirmasi.js';
+import { statusBadge, modeField, modeBadge, respBlock, respButtons, respLists, progress, handleRespond } from './konfirmasi.js';
 
 /* Kegiatan umum (Delegasi, Kemitraan, Pendanaan, Event): tab Aktivitas (rencana + penugasan) dan Riwayat (laporan kehadiran) */
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'], BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -38,13 +38,21 @@ function reportForm(el, g, confirmed, cfg, onSaved) {
   });
 }
 
+function agendaDetail(g, { reload, report }) {
+  const m = modal('Detail Aktivitas', `${kv([['Kegiatan', `<b>${esc(g.title)}</b>`], ['Tanggal', tgl(g.act_date)], ['Lokasi', esc(g.location)], ['Keterangan', esc(g.description)], ['Jenis penugasan', modeBadge(g)], ['Koordinator', esc(g.coordinator)], ['Anggota Regu Tugas', esc(g.members.join(', '))]])}
+    ${g.mode === 'konfirmatif' && g.resp ? `<div style="margin:14px 0 6px"><b>Konfirmasi kehadiran</b></div>${progress(g.resp)}${respButtons(g)}<div style="margin-top:12px">${respLists(g.resp)}</div>` : ''}`,
+    { size: 'wide', footer: `${g.can_report ? '<button class="btn" id="lp" style="background:#2B6B5C;color:#fff;font-weight:600">Lapor Aktivitas</button>' : ''}<button class="btn ghost" data-close>Tutup</button>` });
+  m.el.addEventListener('click', async (e) => { if (await handleRespond(e, 'kg', () => { m.close(); reload(); })) return; });
+  m.el.querySelector('#lp')?.addEventListener('click', () => { m.close(); report(g); });
+}
+
 export const aktivitas = (grp, label) => async (el) => {
   if (!can('admin', 'executive', 'reguler')) { el.innerHTML = '<div class="card empty"><b>Akses terbatas</b>Menu ini tidak tersedia untuk kewenangan Anda.</div>'; return; }
   const list = async () => {
     el.innerHTML = '<div class="skeleton">Memuat dampak…</div>';
     let ags, cfg; try { [ags, cfg] = await Promise.all([api('/kg/agendas?grp=' + grp), api('/kg/config?grp=' + grp)]); } catch (e) { el.innerHTML = `<div class="card empty"><b>Gagal memuat</b>${esc(e.message)}</div>`; return; }
-    el.innerHTML = `<div class="toolbar"><div><b>Aktivitas ${esc(label)}</b><div class="small muted">Klik salah satu aktivitas untuk mengisi laporannya.</div></div><div class="sp"></div>${ags.can_manage ? `<button class="btn" id="ta">${icon('plus')} Tambah Aktivitas</button>` : ''}</div>
-      ${ags.rows.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px">${ags.rows.map((g) => `<div class="card" data-ag="${g.id}" tabindex="0" role="button" style="cursor:pointer;margin:0"><div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:1">${esc(g.title)}</b><span class="badge ${g.mine ? 'b-ok' : 'b-gold'}">${g.mine ? 'Anda ditugaskan' : 'Belum dilaporkan'}</span></div>
+    el.innerHTML = `<div class="toolbar"><div><b>Aktivitas ${esc(label)}</b><div class="small muted">Klik salah satu aktivitas untuk melihat detailnya.</div></div><div class="sp"></div>${ags.can_manage ? `<button class="btn" id="ta">${icon('plus')} Tambah Aktivitas</button>` : ''}</div>
+      ${ags.rows.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px">${ags.rows.map((g) => `<div class="card" data-ag="${g.id}" tabindex="0" role="button" style="cursor:pointer;margin:0"><div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:1">${esc(g.title)}</b><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${g.mine ? '<span class="badge b-gray">Anda ditugaskan</span>' : ''}${statusBadge(g.act_date)}</span></div>
         <div class="small" style="margin:8px 0 2px"><b>${tgl(g.act_date)}</b>${g.location ? ' · ' + esc(g.location) : ''}</div><div style="margin:2px 0 4px">${modeBadge(g)}</div><div class="small muted">Koordinator: ${esc(g.coordinator)}</div>${g.members.length ? `<div class="small muted">Anggota Regu Tugas: ${esc(g.members.join(', '))}</div>` : ''}${respBlock(g)}
         ${ags.can_manage ? `<div class="acts" style="margin-top:10px;justify-content:flex-end"><button class="ib" data-ed="${g.id}" aria-label="Ubah aktivitas">${icon('pen')}</button><button class="ib" data-rm="${g.id}" aria-label="Hapus aktivitas">${icon('x')}</button></div>` : ''}</div>`).join('')}</div>` : `<div class="card">${empty('Belum ada aktivitas', ags.can_manage ? 'Klik Tambah Aktivitas untuk menugaskan koordinator dan peserta, lalu isi laporannya.' : 'Aktivitas akan muncul di sini setelah ditambahkan oleh Massara Hannifa atau Administrator.')}</div>`}`;
     if (ags.can_manage) el.querySelector('#ta').onclick = () => agendaForm(grp, cfg, null, list);
@@ -56,7 +64,7 @@ export const aktivitas = (grp, label) => async (el) => {
       const ed = e.target.closest('[data-ed]'), rm = e.target.closest('[data-rm]'), card = e.target.closest('[data-ag]');
       if (ed) return agendaForm(grp, cfg, find(ed.dataset.ed), list);
       if (rm) { if (!(await confirmBox({ title: 'Hapus aktivitas?', message: 'Aktivitas yang belum dilaporkan akan dihapus.', confirmText: 'Hapus', danger: true }))) return; try { await api('/kg/agendas/' + rm.dataset.rm, { method: 'DELETE' }); toast('Aktivitas dihapus'); list(); } catch (x) { toast(x.message, 'error'); } return; }
-      if (card) { const g = find(card.dataset.ag); if (g.need_confirm && !(await confirmBox({ title: 'Konfirmasi keikutsertaan', message: `Anda tidak ditugaskan pada aktivitas <b>${esc(g.title)}</b> (${tgl(g.act_date)}).<br>Apakah Anda memang mengikutinya dan akan melaporkannya?`, confirmText: 'Ya, saya mengikutinya' }))) return; open(g, g.need_confirm); }
+      if (card) agendaDetail(find(card.dataset.ag), { reload: list, report: (g) => open(g, false) });
     };
   };
   list();
