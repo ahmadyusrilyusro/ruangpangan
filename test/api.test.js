@@ -966,6 +966,7 @@ test('Kalender bertipe dan Rayakan ulang tahun', async () => {
   const cfg = (await call('GET', '/api/kg/config?grp=event_internal')).body;
   for (const [grp, title] of [['event_internal', 'Tipe Event'], ['kemitraan_media', 'Tipe Mitra'], ['delegasi', 'Tipe Delegasi']]) assert.equal((await call('POST', '/api/kg/agendas', { grp, title, act_date: hari, coordinator: cfg.koordinator[0], members: [] })).status, 201);
   const items = (await call('GET', '/api/agenda/calendar?month=' + bln)).body.items; const ty = (n) => items.find((x) => x.name === n)?.type;
+  const ev = items.find((x) => x.name === 'Tipe Event'); assert.equal(typeof ev.coord, 'string'); assert.ok(ev.coord.length > 0); assert.equal('division' in ev, true); assert.equal('position' in ev, false);
   assert.equal(ty('Tipe Event'), 'event'); assert.equal(ty('Tipe Mitra'), 'partnership'); assert.equal(ty('Tipe Delegasi'), 'partnership');
   for (const [u, n] of [['ultahA', cfg.koordinator[0]], ['ultahB', 'Anggota Ultah B'], ['ultahC', 'Orang Luar Struktur']]) assert.equal((await call('POST', '/api/users', { name: n, username: u, password: 'sandi12345', role: 'reguler' })).status, 201);
   cookie = ''; await call('POST', '/api/auth/login', { username: 'ultahA', password: 'sandi12345' });

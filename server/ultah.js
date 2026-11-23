@@ -56,4 +56,11 @@ function router({ WRITE }) {
   });
   return r;
 }
-module.exports = { router, inMonth, received };
+/* nama tampil + department per nama lengkap (untuk koordinator aktivitas di kalender): nama panggilan bila ada akunnya */
+async function directory() {
+  const org = await q("SELECT name,division FROM org_members WHERE status='Aktif' AND (org='Ruang Pangan' AND period LIKE 'Aksanara%' OR org='Yayasan') ORDER BY CASE WHEN org='Ruang Pangan' THEN 0 ELSE 1 END, sort_no, id"); const map = new Map();
+  for (const o of org) if (!map.has(norm(o.name))) map.set(norm(o.name), { name: o.name, division: o.division || '' });
+  for (const m of await eligible()) { const k = norm(m.full); if (map.has(k)) map.get(k).name = m.name; }
+  return (full) => map.get(norm(full)) || { name: full, division: '' };
+}
+module.exports = { router, inMonth, received, directory };
