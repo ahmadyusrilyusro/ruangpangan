@@ -34,7 +34,7 @@ export async function calendarView(el, { hl = '' } = {}) {
   async function draw() {
     $('[data-t]').textContent = `${BLN[m]} ${y}`; const items = await monthItems(y, m); const by = {}; for (const it of items) (by[it.date] ||= []).push(it);
     const first = new Date(y, m, 1), lead = (first.getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate(); let h = HR.map((d) => `<div class="cal-w">${d}</div>`).join('') + '<div></div>'.repeat(lead);
-    for (let d = 1; d <= days; d++) { const ds = `${ym(y, m)}-${pad(d)}`, n = (by[ds] || []).length; h += `<button type="button" class="cal-d${ds === today ? ' today' : ''}${ds === sel ? ' sel' : ''}" data-d="${ds}" aria-label="${d} ${BLN[m]}${n ? `, ${n} aktivitas` : ''}"><span>${d}</span><i class="cal-dots">${ORDER.filter((t) => (by[ds] || []).some((x) => x.type === t)).map((t) => MARK[t][1]).join('')}</i></button>`; }
+    for (let d = 1; d <= days; d++) { const ds = `${ym(y, m)}-${pad(d)}`, n = (by[ds] || []).length; h += `<button type="button" class="cal-d${ds === today ? ' today' : ''}${ds === sel ? ' sel' : ''}" data-d="${ds}" aria-label="${d} ${BLN[m]}${n ? `, ${n} aktivitas` : ''}"><span>${d}</span><i class="cal-dots">${ORDER.map((t) => MARK[t][1].repeat((by[ds] || []).filter((x) => x.type === t).length)).join('')}</i></button>`; }
     $('[data-g]').innerHTML = h + ''; $('[data-leg]').innerHTML = ORDER.map((t) => `<span>${MARK[t][1]} ${MARK[t][0]}</span>`).join(''); list(by);
   }
   function list(by) {
