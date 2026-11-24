@@ -178,7 +178,7 @@ export const aktivitas = (kind = 'rescue') => async (el) => {
     let ags, cfg; try { [ags, cfg] = await Promise.all([api('/fr/agendas?kind=' + kind), api('/fr/config?kind=' + kind)]); } catch (e) { el.innerHTML = `<div class="card empty"><b>Gagal memuat</b>${esc(e.message)}</div>`; return; }
     el.innerHTML = `<div class="toolbar"><div><b>Aktivitas ${esc(K.prog)}</b><div class="small muted">Klik salah satu aktivitas untuk melihat detail dan mengisi laporannya.</div></div><div class="sp"></div>${ags.can_add ? `<button class="btn" id="ta">${icon('plus')} Tambah Aktivitas</button>` : ''}</div>
       ${ags.rows.length ? agGrid(ags.rows.map((g) => agCard({ id: g.id, title: `${esc(g.emoji)} ${esc(g.project_name)}`, badges: `${g.mine ? '<span class="badge b-gray">Anda ditugaskan</span>' : ''}${statusBadge(g.agenda_date)}${modeBadge(g)}`, date: tglPanjang(g.agenda_date),
-        lines: [[kind === 'terima' ? 'Lokasi' : 'Mitra penerima', kind === 'terima' ? '' : g.beneficiary_name], ['Koordinator', g.coordinator], ['Food Heroes', g.heroes.join(', ')]], extra: respBlock(g), canReport: true, canManage: ags.can_manage }))) : `<div class="card">${empty('Belum ada aktivitas', ags.can_add ? 'Klik Tambah Aktivitas untuk menugaskan koordinator dan Food Heroes, lalu isi laporannya.' : 'Aktivitas akan muncul di sini setelah ditambahkan oleh Massara Hannifa atau Administrator.')}</div>`}`;
+        lines: [[kind === 'terima' ? 'Lokasi' : 'Mitra penerima', kind === 'terima' ? '' : g.beneficiary_name], ['Koordinator', g.coordinator], ['Food Heroes', g.heroes.join(', ')]], extra: respBlock(g), canManage: ags.can_manage }))) : `<div class="card">${empty('Belum ada aktivitas', ags.can_add ? 'Klik Tambah Aktivitas untuk menugaskan koordinator dan Food Heroes, lalu isi laporannya.' : 'Aktivitas akan muncul di sini setelah ditambahkan oleh Massara Hannifa atau Administrator.')}</div>`}`;
     if (ags.can_add) el.querySelector('#ta').onclick = () => agendaForm(cfg, null, list, kind);
     const open = (g, confirmed = false) => { el.innerHTML = `<div style="margin-bottom:12px"><button class="btn ghost" id="bk">← Kembali ke daftar aktivitas</button></div><div class="alert info small">Aktivitas: <b>${esc(g.project_name)}</b> · ${tglPanjang(g.agenda_date)}</div><div id="fr"></div>`;
       el.querySelector('#bk').onclick = list;
@@ -194,8 +194,7 @@ export const aktivitas = (kind = 'rescue') => async (el) => {
     };
     el.onclick = async (e) => {
       if (await handleRespond(e, 'fr', list)) return;
-      const ed = e.target.closest('[data-ed]'), rm = e.target.closest('[data-rm]'), lp = e.target.closest('[data-lp]'), card = e.target.closest('[data-ag]');
-      if (lp) return report(find(lp.dataset.lp));
+      const ed = e.target.closest('[data-ed]'), rm = e.target.closest('[data-rm]'), card = e.target.closest('[data-ag]');
       if (ed) return agendaForm(cfg, find(ed.dataset.ed), list, kind);
       if (rm) { if (!(await confirmBox({ title: 'Hapus aktivitas?', message: 'Aktivitas yang belum dilaporkan akan dihapus.', confirmText: 'Hapus', danger: true }))) return; try { await api('/fr/agendas/' + rm.dataset.rm, { method: 'DELETE' }); toast('Aktivitas dihapus'); list(); } catch (x) { toast(x.message, 'error'); } return; }
       if (card) agendaDetail(find(card.dataset.ag), { reload: list, report });

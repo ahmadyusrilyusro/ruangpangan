@@ -54,15 +54,14 @@ export const aktivitas = (grp, label) => async (el) => {
     let ags, cfg; try { [ags, cfg] = await Promise.all([api('/kg/agendas?grp=' + grp), api('/kg/config?grp=' + grp)]); } catch (e) { el.innerHTML = `<div class="card empty"><b>Gagal memuat</b>${esc(e.message)}</div>`; return; }
     el.innerHTML = `<div class="toolbar"><div><b>Aktivitas ${esc(label)}</b><div class="small muted">Klik salah satu aktivitas untuk melihat detailnya.</div></div><div class="sp"></div>${ags.can_add ? `<button class="btn" id="ta">${icon('plus')} Tambah Aktivitas</button>` : ''}</div>
       ${ags.rows.length ? agGrid(ags.rows.map((g) => agCard({ id: g.id, title: esc(g.title), badges: `${g.mine ? '<span class="badge b-gray">Anda ditugaskan</span>' : ''}${statusBadge(g.act_date)}${modeBadge(g)}`, date: tgl(g.act_date),
-        lines: [['Lokasi', g.location], ['Koordinator', g.coordinator], ['Anggota Regu Tugas', g.members.join(', ')]], extra: respBlock(g), canReport: !!g.can_report, canManage: ags.can_manage }))) : `<div class="card">${empty('Belum ada aktivitas', ags.can_add ? 'Klik Tambah Aktivitas untuk menugaskan koordinator dan peserta, lalu isi laporannya.' : 'Aktivitas akan muncul di sini setelah ditambahkan oleh Massara Hannifa atau Administrator.')}</div>`}`;
+        lines: [['Lokasi', g.location], ['Koordinator', g.coordinator], ['Anggota Regu Tugas', g.members.join(', ')]], extra: respBlock(g), canManage: ags.can_manage }))) : `<div class="card">${empty('Belum ada aktivitas', ags.can_add ? 'Klik Tambah Aktivitas untuk menugaskan koordinator dan peserta, lalu isi laporannya.' : 'Aktivitas akan muncul di sini setelah ditambahkan oleh Massara Hannifa atau Administrator.')}</div>`}`;
     if (ags.can_add) el.querySelector('#ta').onclick = () => agendaForm(grp, cfg, null, list);
     const find = (id) => ags.rows.find((x) => String(x.id) === String(id));
     const open = (g, confirmed) => { el.innerHTML = `<div style="margin-bottom:12px"><button class="btn ghost" id="bk">← Kembali ke daftar aktivitas</button></div><div class="alert info small">Aktivitas: <b>${esc(g.title)}</b> · ${tgl(g.act_date)}</div><div id="fr"></div>`;
       el.querySelector('#bk').onclick = list; reportForm(el.querySelector('#fr'), g, confirmed, cfg, () => { toast('Laporan tersimpan'); list(); }); };
     el.onclick = async (e) => {
       if (await handleRespond(e, 'kg', list)) return;
-      const ed = e.target.closest('[data-ed]'), rm = e.target.closest('[data-rm]'), lp = e.target.closest('[data-lp]'), card = e.target.closest('[data-ag]');
-      if (lp) return open(find(lp.dataset.lp), false);
+      const ed = e.target.closest('[data-ed]'), rm = e.target.closest('[data-rm]'), card = e.target.closest('[data-ag]');
       if (ed) return agendaForm(grp, cfg, find(ed.dataset.ed), list);
       if (rm) { if (!(await confirmBox({ title: 'Hapus aktivitas?', message: 'Aktivitas yang belum dilaporkan akan dihapus.', confirmText: 'Hapus', danger: true }))) return; try { await api('/kg/agendas/' + rm.dataset.rm, { method: 'DELETE' }); toast('Aktivitas dihapus'); list(); } catch (x) { toast(x.message, 'error'); } return; }
       if (card) agendaDetail(find(card.dataset.ag), { reload: list, report: (g) => open(g, false) });
