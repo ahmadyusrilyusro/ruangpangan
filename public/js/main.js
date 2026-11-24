@@ -2,7 +2,7 @@ import { landing } from './landing.js';
 import { ROLE, ALUMNI_PAGES, eyeify, state, api, esc, icon, logoSvg, rkLogo, setFavicon, toast, modal, busy, destroyCharts, can, field, lookups } from './core.js';
 
 const SECTIONS = [
-  { title: '', items: [['home', 'Homepage', 'home'], { group: 'Presensi', icon: 'check', items: [['presensi_aktivitas', 'Aktivitas', 'calendar', null, 'Presensi – Aktivitas'], ['presensi_sekret', 'Kesekretariatan', 'home', null, 'Presensi – Kesekretariatan']] }, ['impacts', 'Papan IMPACTS', 'trend']] },
+  { title: '', items: [['home', 'Homepage', 'home'], ['impacts', 'Papan IMPACTS', 'trend']] },
   { title: 'Berdampak', items: [
     { group: 'Project', icon: 'folder', items: [['foodrescue', 'Food Rescue', 'heart'], ['fooddrive', 'Food Drive', 'food'], ['sustainability', 'Food Sustainability & Campaign', 'award']] },
     { group: 'Partnership', icon: 'handshake', items: [['mitra', 'Direktori Mitra', 'briefcase'], ['tetamu', 'Tetamu', 'megaphone'], ['kemitraan', 'Kemitraan', 'users'], ['pendanaan', 'Pendanaan', 'coins']] }] },
@@ -16,7 +16,7 @@ const HIDDEN = [['agenda', 'Agenda', 'calendar'], ['profile', 'Profil', 'user'],
 const flat = (items) => items.flatMap((i) => (i.group ? i.items : [i]));
 const NAV = [...SECTIONS.flatMap((s) => flat(s.items)), ...HIDDEN];
 // alamat lama / sub-halaman → [halaman, tab]
-const ALIAS = { penerimaan: ['fooddrive', 'terima'], terima: ['fooddrive', 'terima'], distribusi: ['fooddrive', 'distribusi'], laporan: ['fooddrive', 'riwayat'], kelola: ['fooddrive', 'riwayat'], stok: ['fooddrive', 'stok'], makanan: ['fooddrive', 'stok'], dashboard: ['home'],
+const ALIAS = { penerimaan: ['fooddrive', 'terima'], terima: ['fooddrive', 'terima'], distribusi: ['fooddrive', 'distribusi'], laporan: ['fooddrive', 'riwayat'], kelola: ['fooddrive', 'riwayat'], stok: ['fooddrive', 'stok'], makanan: ['fooddrive', 'stok'], dashboard: ['home'], presensi_aktivitas: ['home'], presensi_sekret: ['home'],
   delegasi: ['tetamu', 'delegasi'], pemateri: ['tetamu', 'pemateri'], kemitraan_aktivitas: ['kemitraan', 'aktivitas'], kemitraan_akademik: ['kemitraan', 'akademik'], kemitraan_media: ['kemitraan', 'media'], pendanaan_pengajuan: ['pendanaan', 'sponsorship'], pendanaan_program: ['pendanaan', 'program'], pendanaan_galang: ['pendanaan', 'galang'],
   sust_creative: ['sustainability', 'creative'], sust_nature: ['sustainability', 'nature'], sust_gleaning: ['sustainability', 'gleaning'], alumni: ['struktur', 'alumni'],
   jadwal: ['agenda', 'jadwal'], project: ['agenda', 'project'], event: ['agenda', 'event'], penerima: ['mitra', 'penerima'], prosedur: ['dokumen', 'dokumen'], aset: ['dokumen', 'aset'], pengaturan: ['profile'] };
@@ -26,7 +26,6 @@ const PAGES = { home: () => import('./home.js'), foodrescue: comp('foodrescue'),
   mitra: comp('mitra'), tetamu: comp('tetamu'), kemitraan: comp('kemitraan'), pendanaan: comp('pendanaan'), event_internal: comp('event_internal'), event_acq: comp('event_acq'), event_memori: comp('event_memori'),
   struktur: comp('struktur'), dokumen: comp('dokumen'), kebendaharaan: comp('kebendaharaan'), konten: comp('konten'), agenda: comp('agenda'),
   profile: () => import('./profile.js'), settings: () => import('./settings.js'),
-  presensi_aktivitas: () => import('./presensi.js').then((m) => ({ default: m.aktivitas })), presensi_sekret: () => import('./presensi.js').then((m) => ({ default: m.sekret })),
   impacts: () => import('./maintenance.js').then((m) => ({ default: m.maintenance('Papan IMPACTS') })) }; // dikunci sementara (maintenance); halaman asli: ./impacts.js
 const app = document.getElementById('app');
 const allowedPage = (id) => state.user?.role !== 'alumni' || ALUMNI_PAGES.includes(id);
@@ -88,8 +87,8 @@ function layout() {
         <div class="menu" id="um"><div class="mh" id="mh">${esc(u.username)}</div><a href="#/profile">${icon('user')} Profil</a>${u.role === 'admin' ? `<a href="#/settings">${icon('sliders')} Pengaturan</a>` : ''}<button class="mi" id="lo">${icon('logout')} Keluar</button></div></div></header>
       <main class="content" id="view" tabindex="-1"></main></div></div>`;
   const grpSet = (b, open) => { b.setAttribute('aria-expanded', open); b.nextElementSibling.hidden = !open; };
-  const store = (() => { try { return JSON.parse(localStorage.getItem('rp-nav-closed') || '[]'); } catch { return []; } })();
-  document.querySelectorAll('.nav-grp').forEach((b) => { grpSet(b, !store.includes(b.dataset.grp)); b.onclick = () => { const o = b.getAttribute('aria-expanded') !== 'true'; grpSet(b, o); const c = [...document.querySelectorAll('.nav-grp')].filter((x) => x.getAttribute('aria-expanded') !== 'true').map((x) => x.dataset.grp); try { localStorage.setItem('rp-nav-closed', JSON.stringify(c)); } catch { /* abaikan */ } }; });
+  const store = (() => { try { return JSON.parse(localStorage.getItem('rp-nav-open') || '[]'); } catch { return []; } })(); // grup yang pernah dibuka pengguna; bawaan: tertutup
+  document.querySelectorAll('.nav-grp').forEach((b) => { grpSet(b, store.includes(b.dataset.grp)); b.onclick = () => { const o = b.getAttribute('aria-expanded') !== 'true'; grpSet(b, o); const c = [...document.querySelectorAll('.nav-grp')].filter((x) => x.getAttribute('aria-expanded') === 'true').map((x) => x.dataset.grp); try { localStorage.setItem('rp-nav-open', JSON.stringify(c)); } catch { /* abaikan */ } }; });
   const sb = document.getElementById('sb'), sc = document.getElementById('scrim');
   const tog = (o) => { sb.classList.toggle('open', o); sc.classList.toggle('open', o); };
   document.getElementById('burger').onclick = () => tog(true); sc.onclick = () => tog(false); sb.onclick = (e) => e.target.closest('a') && tog(false);

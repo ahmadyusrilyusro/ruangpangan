@@ -28,7 +28,12 @@ export default async function (el, { tab } = {}) {
       <div class="hm-eyebrow">${esc(longDate())}</div>
       <h2 class="hm-h1">Selamat Datang, ${esc(name)}!</h2>
       <p class="hm-sub">Siap untuk bertumbuh dan berdampak hari ini?</p></section>
-    ${alumni ? '' : `<section class="card hm-card rise" style="--d:1"><div class="hm-ch"><h3>${icon('calendar')} Agenda Terdekat</h3><a href="#/agenda">Buka halaman Agenda</a></div><div id="hm-agenda"><div class="hm-empty">Memuat dampak…</div></div></section>`}</div>`;
+    ${alumni ? '' : `<section class="card hm-card rise" style="--d:1"><div class="hm-ch"><h3>${icon('calendar')} Agenda Terdekat</h3><a href="#/agenda">Buka halaman Agenda</a></div><div id="hm-agenda"><div class="hm-empty">Memuat dampak…</div></div></section>`}
+    ${alumni ? '' : `<section class="card hm-card rise" style="--d:2"><div class="hm-ch"><h3>${icon('check')} Presensi</h3></div><div class="tabs" id="ps-tabs"><button data-t="aktivitas" class="on">Aktivitas</button><button data-t="sekret">Kesekretariatan</button></div><div id="ps-body" class="nested"></div></section>`}</div>`;
   if (alumni) return;
+  const ps = el.querySelector('#ps-body'); let tok = 0;
+  const showPs = async (t) => { const my = ++tok; el.querySelectorAll('#ps-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); ps.innerHTML = '<div class="hm-empty">Memuat dampak…</div>';
+    try { const m = await import('./presensi.js'); if (my !== tok) return; ps.innerHTML = ''; await (t === 'sekret' ? m.sekret : m.aktivitas)(ps); } catch (e) { if (my === tok) ps.innerHTML = `<div class="card empty"><b>Terjadi kesalahan</b>${esc(e.message)}</div>`; } };
+  el.querySelector('#ps-tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) showPs(b.dataset.t); }; showPs('aktivitas');
   const box = el.querySelector('#hm-agenda'); if (box) { box.innerHTML = ''; await (await import('./calendar.js')).calendarView(box, { hl }); el.querySelector('.hm-row.hl')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
 }

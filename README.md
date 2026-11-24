@@ -51,7 +51,7 @@ Tipografi landing page memakai skala **rasio emas (φ = 1,618)**: 16 → 25,9 �
 
 ## Modul (sidebar)
 
-- **Homepage** (sambutan setelah login): sapaan "Selamat Datang, [Nama]!" dan kalender agenda (kartu Akses Cepat dan Dashboard sudah dihapus). Presensi ada di grup Presensi tepat di bawah Homepage.
+- **Homepage** (sambutan setelah login): sapaan "Selamat Datang, [Nama]!" dan kalender agenda (kartu Akses Cepat dan Dashboard sudah dihapus). Presensi (tab Aktivitas dan Kesekretariatan) ada di Homepage di bawah kalender.
 - **Sidebar** disusun dalam grup (lihat "Struktur menu" di bawah): Papan IMPACTS, Berdampak (Project, Partnership), dan Bertumbuh (Event, Struktur Organisasi & Alumni, Personalia, Publikasi dan Dokumentasi).
 - **Bertumbuh:** Struktur Organisasi (tab Yayasan Harmoni Dampak Lestari Indonesia · Ruang Pangan [filter kepengurusan; satu kotak per orang dengan foto, nama, jabatan President/Vice President/Team Leader/Team Member]; data awal dari bagan resmi) · Direktori Prosedur · Direktori Event (tab Event · Jadwal Kegiatan) · Direktori Alumni.
 - **Profil dan Pengaturan:** Profil (akun, kata sandi) · Pengaturan (pengguna, aplikasi, capaian historis, jejak audit; khusus admin).
@@ -107,7 +107,7 @@ test/    api.test.js
 - **Kepengurusan** (dulu "angkatan"): Identitas memuat Nomor ID serta Kepengurusan Awal Bergabung dan Saat Ini Aktif (urut Perdana, Bhavana, Naladhipa, Mahavira, Ghamakarta, Saivara, Aksanara). Section Peran otomatis membuat satu subsection "Kepengurusan <nama>" untuk setiap kepengurusan dari awal sampai aktif; tiap subsection wajib diisi (organisasi, department, posisi, team sesuai aturan). Sebutan posisi memakai kepengurusan aktif. Data lama dinaikkan otomatis saat dibaca.
 
 ## Struktur menu (sidebar)
-- **Homepage** (sapaan + kalender) dan grup **Presensi** (Aktivitas, Kesekretariatan).
+- **Homepage**: sapaan, kalender, dan Presensi (Aktivitas, Kesekretariatan). Grup sidebar tertutup secara bawaan; yang dibuka pengguna diingat di perangkat itu.
 - **Papan IMPACTS**: dikunci sementara. Halaman tampil buram dengan tulisan "Sedang maintenance" dan ikon palu (`public/js/maintenance.js`); halaman asli ada di `public/js/impacts.js` dan tinggal dikembalikan di `PAGES` (main.js).
 - **Berdampak → Project**: Food Rescue (Aktivitas, Riwayat) · Food Drive (Terima, Manajemen Stok, Distribusi, Riwayat) · Food Sustainability & Campaign (Food Creative Campaign, Food Back to Nature, Gleaning, Riwayat).
 - **Berdampak → Partnership**: Direktori Mitra (jenis-jenis mitra) · Tetamu (Delegasi, Pemateri, Riwayat) · Kemitraan (Aktivitas, Akademik, Media, Riwayat) · Pendanaan (Pengajuan Sponsorship, Program Pendanaan & Inkubasi, Penggalangan Dana, Riwayat).
