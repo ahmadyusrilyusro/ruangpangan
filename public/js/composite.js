@@ -31,7 +31,7 @@ export const dokumen = composite({ base: 'dokumen', title: 'Direktori Dokumen da
   tabs: [{ id: 'dokumen', label: 'Dokumen', load: dirPage('prosedur', 'Prosedur operasional (SOP), perjanjian, proposal, laporan, dan dokumen kerja lainnya.') }, { id: 'aset', label: 'Aset', load: dirPage('aset', 'Inventaris aset dan perlengkapan milik Ruang Pangan.') }] });
 /* Agenda: project, event, dan jadwal kegiatan. Tidak ada di sidebar; dibuka dari Homepage. */
 export const agenda = composite({ base: 'agenda', title: 'Agenda', sub: 'Project, event, dan jadwal kegiatan Ruang Pangan.',
-  tabs: [{ id: 'project', label: 'Project', load: dirPage('project', 'Daftar project dan program yang dijalankan. Project yang berjalan atau selesai otomatis menambah capaian di Dashboard.') }, { id: 'event', label: 'Event', load: dirPage('event', 'Event internal, eksternal, dan kolaborasi.') }, { id: 'jadwal', label: 'Jadwal Kegiatan', load: dirPage('jadwal', 'Penjadwalan kegiatan Ruang Pangan.') }] });
+  tabs: [{ id: 'kalender', label: 'Kalender', load: () => import('./calendar.js') }, { id: 'project', label: 'Project', load: dirPage('project', 'Daftar project dan program yang dijalankan. Project yang berjalan atau selesai otomatis menambah capaian di Dashboard.') }, { id: 'event', label: 'Event', load: dirPage('event', 'Event internal, eksternal, dan kolaborasi.') }, { id: 'jadwal', label: 'Jadwal Kegiatan', load: dirPage('jadwal', 'Penjadwalan kegiatan Ruang Pangan.') }] });
 /* Food Rescue dan Food Drive (Terima, Distribusi): masing-masing dua halaman, Aktivitas dan Riwayat */
 const fr = (kind) => ({ aktivitas: () => import('./foodrescue.js').then((m) => ({ default: m.aktivitas(kind) })), riwayat: () => import('./foodrescue.js').then((m) => ({ default: m.riwayat(kind) })) });
 const frTabs = (kind) => [{ id: 'aktivitas', label: 'Aktivitas', load: fr(kind).aktivitas }, { id: 'riwayat', label: 'Riwayat', load: fr(kind).riwayat }];
@@ -39,3 +39,14 @@ export const foodrescue = composite({ base: 'foodrescue', title: 'Food Rescue', 
 export const terima = composite({ base: 'terima', title: 'Food Drive – Terima', sub: 'Laporan penerimaan donasi pangan dari donatur. Hasilnya menjadi stok di Manajemen Stok.', tabs: frTabs('terima') });
 export const distribusi = composite({ base: 'distribusi', title: 'Food Drive – Distribusi', sub: 'Laporan pembagian donasi dari stok ke penerima manfaat. Varian donasi mengikuti Manajemen Stok.', tabs: frTabs('distribusi') });
 export const kelola = soon('Food Drive – Kelola', 'Pengelolaan donasi (opsional) sebelum didistribusikan.');
+
+/* Kegiatan umum: Delegasi & Pemateri, Kemitraan, Pendanaan, Event. Masing-masing dua tab: Aktivitas dan Riwayat */
+const kg = (base, title, sub) => composite({ base, title, sub, tabs: [{ id: 'aktivitas', label: 'Aktivitas', load: () => import('./kegiatan.js').then((m) => ({ default: m.aktivitas(base, title) })) }, { id: 'riwayat', label: 'Riwayat', load: () => import('./kegiatan.js').then((m) => ({ default: m.riwayat(base, title) })) }] });
+export const delegasi = kg('delegasi', 'Delegasi & Pemateri', 'Penugasan delegasi dan pemateri Ruang Pangan pada acara pihak lain. Satu laporan per aktivitas.');
+export const kemitraan_aktivitas = kg('kemitraan_aktivitas', 'Kemitraan – Aktivitas', 'Aktivitas bersama mitra. Satu laporan per aktivitas.');
+export const kemitraan_akademik = kg('kemitraan_akademik', 'Kemitraan – Akademik dan Penelitian', 'Kegiatan kemitraan dengan perguruan tinggi dan lembaga penelitian.');
+export const kemitraan_media = kg('kemitraan_media', 'Kemitraan – Media', 'Kegiatan kemitraan dengan media dan publikasi.');
+export const pendanaan_pengajuan = kg('pendanaan_pengajuan', 'Pendanaan – Pengajuan Kerjasama', 'Aktivitas pengajuan kerjasama pendanaan.');
+export const pendanaan_program = kg('pendanaan_program', 'Pendanaan – Program Pendanaan dan Inkubasi', 'Aktivitas program pendanaan dan inkubasi.');
+export const pendanaan_galang = kg('pendanaan_galang', 'Pendanaan – Penggalangan Dana', 'Aktivitas penggalangan dana.');
+export const event_internal = kg('event_internal', 'Ruang Pangan Event', 'Kegiatan internal untuk mempererat kebersamaan (bukan program dampak): Open Recruitment, Welcoming Party, One Fine Day, Farewell Party, dan lainnya.');

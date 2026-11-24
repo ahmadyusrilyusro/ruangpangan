@@ -34,6 +34,7 @@ const DDL = [
   /* Food Drive: satu skema dipakai tiga jenis laporan (kind): rescue, terima, distribusi. Project punya program: rescue / drive. */
   "ALTER TABLE fr_projects ADD COLUMN IF NOT EXISTS program TEXT NOT NULL DEFAULT 'rescue'",
   "ALTER TABLE fr_agendas ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'rescue'",
+  "ALTER TABLE fr_agendas ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'langsung'",
   "ALTER TABLE fr_activities ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'rescue'",
   'ALTER TABLE fr_activities ALTER COLUMN photo_group DROP NOT NULL',
   'CREATE INDEX IF NOT EXISTS ix_fr_act_kind ON fr_activities(kind, act_date)',
@@ -271,7 +272,7 @@ const parseAg = (x) => ({ ...x, heroes: JSON.parse(x.heroes || '[]') });
 /* aktivitas terbuka (belum dilaporkan) yang menugaskan pengguna ini: untuk notifikasi akun */
 async function myAgendas(user) {
   const al = await aliases(user);
-  return (await q('SELECT g.id,g.kind,g.agenda_date,g.coordinator,g.heroes,p.name project_name FROM fr_agendas g JOIN fr_projects p ON p.id=g.project_id WHERE g.status=? ORDER BY g.agenda_date, g.id', 'Direncanakan')).map(parseAg).filter((g) => assignedTo(g, al))
+  return (await q('SELECT g.id,g.kind,g.agenda_date,g.coordinator,g.heroes,p.name project_name FROM fr_agendas g JOIN fr_projects p ON p.id=g.project_id WHERE g.status=? AND g.mode=? ORDER BY g.agenda_date, g.id', 'Direncanakan', 'langsung')).map(parseAg).filter((g) => assignedTo(g, al))
     .map((g) => ({ id: g.id, kind: g.kind, agenda_date: g.agenda_date, project_name: g.project_name, role: al.has(g.coordinator) ? 'Koordinator' : 'Food Hero' }));
 }
 
@@ -289,21 +290,22 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
   async function agInput(b, kind) {
     const p = await q1('SELECT id FROM fr_projects WHERE id=? AND active=1 AND program=?', b.project_id, programOf(kind)); if (!p) throw bad(`Pilih project ${kind === 'rescue' ? 'Food Rescue' : 'Food Drive'}`);
     const coordinator = need(b.coordinator, 'Koordinator', 100); if (!(await people(false)).includes(coordinator)) throw bad('Koordinator harus anggota aktif Struktur Organisasi Ruang Pangan terkini');
-    return { date: dateOnly(b.agenda_date, 'Tanggal agenda', true), project_id: p.id, coordinator, heroes: pick(b.heroes, await people(true), 'Food Heroes', { min: 1 }) };
+    return { mode: kind === 'distribusi' ? oneOf(str(b.mode) || 'langsung', ['langsung', 'konfirmatif'], 'Jenis penugasan') : 'langsung', date: dateOnly(b.agenda_date, 'Tanggal agenda', true), project_id: p.id, coordinator, heroes: pick(b.heroes, await people(true), 'Food Heroes', { min: 1 }) };
   }
   r.get('/fr/agendas', async (req, res) => {
     const st = req.query.status === 'Selesai' ? 'Selesai' : 'Direncanakan'; const al = await aliases(req.user); const kind = req.query.kind === 'all' ? null : KINDS.includes(req.query.kind) ? req.query.kind : 'rescue'; // 'all' = semua jenis (untuk Homepage)
     const rows = (await q(`${agSel} WHERE g.status=? ${kind ? 'AND g.kind=?' : ''} ORDER BY g.agenda_date ${st === 'Selesai' ? 'DESC' : ''}, g.id`, st, ...(kind ? [kind] : []))).map(agRow).map((g) => { const mine = assignedTo(g, al); return { ...g, mine, need_confirm: !mine && req.user.role !== 'admin' }; });
-    res.json({ rows, can_manage: canManage(req.user) });
+    res.json({ rows: await require('./konfirmasi').attach('fr', rows, req.user), can_manage: canManage(req.user) });
   });
   r.post('/fr/agendas', MANAGE, idem, async (req, res) => {
     const kind = oneOf(str(req.body.kind) || 'rescue', KINDS, 'Jenis aktivitas'); const d = await agInput(req.body, kind); const t = nowStr();
-    const id = (await run('INSERT INTO fr_agendas(code,agenda_date,project_id,coordinator,heroes,kind,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)', await nextCode({ rescue: 'FRG', terima: 'FDG-T', distribusi: 'FDG-D' }[kind], d.date.slice(0, 4)), d.date, d.project_id, d.coordinator, JSON.stringify(d.heroes), kind, req.user.id, t, t)).lastInsertRowid;
+    const id = (await run('INSERT INTO fr_agendas(code,agenda_date,project_id,coordinator,heroes,kind,mode,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)', await nextCode({ rescue: 'FRG', terima: 'FDG-T', distribusi: 'FDG-D' }[kind], d.date.slice(0, 4)), d.date, d.project_id, d.coordinator, JSON.stringify(d.heroes), kind, d.mode, req.user.id, t, t)).lastInsertRowid;
+    if (d.mode === 'konfirmatif') { const pn = await q1('SELECT name FROM fr_projects WHERE id=?', d.project_id); await require('./push').notifyAksanara({ title: 'Konfirmasi kehadiran', body: `Food Drive – Distribusi · ${pn.name} · ${d.date.split('-').reverse().join('/')}. Hadir atau tidak?`, url: '/#/distribusi', tag: 'fr-' + id }); }
     await audit(req.user, 'TAMBAH', 'agenda food rescue', id, `${d.date} · ${d.coordinator}`, req.ip); res.status(201).json(agRow(await q1(`${agSel} WHERE g.id=?`, id)));
   });
   r.put('/fr/agendas/:id', MANAGE, async (req, res) => {
     const cur = await q1('SELECT id,status,kind FROM fr_agendas WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Agenda tidak ditemukan'); if (cur.status !== 'Direncanakan') throw bad('Agenda yang sudah dilaporkan tidak dapat diubah');
-    const d = await agInput(req.body, cur.kind); await run('UPDATE fr_agendas SET agenda_date=?,project_id=?,coordinator=?,heroes=?,updated_at=? WHERE id=?', d.date, d.project_id, d.coordinator, JSON.stringify(d.heroes), nowStr(), cur.id);
+    const d = await agInput(req.body, cur.kind); await run('UPDATE fr_agendas SET mode=?,agenda_date=?,project_id=?,coordinator=?,heroes=?,updated_at=? WHERE id=?', d.mode, d.date, d.project_id, d.coordinator, JSON.stringify(d.heroes), nowStr(), cur.id);
     await audit(req.user, 'UBAH', 'agenda food rescue', cur.id, `${d.date} · ${d.coordinator}`, req.ip); res.json(agRow(await q1(`${agSel} WHERE g.id=?`, cur.id)));
   });
   r.delete('/fr/agendas/:id', MANAGE, async (req, res) => {
@@ -379,4 +381,6 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
 module.exports.MAX_PHOTO = MAX_PHOTO;
 module.exports.myAgendas = myAgendas;
 module.exports.aliases = aliases;
+module.exports.people = people;
+module.exports.canManage = canManage;
 module.exports.narasi = narasi;

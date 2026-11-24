@@ -1,7 +1,7 @@
 'use strict';
 const os = require('os'), fs = require('fs'), path = require('path');
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-'));
-process.env.ADMIN_PASSWORD = 'rahasia123'; process.env.SEED_SAMPLE_AGENDA = '0'; // dua agenda contoh diuji terpisah
+process.env.ADMIN_PASSWORD = 'rahasia123'; process.env.PROFILE_LOCK = 'off'; process.env.SEED_SAMPLE_AGENDA = '0'; // dua agenda contoh diuji terpisah; kunci profil 100% hanya dinyalakan di tesnya sendiri
 const test = require('node:test'); const assert = require('node:assert');
 const app = require('../server/index.js');
 let base, cookie = '';
@@ -92,7 +92,7 @@ test('kewenangan: alumni hanya menu terbatas, reguler tanpa tambah mitra/agenda,
   // alumni: hanya Homepage, Struktur Organisasi, Direktori Alumni, Profil
   await call('POST', '/api/auth/login', { username: 'alumni1', password: 'password1' });
   for (const u of ['/api/dashboard', '/api/partners', '/api/beneficiaries', '/api/foods', '/api/incoming', '/api/distributions', '/api/stock', '/api/reports/rekap', '/api/dir/project', '/api/dir/event', '/api/dir/jadwal', '/api/dir/prosedur', '/api/dir/aset', '/api/notifications', '/api/audit', '/api/users']) assert.equal((await call('GET', u)).status, 403, u);
-  for (const u of ['/api/dir/struktur?all=1', '/api/dir/meta', '/api/profile', '/api/wilayah', '/api/alumni/akses', '/api/auth/me']) assert.equal((await call('GET', u)).status, 200, u);
+  for (const u of ['/api/dir/struktur?all=1', '/api/dir/meta', '/api/profile', '/api/wilayah', '/api/auth/me']) assert.equal((await call('GET', u)).status, 200, u);
   const lk = (await call('GET', '/api/lookups')).body; assert.deepEqual([lk.partners, lk.foods, lk.beneficiaries, lk.staff], [[], [], [], []], 'lookups alumni kosong'); assert.ok(lk.constants);
   assert.equal((await call('POST', '/api/dir/struktur', { name: 'X', position: 'Y', org: 'Yayasan' })).status, 403);
   // reguler: semua menu dibaca, mencatat terima & distribusi, tetapi tidak menambah mitra/agenda
@@ -520,16 +520,21 @@ test('peran RP terakhir: President memakai format "President Ruang Pangan <kepen
   assert.equal((await call('GET', '/api/alumni/HDLRP2527')).body.peran_rp, 'President Ruang Pangan Bhavana');
 });
 
-test('Direktori Alumni terkunci sampai profil 100% (admin dikecualikan)', async () => {
-  await call('POST', '/api/auth/login', { username: 'devipermatasari', password: 'bertumbuh' });
-  const g = (await call('GET', '/api/alumni/akses')).body; assert.equal(g.locked, true); assert.ok(g.kosong > 20); assert.ok(g.contoh.length > 0 && g.contoh.includes('Foto formal'));
-  const r = await call('GET', '/api/alumni'); assert.equal(r.status, 403); assert.equal(r.body.locked, true); assert.ok(!JSON.stringify(r.body).includes('HDLRP'), 'tidak ada data anggota yang bocor');
-  assert.equal((await call('GET', '/api/alumni/HDLRP2001')).status, 403);
-  await call('POST', '/api/auth/login', { username: 'nazilaazzahra', password: 'bertumbuh' });
-  assert.equal((await call('GET', '/api/profile')).body.title.length > 0, true); assert.equal((await call('GET', '/api/alumni/akses')).body.locked, false, 'profil lengkap = terbuka'); assert.equal((await call('GET', '/api/alumni')).status, 200);
-  assert.equal((await call('PUT', '/api/profile', { ...(await fullBody()), social: { email: '', linkedin: '', instagram: '' } })).status, 400);
-  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
-  assert.equal((await call('GET', '/api/alumni/akses')).body.locked, false, 'admin selalu bisa'); assert.equal((await call('GET', '/api/alumni')).status, 200);
+test('kunci profil penuh: profil belum 100% hanya dapat membuka Profil (admin dikecualikan)', async () => {
+  process.env.PROFILE_LOCK = 'on';
+  try {
+    await call('POST', '/api/auth/login', { username: 'devipermatasari', password: 'bertumbuh' });
+    const me = (await call('GET', '/api/auth/me')).body; assert.ok(me.profile_lock && me.profile_lock.kosong > 20); assert.ok(me.profile_lock.contoh.includes('Foto formal'));
+    for (const u of ['/api/alumni', '/api/alumni/HDLRP2001', '/api/impacts', '/api/partners', '/api/stock', '/api/notifications', '/api/lookups', '/api/fr/agendas', '/api/kg/agendas?grp=delegasi', '/api/presensi/aktivitas']) { const r = await call('GET', u); assert.equal(r.status, 403, u); assert.equal(r.body.locked, true, u); assert.ok(!JSON.stringify(r.body).includes('HDLRP'), 'tidak ada data bocor'); }
+    assert.equal((await call('POST', '/api/ag/respond', { src: 'kg', agenda_id: 1, answer: 'Hadir' })).status, 403); // konfirmasi juga terkunci
+    for (const u of ['/api/profile', '/api/wilayah', '/api/auth/me']) assert.equal((await call('GET', u)).status, 200, u); // hanya Profil dan akunnya
+    await call('POST', '/api/auth/login', { username: 'nazilaazzahra', password: 'bertumbuh' });
+    assert.equal((await call('GET', '/api/auth/me')).body.profile_lock, null, 'profil lengkap = tidak terkunci');
+    assert.equal((await call('GET', '/api/alumni')).status, 200); assert.equal((await call('GET', '/api/partners')).status, 200); assert.equal((await call('GET', '/api/impacts')).status, 200);
+    assert.equal((await call('PUT', '/api/profile', { ...(await fullBody()), social: { email: '', linkedin: '', instagram: '' } })).status, 400);
+    await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+    assert.equal((await call('GET', '/api/auth/me')).body.profile_lock, null, 'admin selalu bisa'); assert.equal((await call('GET', '/api/alumni')).status, 200);
+  } finally { process.env.PROFILE_LOCK = 'off'; }
 });
 
 test('akun untuk seluruh alumni + masuk memakai Nomor ID RP', async () => {
@@ -808,9 +813,177 @@ test('papan IMPACTS: poin dari laporan, kuartal, pengaturan poin, dan gerbang pr
   const vals = Object.fromEntries(set.vars.map((v) => [v.key, v.value])); assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, collab_koordinator: 'abc' } })).status, 400);
   assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, collab_koordinator: 20 } })).status, 200); assert.equal(row(await board(), X).C, (row(b1, X).C / 8) * 20); // poin koordinator mengikuti pengaturan
   await call('PUT', '/api/impacts/settings', { values: vals });
-  // gerbang: profil belum 100% tidak dapat membuka papan; admin dapat
+  // pengaturan poin hanya untuk admin
   assert.equal((await call('POST', '/api/users', { name: 'Anggota Uji Impacts', username: 'ujiimpacts', password: 'sandi12345', role: 'reguler' })).status, 201);
   const adminCookie = cookie; cookie = ''; await call('POST', '/api/auth/login', { username: 'ujiimpacts', password: 'sandi12345' });
-  const g = await call('GET', '/api/impacts'); assert.equal(g.status, 403); assert.equal(g.body.locked, true); assert.equal((await call('GET', '/api/impacts/akses')).body.locked, true); assert.equal((await call('GET', '/api/impacts/settings')).status, 403);
-  cookie = adminCookie; assert.equal((await call('GET', '/api/impacts/akses')).body.locked, false);
+  assert.equal((await call('GET', '/api/impacts/settings')).status, 403); assert.equal((await call('GET', '/api/impacts')).status, 200);
+  cookie = adminCookie;
+});
+
+test('Kegiatan umum: penugasan, laporan kehadiran, riwayat', async () => {
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const cfg = (await call('GET', '/api/kg/config')).body; assert.equal(cfg.can_manage, true); assert.ok(cfg.koordinator.length >= 1);
+  const mk = (o = {}) => call('POST', '/api/kg/agendas', { grp: 'event_internal', title: 'Welcoming Party', act_date: '2026-12-05', coordinator: cfg.koordinator[0], members: cfg.people.slice(0, 2), ...o });
+  assert.equal((await mk({ grp: 'ngawur' })).status, 400); assert.equal((await mk({ coordinator: 'Bukan Anggota' })).status, 400); assert.equal((await mk({ title: '' })).status, 400);
+  const a = await mk(); assert.equal(a.status, 201); assert.match(a.body.code, /^EVT-2026-/);
+  assert.equal((await call('GET', '/api/kg/agendas?grp=event_internal')).body.rows.some((g) => g.id === a.body.id), true);
+  assert.equal((await call('GET', '/api/kg/agendas?grp=delegasi')).body.rows.length, 0);
+  assert.equal((await call('PUT', `/api/kg/agendas/${a.body.id}`, { title: 'Welcoming Party 2', act_date: '2026-12-06', coordinator: cfg.koordinator[0], members: [] })).status, 200);
+  assert.equal((await call('POST', `/api/kg/agendas/${a.body.id}/report`, { hadir: [], note: 'x' })).status, 400);
+  assert.equal((await call('POST', `/api/kg/agendas/${a.body.id}/report`, { hadir: [cfg.koordinator[0]], note: 'x' })).status, 403); // admin yang bukan koordinator/regu tidak boleh melapor
+  const hari = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); const adminC = cookie;
+  assert.equal((await call('POST', '/api/users', { name: cfg.koordinator[0], username: 'koordkg', password: 'sandi12345', role: 'reguler' })).status, 201);
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'koordkg', password: 'sandi12345' });
+  assert.equal((await call('POST', `/api/kg/agendas/${a.body.id}/report`, { hadir: [cfg.koordinator[0]], note: 'x' })).status, 400); // belum tanggalnya
+  const row0 = (await call('GET', '/api/kg/agendas?grp=event_internal')).body.rows.find((g) => g.id === a.body.id); assert.equal(row0.can_report, false);
+  cookie = adminC; assert.equal((await call('PUT', `/api/kg/agendas/${a.body.id}`, { title: 'Welcoming Party 2', act_date: hari, coordinator: cfg.koordinator[0], members: [] })).status, 200);
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'koordkg', password: 'sandi12345' });
+  assert.equal((await call('GET', '/api/kg/agendas?grp=event_internal')).body.rows.find((g) => g.id === a.body.id).can_report, true);
+  const rep = await call('POST', `/api/kg/agendas/${a.body.id}/report`, { hadir: [cfg.koordinator[0], cfg.people.find((n) => n !== cfg.koordinator[0])], note: 'Acara lancar', photos: [] }); assert.equal(rep.status, 201);
+  cookie = adminC;
+  assert.equal((await call('POST', `/api/kg/agendas/${a.body.id}/report`, { hadir: [cfg.koordinator[0]], note: 'lagi' })).status, 400);
+  assert.equal((await call('GET', '/api/kg/agendas?grp=event_internal')).body.rows.some((g) => g.id === a.body.id), false);
+  const h = (await call('GET', '/api/kg/activities?grp=event_internal')).body; assert.equal(h.total >= 1, true);
+  const d = (await call('GET', `/api/kg/activities/${a.body.id}`)).body; assert.equal(d.kehadiran.hadir.includes(cfg.koordinator[0]), true); assert.equal(d.kehadiran.tambahan.length, 1);
+  assert.equal((await call('DELETE', `/api/kg/activities/${a.body.id}`)).status, 200);
+});
+
+test('Jenis penugasan: langsung/konfirmatif dan jawaban kehadiran', async () => {
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const cfg = (await call('GET', '/api/kg/config?grp=delegasi')).body; assert.deepEqual(cfg.modes, ['langsung', 'konfirmatif']);
+  const mk = (o) => call('POST', '/api/kg/agendas', { title: 'X', act_date: '2026-12-10', coordinator: cfg.koordinator[0], members: [], ...o });
+  assert.equal((await mk({ grp: 'event_internal', mode: 'langsung' })).status, 400); assert.equal((await mk({ grp: 'kemitraan_media', mode: 'konfirmatif' })).status, 400);
+  assert.equal((await mk({ grp: 'kemitraan_media' })).body.mode, 'langsung'); assert.equal((await mk({ grp: 'event_internal' })).body.mode, 'konfirmatif');
+  const d = await mk({ grp: 'delegasi', mode: 'konfirmatif' }); assert.equal(d.status, 201);
+  const row = (await call('GET', '/api/kg/agendas?grp=delegasi')).body.rows.find((g) => g.id === d.body.id); assert.ok(row.resp); assert.equal(row.resp.belum.length >= 1, true);
+  const res = await call('POST', '/api/ag/respond', { src: 'kg', agenda_id: d.body.id, answer: 'Tidak hadir' }); assert.equal(res.status === 400 || res.status === 403, true); // tanpa catatan / bukan Aksanara
+  const pend = (await call('GET', '/api/notifications')).body.agenda; assert.ok(Array.isArray(pend));
+  // admin menghapus jawaban konfirmasi seorang anggota
+  const DB = require('../server/db'); const who = cfg.people[0];
+  await DB.run("INSERT INTO ag_responses(src,agenda_id,name,answer,note,answered_at) VALUES('kg',?,?,'Hadir','','2026-11-20T08:00:00')", d.body.id, who);
+  const had = (id) => call('GET', '/api/kg/agendas?grp=delegasi').then((r) => r.body.rows.find((g) => g.id === id).resp);
+  assert.ok((await had(d.body.id)).hadir.includes(who));
+  assert.equal((await call('POST', '/api/ag/respond/hapus', { src: 'kg', agenda_id: d.body.id, name: 'Bukan Anggota' })).status, 404);
+  assert.equal((await call('POST', '/api/ag/respond/hapus', { src: 'kg', agenda_id: d.body.id, name: who })).status, 200);
+  const after = await had(d.body.id); assert.ok(!after.hadir.includes(who) && after.belum.includes(who));
+  // urutan konfirmasi: jawaban pertama lebih dulu; belum menjawab dikelompokkan per department (President dulu, lalu urutan struktur)
+  const [n1, n2] = [cfg.people[1], cfg.people[2]];
+  await DB.run("INSERT INTO ag_responses(src,agenda_id,name,answer,note,answered_at,first_answered_at) VALUES('kg',?,?,'Hadir','','2026-11-21T10:00:00','2026-11-21T10:00:00')", d.body.id, n1);
+  await DB.run("INSERT INTO ag_responses(src,agenda_id,name,answer,note,answered_at,first_answered_at) VALUES('kg',?,?,'Hadir','','2026-11-22T10:00:00','2026-11-20T09:00:00')", d.body.id, n2); // menjawab pertama lebih awal, lalu mengubah jawabannya
+  const ord = await had(d.body.id); assert.ok(ord.hadir.indexOf(n2) < ord.hadir.indexOf(n1), 'urut menurut jawaban pertama');
+  const dn = ord.belum_grup.map((g) => g.dept); assert.equal(dn[0], 'President'); const O = ['Governance & Strategy', 'Social Impact', 'Public Relation', 'Media & Creative', 'Talent Management'];
+  assert.deepEqual(dn.filter((x) => O.includes(x)), O.filter((x) => dn.includes(x)), 'urutan department mengikuti struktur'); assert.equal(ord.belum_grup.reduce((s, g) => s + g.names.length, 0), ord.belum.length);
+  assert.equal((await call('POST', '/api/auth/login', { username: 'ujiimpacts', password: 'sandi12345' })).status, 200); assert.equal((await call('POST', '/api/ag/respond/hapus', { src: 'kg', agenda_id: d.body.id, name: who })).status, 403); // hanya admin
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+});
+
+test('Presensi: sekret (GPS, sekali sehari), QR aktivitas, satu HP satu akun', async () => {
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' }); const adm = cookie;
+  const login = async (username) => { cookie = ''; await call('POST', '/api/auth/login', { username, password: 'sandi12345' }); return cookie; };
+  const mkUser = async (username, role = 'reguler') => { assert.equal((await call('POST', '/api/users', { name: 'Uji ' + username, username, password: 'sandi12345', role })).status, 201); };
+  await mkUser('presensia'); await mkUser('presensib'); await mkUser('presensialumni', 'alumni');
+  const ca = await login('presensia'), cb = await login('presensib'), cal = await login('presensialumni');
+  const P = async (m, u, body, ck, dev) => { const r = await fetch(base + '/api/presensi' + u, { method: m, headers: { 'content-type': 'application/json', cookie: ck, ...(dev ? { 'x-device-id': dev } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => ({})) }; };
+  const DEV_A = 'a'.repeat(32), DEV_B = 'b'.repeat(32);
+  // alumni ditolak
+  assert.equal((await P('GET', '/sekret', null, cal)).status, 403);
+  // --- Kesekretariatan ---
+  const near = { lat: -5.4500, lng: 105.2600, akurasi: 20 };
+  assert.match((await P('POST', '/sekret', { ...near, tujuan: 'Rapat tim' }, ca, DEV_A)).body.error, /belum diatur/);
+  assert.equal((await P('PUT', '/config', { lat: -5.45, lng: 105.26, radius_m: 2000 }, ca)).status, 403); // hanya admin
+  assert.equal((await P('PUT', '/config', { lat: -5.45, lng: 105.26, radius_m: 2000 }, adm)).status, 200);
+  assert.equal((await P('POST', '/sekret', { ...near, tujuan: '' }, ca, DEV_A)).status, 400);
+  const far = await P('POST', '/sekret', { lat: -5.40, lng: 105.26, tujuan: 'Rapat tim' }, ca, DEV_A); assert.equal(far.status, 403); assert.match(far.body.error, /radius/); // ±5,5 km
+  const ok = await P('POST', '/sekret', { ...near, tujuan: 'Rapat tim' }, ca, DEV_A); assert.equal(ok.status, 201); assert.match(ok.body.code, /^PSK-\d{4}-\d{4}$/); assert.match(ok.body.jam, /^\d\d:\d\d$/);
+  assert.match((await P('POST', '/sekret', { ...near, tujuan: 'Lagi' }, ca, DEV_A)).body.error, /sekali per hari/);
+  assert.equal((await P('GET', '/sekret', null, ca)).body.hari_ini.tujuan, 'Rapat tim');
+  const dup = await P('POST', '/sekret', { ...near, tujuan: 'Pinjam HP' }, cb, DEV_A); assert.equal(dup.status, 403); assert.match(dup.body.error, /Satu HP/); // HP milik akun lain
+  const second = await P('POST', '/sekret', { ...near, tujuan: 'Coba HP lain' }, ca, 'd'.repeat(32)); assert.equal(second.status, 403); assert.match(second.body.error, /sudah memiliki HP terdaftar/); // satu akun satu HP
+  assert.equal((await P('POST', '/sekret', { ...near, tujuan: 'Piket' }, cb, DEV_B)).status, 201);
+  assert.equal((await P('GET', '/sekret/semua', null, ca)).status, 403); assert.equal((await P('GET', '/sekret/semua', null, adm)).body.rows.length, 2);
+  // --- Aktivitas + QR ---
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+  cookie = adm; const kc = (await call('GET', '/api/kg/config?grp=event_internal')).body;
+  const mk = async (title) => (await call('POST', '/api/kg/agendas', { grp: 'event_internal', title, act_date: today, coordinator: kc.koordinator[0], members: [] })).body.id;
+  const a1 = await mk('Presensi Uji 1'), a2 = await mk('Presensi Uji 2');
+  const list = (await P('GET', '/aktivitas', null, ca)).body; const row = list.rows.find((x) => x.id === a1 && x.src === 'kg'); assert.ok(row); assert.equal(row.can_operate, false); assert.equal(row.sesi, null);
+  assert.equal((await P('POST', `/aktivitas/kg/${a1}/sesi`, { patokan: '23:59' }, ca)).status, 403); // bukan koordinator
+  assert.equal((await P('POST', `/aktivitas/kg/${a1}/sesi`, { patokan: '25:99' }, adm)).status, 400);
+  assert.equal((await P('GET', `/aktivitas/kg/${a1}/qr`, null, adm)).status, 400); // sesi belum dibuka
+  const s1 = await P('POST', `/aktivitas/kg/${a1}/sesi`, { patokan: '23:59' }, adm); assert.equal(s1.status, 200); assert.match(s1.body.code, /^PSA-\d{4}-\d{4}$/);
+  const q1r = (await P('GET', `/aktivitas/kg/${a1}/qr`, null, adm)).body; assert.match(q1r.token, /^RP1\.\d+\.\d+\./); assert.ok(q1r.ms_next > 0 && q1r.ms_next <= 8000);
+  assert.equal((await P('GET', `/aktivitas/kg/${a1}/qr`, null, ca)).status, 403);
+  assert.equal((await P('POST', '/scan', { token: 'ngawur' }, ca, DEV_A)).status, 400);
+  assert.equal((await P('POST', '/scan', { token: q1r.token.slice(0, -2) + 'xx' }, ca, DEV_A)).status, 400); // tanda tangan salah
+  const sc = await P('POST', '/scan', { token: q1r.token }, ca, DEV_A); assert.equal(sc.status, 200); assert.equal(sc.body.status, 'Tepat Waktu'); assert.match(sc.body.jam, /^\d\d:\d\d$/);
+  assert.match((await P('POST', '/scan', { token: q1r.token }, ca, DEV_A)).body.error, /sudah presensi/);
+  assert.equal((await P('POST', '/scan', { token: q1r.token }, cb, DEV_A)).status, 403); // HP yang sama dipakai akun lain
+  assert.equal((await P('POST', `/aktivitas/kg/${a1}/sesi`, { patokan: '23:00' }, adm)).status, 400); // patokan terkunci setelah ada yang presensi
+  assert.equal((await P('POST', `/aktivitas/kg/${a1}/saya`, null, adm, 'c'.repeat(32))).status, 200); // koordinator/admin mencatat dirinya
+  assert.equal((await P('GET', `/aktivitas/kg/${a1}/hadir`, null, adm)).body.rows.length, 2);
+  // terlambat: patokan 00:00
+  await P('POST', `/aktivitas/kg/${a2}/sesi`, { patokan: '00:00' }, adm); const t2 = (await P('GET', `/aktivitas/kg/${a2}/qr`, null, adm)).body.token;
+  const late = await P('POST', '/scan', { token: t2 }, cb, DEV_B); assert.equal(late.status, 200); assert.equal(late.body.status, 'Terlambat');
+  // ditutup
+  assert.equal((await P('POST', `/aktivitas/kg/${a1}/tutup`, {}, adm)).status, 200); assert.equal((await P('GET', `/aktivitas/kg/${a1}/qr`, null, adm)).body.token, null);
+  assert.match((await P('POST', '/scan', { token: q1r.token }, cb, DEV_B)).body.error, /ditutup/);
+  // admin: lepas perangkat, pemegang QR tambahan
+  const dv = (await P('GET', '/admin/devices', null, adm)).body.rows; assert.ok(dv.length >= 3);
+  assert.equal((await P('DELETE', '/admin/devices/' + dv.find((d) => d.name === 'Uji presensia').id, null, adm)).status, 200);
+  assert.equal((await P('GET', '/sekret', null, ca, 'd'.repeat(32))).status, 200); // setelah dilepas admin, HP baru dapat dipakai (presensi hari ini sudah tercatat)
+  const ops = await P('PUT', `/admin/operators/kg/${a2}`, { names: [kc.people[1]] }, adm); assert.equal(ops.status, 200);
+  assert.equal((await P('PUT', `/admin/operators/kg/${a2}`, { names: ['Orang Asing'] }, adm)).status, 400);
+  cookie = adm;
+});
+
+test('Konfigurasi mode per kategori', async () => {
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const m = async (g) => (await call('GET', '/api/kg/config?grp=' + g)).body.modes;
+  assert.deepEqual(await m('event_internal'), ['konfirmatif']); assert.deepEqual(await m('delegasi'), ['langsung', 'konfirmatif']); assert.deepEqual(await m('kemitraan_media'), ['langsung']);
+  assert.deepEqual((await call('GET', '/api/kg/agendas?grp=event_internal')).body.modes, ['konfirmatif']);
+});
+
+test('Kalender Agenda dan kunci jawaban Hadir', async () => {
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const cfg = (await call('GET', '/api/kg/config?grp=event_internal')).body;
+  const a = await call('POST', '/api/kg/agendas', { grp: 'event_internal', title: 'One Fine Day', act_date: '2031-03-15', coordinator: cfg.koordinator[0], members: [] }); assert.equal(a.status, 201);
+  const cal = (await call('GET', '/api/agenda/calendar?month=2031-03')).body; assert.equal(cal.items.some((x) => x.name === 'One Fine Day' && x.date === '2031-03-15'), true);
+  assert.equal((await call('GET', '/api/agenda/calendar?month=2031-04')).body.items.some((x) => x.name === 'One Fine Day'), false);
+  assert.equal((await call('GET', '/api/agenda/calendar?month=ngawur')).status, 200);
+  assert.equal((await call('POST', '/api/users', { name: cfg.koordinator[0], username: 'koordkal', password: 'sandi12345', role: 'reguler' })).status, 201);
+  const adminC = cookie; cookie = ''; assert.equal((await call('POST', '/api/auth/login', { username: 'koordkal', password: 'sandi12345' })).status, 200);
+  {
+    const R = (answer, note) => call('POST', '/api/ag/respond', { src: 'kg', agenda_id: a.body.id, answer, note });
+    assert.equal((await R('Tidak hadir', 'Ada acara')).status, 200); assert.equal((await R('Hadir')).status, 200); assert.equal((await R('Tidak hadir', 'berubah')).status, 400);
+    assert.equal((await call('GET', '/api/kg/agendas?grp=event_internal')).body.rows.find((g) => g.id === a.body.id).my_response.answer, 'Hadir');
+  }
+  cookie = adminC;
+});
+
+test('Kalender bertipe dan Rayakan ulang tahun', async () => {
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const adminC = cookie; const hari = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10), bln = hari.slice(0, 7);
+  const cfg = (await call('GET', '/api/kg/config?grp=event_internal')).body;
+  for (const [grp, title] of [['event_internal', 'Tipe Event'], ['kemitraan_media', 'Tipe Mitra'], ['delegasi', 'Tipe Delegasi']]) assert.equal((await call('POST', '/api/kg/agendas', { grp, title, act_date: hari, coordinator: cfg.koordinator[0], members: [] })).status, 201);
+  const items = (await call('GET', '/api/agenda/calendar?month=' + bln)).body.items; const ty = (n) => items.find((x) => x.name === n)?.type;
+  const ev = items.find((x) => x.name === 'Tipe Event'); assert.equal(typeof ev.coord, 'string'); assert.ok(ev.coord.length > 0); assert.equal('division' in ev, true); assert.equal('position' in ev, false);
+  assert.equal(ty('Tipe Event'), 'event'); assert.equal(ty('Tipe Mitra'), 'partnership'); assert.equal(ty('Tipe Delegasi'), 'partnership');
+  for (const [u, n] of [['ultahA', cfg.koordinator[0]], ['ultahB', 'Anggota Ultah B'], ['ultahC', 'Orang Luar Struktur']]) assert.equal((await call('POST', '/api/users', { name: n, username: u, password: 'sandi12345', role: 'reguler' })).status, 201);
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'ultahA', password: 'sandi12345' });
+  const body = await fullBody(); body.identity.tanggal_lahir = '2000-' + hari.slice(5); body.identity.nama_panggilan = 'Ulta';
+  assert.equal((await call('PUT', '/api/profile', { ...body, draft: true })).status, 200);
+  const cal = (await call('GET', '/api/agenda/calendar?month=' + bln)).body.items.find((x) => x.type === 'birthday' && x.name === 'Ulta'); assert.ok(cal); assert.equal(cal.date, hari); assert.equal(cal.self, true);
+  assert.equal((await call('POST', '/api/ultah/rayakan', { user_id: cal.userId })).status, 400, 'tidak bisa merayakan diri sendiri');
+  assert.equal(typeof cal.full, 'string'); assert.ok(cal.full.length > 0); assert.equal('position' in cal && 'division' in cal, true);
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'ultahC', password: 'sandi12345' });
+  assert.equal((await call('PUT', '/api/profile', { ...body, identity: { ...body.identity, nama_panggilan: 'Luar' }, draft: true })).status, 200);
+  assert.equal((await call('GET', '/api/agenda/calendar?month=' + bln)).body.items.some((x) => x.type === 'birthday' && x.name === 'Luar'), false, 'bukan anggota struktur: tidak dirayakan');
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'ultahB', password: 'sandi12345' });
+  assert.equal((await call('POST', '/api/ultah/rayakan', { user_id: cal.userId })).body.count, 1); assert.equal((await call('POST', '/api/ultah/rayakan', { user_id: cal.userId })).body.count, 1, 'idempoten: sekali per orang per tahun');
+  const c2 = (await call('GET', '/api/agenda/calendar?month=' + bln)).body.items.find((x) => x.type === 'birthday' && x.name === 'Ulta'); assert.equal(c2.wished, true); assert.equal(c2.count, 1); assert.equal('tanggal_lahir' in c2, false);
+  assert.equal((await call('POST', '/api/ultah/rayakan', { user_id: 999999 })).status, 404);
+  assert.equal((await call('DELETE', `/api/ultah/rayakan/${cal.userId}`)).body.count, 0, 'batal merayakan seperti unlike'); assert.equal((await call('POST', '/api/ultah/rayakan', { user_id: cal.userId })).body.count, 1);
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'ultahA', password: 'sandi12345' });
+  assert.equal((await call('GET', '/api/notifications')).body.agenda.some((x) => x.id === 'ultah'), true);
+  cookie = adminC;
 });

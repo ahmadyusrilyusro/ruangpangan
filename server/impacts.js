@@ -5,7 +5,6 @@
 const express = require('express');
 const { q, getSettings, setSetting, audit, todayStr } = require('./db');
 const { HttpError, bad, r3 } = require('./logic');
-const { completeness } = require('./profile'); // dipakai hanya untuk gerbang: profil belum 100% tidak dapat membuka papan (bukan bagian skor)
 const { aliases } = require('./foodrescue');
 
 /* Variabel poin (dapat diubah admin di Pengaturan › Papan IMPACTS). aktif=false: datanya belum tersedia, nilai tetap disimpan untuk nanti. */
@@ -70,9 +69,6 @@ async function board(qid, user) {
 
 module.exports = function impactsRouter() {
   const r = express.Router();
-  const gate = async (req) => (req.user.role === 'admin' ? { complete: true, kosong: 0, contoh: [] } : completeness(req.user));
-  r.get('/impacts/akses', async (req, res) => { const g = await gate(req); res.json({ locked: !g.complete, kosong: g.kosong, contoh: g.contoh }); });
-  r.use('/impacts', async (req, res, next) => { const g = await gate(req); if (g.complete) return next(); res.status(403).json({ error: 'Papan IMPACTS terbuka setelah profil Anda lengkap 100%.', locked: true, kosong: g.kosong }); });
   r.get('/impacts/settings', async (req, res) => {
     if (req.user.role !== 'admin') throw new HttpError(403, 'Hanya untuk administrator');
     const P = await points(); res.json({ vars: VARS.map((v) => ({ ...v, value: P[v.key] })), aspek: ASPEK });

@@ -1,3 +1,4 @@
+import { pushSection } from './push.js';
 import { ROLE, state, api, esc, icon, toast, busy, opts, eyeify, photoUrl, confirmBox, compressImage as compress, MAX_UPLOAD } from './core.js';
 
 const get = (o, path, d = '') => path.split('.').reduce((a, k) => (a == null ? a : a[k]), o) ?? d;
@@ -91,6 +92,7 @@ export default async function (el, { tab } = {}) {
     <div id="pf-hobi-lain" style="margin-top:12px" ${(P.interests?.hobi || []).includes('Lainnya') ? '' : 'hidden'}>${f('Hobi Lainnya (isi sendiri) *', inp('interests.hobi_lain', val('interests.hobi_lain'), { max: 100, ph: 'Tulis hobi Anda' }))}</div>
     <div class="fgrid" style="margin-top:16px">${f('Apakah Memiliki Kendaraan Pribadi? *', `<div class="chips pf-kend">${O.kendaraan.map((k) => `<label class="chip-c"><input type="radio" name="interests.kendaraan" value="${k}" ${val('interests.kendaraan') === k ? 'checked' : ''}><span>${k}</span></label>`).join('')}</div>`, 'full')}${f('Karir Impian *', inp('interests.karir_impian', val('interests.karir_impian'), { max: 100 }))}${f('Kalimat Motivasi *', `<textarea class="in" name="interests.motivasi" maxlength="200" placeholder="Maksimal 200 karakter">${esc(val('interests.motivasi'))}</textarea>`, 'full')}</div>`)}
   <div class="pf-save"><span class="small muted" id="pf-saved">${d.updated_at ? 'Terakhir disimpan ' + esc(d.updated_at.slice(8, 10) + '/' + d.updated_at.slice(5, 7) + '/' + d.updated_at.slice(0, 4) + ' ' + d.updated_at.slice(11, 16)) : 'Belum pernah disimpan'}</span><button class="btn ghost" id="pf-draft" type="button">Simpan Sementara</button><button class="btn" id="pf-ok" type="submit" disabled title="Tersedia setelah semua isian wajib terisi (100%)">Simpan Profil</button></div></form>
+  ${uid ? '' : '<section class="card pf-sec" id="pushsec" style="margin-top:20px"></section>'}
   <section class="card pf-sec" style="margin-top:20px"><h3><span class="pf-l">${icon('shield')}</span>Keamanan: Ganti Kata Sandi</h3><div class="alert err" id="pw-err" hidden></div><div class="fgrid">${f('Kata sandi saat ini', '<input class="in" type="password" id="cp0" autocomplete="current-password">', 'full')}${f('Kata sandi baru (min. 8 karakter)', '<input class="in" type="password" id="cp1" autocomplete="new-password">', 'full')}${f('Ulangi kata sandi baru', '<input class="in" type="password" id="cp2" autocomplete="new-password">', 'full')}</div><button class="btn mt" id="pw-ok" type="button">Simpan Kata Sandi</button></section>`;
 
   const form = el.querySelector('#pf'); const ktp = form.querySelector('[data-addr=ktp]'), dom = form.querySelector('[data-addr=dom]'); const same = form.querySelector('#pf-same');
@@ -253,7 +255,7 @@ export default async function (el, { tab } = {}) {
   const save = (btn, draft) => busy(btn, async () => {
     const err = el.querySelector('#pf-err'); err.hidden = true;
     try { if (orgAda() === 'ya' && readOrgs().some((j) => j._partial)) throw new Error('Tanggal organisasi: pilih bulan dan tahun sekaligus (atau kosongkan keduanya)'); if (readJobs().some((j) => j._partial)) throw new Error('Tanggal pekerjaan: pilih bulan dan tahun sekaligus (atau kosongkan keduanya)'); const r = await api('/profile' + Q, { method: 'PUT', body: { ...collect(), draft } }); if (!uid) { state.user.name = r.account.name; window.dispatchEvent(new CustomEvent('rp-title', { detail: r.title })); } el.querySelector('#pf-sub').textContent = r.title || ROLE[r.account.role]; const nm = uid ? null : document.querySelector('#uc .who b'); if (nm) nm.textContent = r.account.name; el.querySelector('#pf-name').textContent = r.account.name;
-      el.querySelector('#pf-saved').textContent = 'Tersimpan ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }); toast(draft ? 'Progres tersimpan. Lengkapi sisanya lalu tekan Simpan Profil.' : 'Profil tersimpan'); }
+      el.querySelector('#pf-saved').textContent = 'Tersimpan ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }); toast(draft ? 'Progres tersimpan. Lengkapi sisanya lalu tekan Simpan Profil.' : 'Profil tersimpan'); if (!uid) window.dispatchEvent(new Event('rp-profile-changed')); }
     catch (x) { err.hidden = false; err.textContent = x.message; err.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   });
   form.onsubmit = (e) => { e.preventDefault(); save(el.querySelector('#pf-ok'), false); };
@@ -271,12 +273,13 @@ export default async function (el, { tab } = {}) {
       prev.style.opacity = .5;
       try { const blob = await compress(file, kind === 'formal' ? 900 : 1400); const fd = new FormData(); fd.append('file', blob, 'foto.jpg');
         const r = await fetch(`/api/profile/photo/${kind}${Q}`, { method: 'POST', body: fd, credentials: 'same-origin' }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Unggah gagal');
-        photos[kind] = j.file; show(); toast('Foto tersimpan'); } catch (x) { toast(x.message, 'error'); }
+        photos[kind] = j.file; show(); toast('Foto tersimpan'); if (!uid) window.dispatchEvent(new Event('rp-profile-changed')); } catch (x) { toast(x.message, 'error'); }
       prev.style.opacity = 1;
     });
-    del.addEventListener('click', async () => { const ok = await confirmBox({ title: 'Hapus foto?', message: 'Foto ini akan dihapus dari profil Anda.', danger: true, confirmText: 'Hapus' }); if (!ok) return; try { await api(`/profile/photo/${kind}${Q}`, { method: 'DELETE' }); photos[kind] = null; show(); toast('Foto dihapus'); } catch (x) { toast(x.message, 'error'); } });
+    del.addEventListener('click', async () => { const ok = await confirmBox({ title: 'Hapus foto?', message: 'Foto ini akan dihapus dari profil Anda.', danger: true, confirmText: 'Hapus' }); if (!ok) return; try { await api(`/profile/photo/${kind}${Q}`, { method: 'DELETE' }); photos[kind] = null; show(); toast('Foto dihapus'); if (!uid) window.dispatchEvent(new Event('rp-profile-changed')); } catch (x) { toast(x.message, 'error'); } });
   });
 
+  if (!uid) pushSection(el.querySelector('#pushsec'));
   /* ganti kata sandi */
   eyeify(el);
   el.querySelector('#pw-ok').onclick = (ev) => busy(ev.target, async () => {

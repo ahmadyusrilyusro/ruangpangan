@@ -2,9 +2,9 @@ import { landing } from './landing.js';
 import { ROLE, ALUMNI_PAGES, eyeify, state, api, esc, icon, logoSvg, rkLogo, setFavicon, toast, modal, busy, destroyCharts, can, field, lookups } from './core.js';
 
 const SECTIONS = [
-  { title: '', items: [['home', 'Homepage', 'home'], ['dashboard', 'Dashboard', 'grid']] },
-  { title: 'Berdampak', items: [['foodrescue', 'Food Rescue', 'heart'], { group: 'Food Drive', icon: 'food', items: [['terima', 'Terima', 'download', null, 'Food Drive – Terima'], ['stok', 'Manajemen Stok', 'box', null, 'Food Drive – Manajemen Stok'], ['kelola', 'Kelola (segera hadir)', 'file', null, 'Food Drive – Kelola'], ['distribusi', 'Distribusi', 'users', null, 'Food Drive – Distribusi']] }, ['sustainability', 'Food Sustainability & Campaign', 'award'], ['mitra', 'Direktori Mitra', 'briefcase']] },
-  { title: 'Bertumbuh', items: [['impacts', 'Papan IMPACTS', 'trend'], ['dokumen', 'Direktori Dokumen dan Aset', 'file'], ['struktur', 'Struktur Organisasi', 'sitemap'], ['alumni', 'Direktori Alumni', 'award']] },
+  { title: '', items: [['home', 'Homepage', 'home'], ['dashboard', 'Dashboard', 'grid'], { group: 'Presensi', icon: 'check', items: [['presensi_aktivitas', 'Aktivitas', 'calendar', null, 'Presensi – Aktivitas'], ['presensi_sekret', 'Kesekretariatan', 'home', null, 'Presensi – Kesekretariatan']] }] },
+  { title: 'Berdampak', items: [['foodrescue', 'Food Rescue', 'heart'], { group: 'Food Drive', icon: 'food', items: [['terima', 'Terima', 'download', null, 'Food Drive – Terima'], ['stok', 'Manajemen Stok', 'box', null, 'Food Drive – Manajemen Stok'], ['kelola', 'Kelola (segera hadir)', 'file', null, 'Food Drive – Kelola'], ['distribusi', 'Distribusi', 'users', null, 'Food Drive – Distribusi']] }, ['sustainability', 'Food Sustainability & Campaign', 'award'], ['delegasi', 'Delegasi & Pemateri', 'megaphone'], { group: 'Kemitraan', icon: 'users', items: [['kemitraan_aktivitas', 'Kemitraan Aktivitas', 'users', null, 'Kemitraan – Aktivitas'], ['kemitraan_akademik', 'Kemitraan Akademik dan Penelitian', 'file', null, 'Kemitraan – Akademik dan Penelitian'], ['kemitraan_media', 'Kemitraan Media', 'megaphone', null, 'Kemitraan – Media']] }, { group: 'Pendanaan', icon: 'coins', items: [['pendanaan_pengajuan', 'Pengajuan Kerjasama', 'file', null, 'Pendanaan – Pengajuan Kerjasama'], ['pendanaan_program', 'Program Pendanaan dan Inkubasi', 'trend', null, 'Pendanaan – Program Pendanaan dan Inkubasi'], ['pendanaan_galang', 'Penggalangan Dana', 'heart', null, 'Pendanaan – Penggalangan Dana']] }, ['mitra', 'Direktori Mitra', 'briefcase']] },
+  { title: 'Bertumbuh', items: [['impacts', 'Papan IMPACTS', 'trend'], ['event_internal', 'Ruang Pangan Event', 'calendar'], ['dokumen', 'Direktori Dokumen dan Aset', 'file'], ['struktur', 'Struktur Organisasi', 'sitemap'], ['alumni', 'Direktori Alumni', 'award']] },
 ];
 const HIDDEN = [['agenda', 'Agenda', 'calendar'], ['profile', 'Profil', 'user'],  ['settings', 'Pengaturan', 'sliders', 'admin']]; // dibuka dari menu pengguna (kanan atas), tidak ada di sidebar
 const flat = (items) => items.flatMap((i) => (i.group ? i.items : [i]));
@@ -14,9 +14,10 @@ const ALIAS = { penerimaan: ['terima'], laporan: ['kelola'], makanan: ['stok', '
 const dir = (key, sub) => () => import('./directory.js').then((m) => ({ default: m.default(key, sub) }));
 const comp = (k) => () => import('./composite.js').then((m) => ({ default: m[k] }));
 const PAGES = { home: () => import('./home.js'), dashboard: () => import('./dashboard.js'), foodrescue: comp('foodrescue'), sustainability: comp('sustainability'), terima: comp('terima'), kelola: comp('kelola'), stok: () => import('./foodrescue.js').then((m) => ({ default: m.stok })), distribusi: comp('distribusi'),
-  mitra: comp('mitra'), dokumen: comp('dokumen'), agenda: comp('agenda'),
+  mitra: comp('mitra'), delegasi: comp('delegasi'), kemitraan_aktivitas: comp('kemitraan_aktivitas'), kemitraan_akademik: comp('kemitraan_akademik'), kemitraan_media: comp('kemitraan_media'), pendanaan_pengajuan: comp('pendanaan_pengajuan'), pendanaan_program: comp('pendanaan_program'), pendanaan_galang: comp('pendanaan_galang'), event_internal: comp('event_internal'), dokumen: comp('dokumen'), agenda: comp('agenda'),
   profile: () => import('./profile.js'), settings: () => import('./settings.js'),
   struktur: comp('struktur'),
+  presensi_aktivitas: () => import('./presensi.js').then((m) => ({ default: m.aktivitas })), presensi_sekret: () => import('./presensi.js').then((m) => ({ default: m.sekret })),
   alumni: () => import('./alumni.js'), impacts: () => import('./impacts.js') };
 const app = document.getElementById('app');
 const allowedPage = (id) => state.user?.role !== 'alumni' || ALUMNI_PAGES.includes(id);
@@ -49,7 +50,7 @@ function entry() { // belum login: '/' = landing publik, '/login' = kotak login;
 }
 
 async function start() {
-  try { const me = await api('/auth/me'); Object.assign(state, { user: me.user, settings: me.settings, C: me.constants }); }
+  try { const me = await api('/auth/me'); Object.assign(state, { user: me.user, settings: me.settings, C: me.constants, lock: me.profile_lock || null }); }
   catch { return entry(); }
   if (location.pathname !== '/') history.replaceState(null, '', '/' + (location.hash || '#/home'));
   layout(); route(); api('/profile').then((p) => { setAvatar(p.photos.formal); setWho(p.title); }).catch(() => setWho(''));
@@ -70,10 +71,10 @@ function forcePassword() {
 function layout() {
   const u = state.user; const ini = u.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   app.innerHTML = `<div class="shell"><aside class="sidebar" id="sb"><div class="brand">${rkLogo(46)}<div><b>RANGKULAN</b><span>Bertumbuh dan Berdampak</span></div></div>
-    <nav class="nav" aria-label="Navigasi utama">${SECTIONS.map((sec) => { const link = ([id, l, ic, role]) => ((role && role !== u.role) || !allowedPage(id) ? '' : `<a href="#/${id}" data-nav="${id}">${icon(ic)}<span>${l}</span></a>`); const items = sec.items.map((i) => (i.group ? (() => { const kids = i.items.map(link).join(''); return kids ? `<button type="button" class="nav-grp" data-grp="${esc(i.group)}" aria-expanded="true">${icon(i.icon)}<span>${esc(i.group)}</span><i class="caret"></i></button><div class="nav-kids" data-kids="${esc(i.group)}">${kids}</div>` : ''; })() : link(i))).join(''); if (!items) return ''; return `${sec.title ? `<div class="nav-sec">${esc(sec.title)}</div>` : ''}${items}${sec.sub ? `<div class="nav-sub">${esc(sec.sub.title)}</div>${sec.sub.items.map(link).join('')}` : ''}`; }).join('')}</nav>
+    <nav class="nav" aria-label="Navigasi utama">${state.lock ? `<a href="#/profile" data-nav="profile">${icon('user')}<span>Lengkapi Profil</span></a>` : SECTIONS.map((sec) => { const link = ([id, l, ic, role]) => ((role && role !== u.role) || !allowedPage(id) ? '' : `<a href="#/${id}" data-nav="${id}">${icon(ic)}<span>${l}</span></a>`); const items = sec.items.map((i) => (i.group ? (() => { const kids = i.items.map(link).join(''); return kids ? `<button type="button" class="nav-grp" data-grp="${esc(i.group)}" aria-expanded="true">${icon(i.icon)}<span>${esc(i.group)}</span><i class="caret"></i></button><div class="nav-kids" data-kids="${esc(i.group)}">${kids}</div>` : ''; })() : link(i))).join(''); if (!items) return ''; return `${sec.title ? `<div class="nav-sec">${esc(sec.title)}</div>` : ''}${items}${sec.sub ? `<div class="nav-sub">${esc(sec.sub.title)}</div>${sec.sub.items.map(link).join('')}` : ''}`; }).join('')}</nav>
     <div class="side-foot">Yayasan Harmoni Dampak Lestari Indonesia</div></aside><div class="scrim" id="scrim"></div>
     <div class="main"><header class="topbar"><button class="iconbtn burger" id="burger" aria-label="Menu">${icon('menu')}</button><h1 id="title"></h1>
-      <div class="menu-wrap" ${u.role === 'alumni' ? 'hidden' : ''}><button class="iconbtn" id="bell" aria-label="Notifikasi">${icon('bell')}<span class="dot" id="bellc" hidden></span></button><div class="menu" id="bellm" style="min-width:300px"></div></div>
+      <div class="menu-wrap" ${u.role === 'alumni' || state.lock ? 'hidden' : ''}><button class="iconbtn" id="bell" aria-label="Notifikasi">${icon('bell')}<span class="dot" id="bellc" hidden></span></button><div class="menu" id="bellm" style="min-width:300px"></div></div>
       <div class="menu-wrap"><button class="userchip" id="uc"><span class="avatar" id="av">${esc(ini)}</span><span class="who"><b>${esc(u.name)}</b><span id="who-t">&nbsp;</span></span></button>
         <div class="menu" id="um"><div class="mh" id="mh">${esc(u.username)}</div><a href="#/profile">${icon('user')} Profil</a>${u.role === 'admin' ? `<a href="#/settings">${icon('sliders')} Pengaturan</a>` : ''}<button class="mi" id="lo">${icon('logout')} Keluar</button></div></div></header>
       <main class="content" id="view" tabindex="-1"></main></div></div>`;
@@ -89,12 +90,12 @@ function layout() {
 }
 
 async function notifs() {
-  if (state.user?.role === 'alumni') return;
+  if (state.user?.role === 'alumni' || state.lock) return;
   try {
     const n = await api('/notifications'); const ag = n.agenda || []; const c = ag.length + n.expiring.length + n.held.length; const dot = document.getElementById('bellc'); if (!dot) return;
     dot.hidden = !c; dot.textContent = c > 99 ? '99+' : c;
     const f = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`; const today = new Date().toISOString().slice(0, 10);
-    document.getElementById('bellm').innerHTML = `<div class="mh">Notifikasi</div>` + (c ? ag.map((x) => `<a href="#/home/fr-${x.id}"><span style="color:var(--primary,#2B6B5C)">${icon('calendar')}</span><span><b class="small">Anda ditugaskan: ${esc(x.project_name)}</b><br><span class="small muted">${f(x.agenda_date)} · sebagai ${esc(x.role)}</span></span></a>`).join('') + n.expiring.map((x) => `<a href="#/stok"><span style="color:${x.exp_date < today ? 'var(--error)' : 'var(--warn)'}">${icon('alert')}</span><span><b class="small">${esc(x.food_name)}</b><br><span class="small muted">${x.exp_date < today ? 'Kedaluwarsa' : 'Hampir kedaluwarsa'} ${f(x.exp_date)} · ${esc(x.code)}</span></span></a>`).join('') + n.held.map((x) => `<a href="#/stok"><span style="color:var(--warn)">${icon('alert')}</span><span><b class="small">${esc(x.food_name)}</b><br><span class="small muted">Ditahan / belum disetujui · ${esc(x.code)}</span></span></a>`).join('') : '<div class="small muted" style="padding:14px">Tidak ada notifikasi.</div>');
+    document.getElementById('bellm').innerHTML = `<div class="mh">Notifikasi</div>` + (c ? ag.map((x) => `<a href="${x.link || `#/home/fr-${x.id}`}"><span style="color:var(--primary,#2B6B5C)">${icon('calendar')}</span><span><b class="small">${esc(x.label || 'Anda ditugaskan')}: ${esc(x.project_name)}</b><br><span class="small muted">${f(x.agenda_date)} · ${x.label ? '' : 'sebagai '}${esc(x.role)}</span></span></a>`).join('') + n.expiring.map((x) => `<a href="#/stok"><span style="color:${x.exp_date < today ? 'var(--error)' : 'var(--warn)'}">${icon('alert')}</span><span><b class="small">${esc(x.food_name)}</b><br><span class="small muted">${x.exp_date < today ? 'Kedaluwarsa' : 'Hampir kedaluwarsa'} ${f(x.exp_date)} · ${esc(x.code)}</span></span></a>`).join('') + n.held.map((x) => `<a href="#/stok"><span style="color:var(--warn)">${icon('alert')}</span><span><b class="small">${esc(x.food_name)}</b><br><span class="small muted">Ditahan / belum disetujui · ${esc(x.code)}</span></span></a>`).join('') : '<div class="small muted" style="padding:14px">Tidak ada notifikasi.</div>');
   } catch { /* abaikan */ }
 }
 
@@ -105,16 +106,26 @@ window.addEventListener('rp-title', (e) => setWho(e.detail));
 function setAvatar(f) { const a = document.getElementById('av'); if (!a || !state.user) return; const ini = state.user.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase(); a.innerHTML = f ? `<img src="/uploads/${f}" alt="">` : esc(ini); }
 window.addEventListener('rp-avatar', (e) => setAvatar(e.detail));
 
+const lockBanner = () => `<div class="alert warn" id="lock-banner" role="alert"><b>Lengkapi profil Anda hingga 100% untuk membuka menu lain.</b> ${state.lock.kosong ? `Masih ada <b>${state.lock.kosong}</b> isian wajib yang belum terisi${state.lock.contoh?.length ? ` (mis. ${state.lock.contoh.map(esc).join(', ')})` : ''}.` : ''}</div>`;
+/* profil/foto diubah: cek ulang kunci; bila sudah 100%, seluruh menu terbuka */
+window.addEventListener('rp-profile-changed', async () => {
+  if (!state.lock) return;
+  try { const me = await api('/auth/me'); state.lock = me.profile_lock || null; } catch { return; }
+  if (state.lock) { const b = document.getElementById('lock-banner'); if (b) b.outerHTML = lockBanner(); return; }
+  toast('Profil lengkap 100%. Semua menu sudah terbuka.'); layout(); history.replaceState(null, '', '/#/home'); route();
+  api('/profile').then((p) => { setAvatar(p.photos.formal); setWho(p.title); }).catch(() => setWho(''));
+});
 let navToken = 0;
 async function route() {
   if (!state.user) return;
   const seg = location.hash.replace(/^#\//, '').split(/[/?]/); let id = seg[0] || 'home'; let tab = seg[1] || null; if (ALIAS[id]) { [id, tab = tab] = ALIAS[id]; } let def = NAV.find((n) => n[0] === id) || NAV[0]; if ((def[3] && def[3] !== state.user.role) || !allowedPage(def[0])) def = NAV[0];
+  if (state.lock && def[0] !== 'profile') { def = NAV.find((n) => n[0] === 'profile'); id = 'profile'; tab = null; if (location.hash !== '#/profile') history.replaceState(null, '', '/#/profile'); } // kunci profil: hanya halaman Profil
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === def[0]));
   document.querySelectorAll('.nav-kids a.active').forEach((a) => { const b = a.closest('.nav-kids').previousElementSibling; b.setAttribute('aria-expanded', 'true'); a.closest('.nav-kids').hidden = false; });
   const pageTitle = def[4] || def[1]; document.getElementById('title').textContent = pageTitle; document.title = `${pageTitle} – Rangkulan`; setFavicon('/favicon-32x32.png');
   const view = document.getElementById('view'); view.classList.toggle('wide', id === 'struktur'); const tok = ++navToken; destroyCharts();
   view.innerHTML = '<div class="skeleton">Memuat dampak…</div>';
-  try { await lookups(true); const mod = await PAGES[def[0]](); if (tok !== navToken) return; view.innerHTML = ''; await mod.default(view, { tab }); }
+  try { if (!state.lock) await lookups(true); const mod = await PAGES[def[0]](); if (tok !== navToken) return; view.innerHTML = ''; await mod.default(view, { tab }); if (state.lock) view.insertAdjacentHTML('afterbegin', lockBanner()); }
   catch (e) { if (tok === navToken) view.innerHTML = `<div class="card empty"><b>Terjadi kesalahan</b>${esc(e.message)}</div>`; }
   notifs();
 }

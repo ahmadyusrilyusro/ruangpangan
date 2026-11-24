@@ -35,11 +35,9 @@ export default async function (el, { tab } = {}) {
       <div class="hm-eyebrow">${esc(longDate())}</div>
       <h2 class="hm-h1">Selamat Datang, ${esc(name)}!</h2>
       <p class="hm-sub">Siap untuk bertumbuh dan berdampak hari ini?</p></section>
-    ${alumni ? '' : `<section class="card hm-card rise" style="--d:1"><div class="hm-ch"><h3>${icon('calendar')} Agenda Terdekat</h3><a href="#/agenda">Lihat semua agenda</a></div><div id="hm-agenda"><div class="hm-empty">Memuat dampak…</div></div></section>`}
+    ${alumni ? '' : `<section class="card hm-card rise" style="--d:1"><div class="hm-ch"><h3>${icon('calendar')} Agenda Terdekat</h3><a href="#/agenda">Buka halaman Agenda</a></div><div id="hm-agenda"><div class="hm-empty">Memuat dampak…</div></div></section>`}
     <h3 class="hm-h3 rise" style="--d:2">Akses Cepat</h3>
     <div class="hm-cta">${cta.map(([id, t, d, ic], i) => `<a class="hm-cta-c rise" style="--d:${3 + i}" href="#/${id}"><span class="hm-ico">${icon(ic)}</span><span class="hm-ct"><b>${esc(t)}</b><span>${esc(d)}</span></span><span class="hm-go">${icon('chevright')}</span></a>`).join('')}</div></div>`;
   if (alumni) return;
-  const [prj, evt, fr] = await Promise.all([api('/dir/project?all=1').then((r) => r.rows).catch(() => null), api('/dir/event?all=1').then((r) => r.rows).catch(() => null), api('/fr/agendas?kind=all').then((r) => r.rows).catch(() => [])]);
-  const box = el.querySelector('#hm-agenda'); if (box) box.innerHTML = prj === null && evt === null ? empty('Data belum dapat dimuat. Coba muat ulang halaman.') : agendaRows(prj, evt, today, fr, hl);
-  el.querySelector('.hm-row.hl')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const box = el.querySelector('#hm-agenda'); if (box) { box.innerHTML = ''; await (await import('./calendar.js')).calendarView(box, { hl }); el.querySelector('.hm-row.hl')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
 }
