@@ -47,6 +47,8 @@ const DDL = [
   'ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS maps_url TEXT',
   'ALTER TABLE fr_agendas ADD COLUMN IF NOT EXISTS beneficiary_id INTEGER REFERENCES beneficiaries(id)',
   'ALTER TABLE fr_agendas ADD COLUMN IF NOT EXISTS maps_url TEXT',
+  "ALTER TABLE fr_agendas ADD COLUMN IF NOT EXISTS panitia TEXT NOT NULL DEFAULT 'Lunik'",
+  "ALTER TABLE fr_agendas ADD COLUMN IF NOT EXISTS jobs TEXT NOT NULL DEFAULT '{}'",
 ];
 onInit(() => tx(async () => {
   for (const s of DDL) await run(s);
@@ -267,6 +269,7 @@ async function load(id) {
 }
 
 const AKSES = require('./akses');
+const PNT = require('./panitia');
 /* Menambah aktivitas: administrator atau nama yang diberi akses pada menu (Pengaturan > Otorisasi Menu). Mengubah/menghapus: administrator saja. */
 const menuOf = (kind) => (kind === 'terima' || kind === 'distribusi' ? kind : 'foodrescue'); // kunci menu otorisasi
 const ADD_AG = AKSES.ADD((req) => menuOf(req.body?.kind));
@@ -274,7 +277,7 @@ const MANAGE = (req, res, next) => (req.user.role === 'admin' ? next() : res.sta
 /* nama-nama yang menunjuk pengguna ini: nama akun + nama di Struktur Organisasi yang tertaut ke Nomor ID-nya */
 async function aliases(user) { const set = new Set([user.name]); if (user.member_no) for (const r of await q('SELECT name FROM org_members WHERE member_no=?', user.member_no)) set.add(r.name); return set; }
 const assignedTo = (ag, al) => al.has(ag.coordinator) || ag.heroes.some((h) => al.has(h));
-const parseAg = (x) => ({ ...x, heroes: JSON.parse(x.heroes || '[]') });
+const parseAg = (x) => ({ ...x, jobs: JSON.parse(x.jobs || '{}'), heroes: JSON.parse(x.heroes || '[]') });
 /* aktivitas terbuka (belum dilaporkan) yang menugaskan pengguna ini: untuk notifikasi akun */
 async function myAgendas(user) {
   const al = await aliases(user);
@@ -299,7 +302,8 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
     const coordinator = need(b.coordinator, 'Koordinator', 100); if (!(await people(false)).includes(coordinator)) throw bad('Koordinator harus anggota aktif Struktur Organisasi Ruang Pangan terkini');
     let beneficiary_id = null; if (kind !== 'terima' && b.beneficiary_id) { const x = await q1('SELECT id FROM beneficiaries WHERE id=?', b.beneficiary_id); if (!x) throw bad('Mitra penerima manfaat tidak ditemukan'); beneficiary_id = x.id; }
     const maps_url = kind === 'terima' ? null : mapsUrl(b.maps_url);
-    return { beneficiary_id, maps_url, mode: kind === 'distribusi' ? oneOf(str(b.mode) || 'langsung', ['langsung', 'konfirmatif'], 'Jenis penugasan') : 'langsung', date: dateOnly(b.agenda_date, 'Tanggal agenda', true), project_id: p.id, coordinator, heroes: pick(b.heroes, await people(true), 'Food Heroes', { min: 1 }) };
+    const heroes = pick(b.heroes, await people(true), 'Anggota', { min: 1 });
+    return { ...PNT.crew(b, heroes), beneficiary_id, maps_url, mode: kind === 'distribusi' ? oneOf(str(b.mode) || 'langsung', ['langsung', 'konfirmatif'], 'Jenis penugasan') : 'langsung', date: dateOnly(b.agenda_date, 'Tanggal agenda', true), project_id: p.id, coordinator, heroes };
   }
   r.get('/fr/agendas', async (req, res) => {
     const st = req.query.status === 'Selesai' ? 'Selesai' : 'Direncanakan'; const al = await aliases(req.user); const kind = req.query.kind === 'all' ? null : KINDS.includes(req.query.kind) ? req.query.kind : 'rescue'; // 'all' = semua jenis (untuk Homepage)
@@ -308,14 +312,14 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
   });
   r.post('/fr/agendas', ADD_AG, idem, async (req, res) => {
     const kind = oneOf(str(req.body.kind) || 'rescue', KINDS, 'Jenis aktivitas'); const d = await agInput(req.body, kind); const t = nowStr();
-    const id = (await run('INSERT INTO fr_agendas(code,agenda_date,project_id,coordinator,heroes,kind,mode,beneficiary_id,maps_url,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', await nextCode({ rescue: 'FRG', terima: 'FDG-T', distribusi: 'FDG-D' }[kind], d.date.slice(0, 4)), d.date, d.project_id, d.coordinator, JSON.stringify(d.heroes), kind, d.mode, d.beneficiary_id, d.maps_url, req.user.id, t, t)).lastInsertRowid;
+    const id = (await run('INSERT INTO fr_agendas(code,agenda_date,project_id,coordinator,heroes,kind,mode,beneficiary_id,maps_url,panitia,jobs,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', await nextCode({ rescue: 'FRG', terima: 'FDG-T', distribusi: 'FDG-D' }[kind], d.date.slice(0, 4)), d.date, d.project_id, d.coordinator, JSON.stringify(d.heroes), kind, d.mode, d.beneficiary_id, d.maps_url, d.panitia, d.jobs, req.user.id, t, t)).lastInsertRowid;
     await fillMaps(d);
     if (d.mode === 'konfirmatif') { const pn = await q1('SELECT name FROM fr_projects WHERE id=?', d.project_id); await require('./push').notifyAksanara({ title: 'Konfirmasi kehadiran', body: `Food Drive – Distribusi · ${pn.name} · ${d.date.split('-').reverse().join('/')}. Hadir atau tidak?`, url: '/#/distribusi', tag: 'fr-' + id }); }
     await audit(req.user, 'TAMBAH', 'agenda food rescue', id, `${d.date} · ${d.coordinator}`, req.ip); res.status(201).json(agRow(await q1(`${agSel} WHERE g.id=?`, id)));
   });
   r.put('/fr/agendas/:id', MANAGE, async (req, res) => {
     const cur = await q1('SELECT id,status,kind FROM fr_agendas WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Agenda tidak ditemukan'); if (cur.status !== 'Direncanakan') throw bad('Agenda yang sudah dilaporkan tidak dapat diubah');
-    const d = await agInput(req.body, cur.kind); await run('UPDATE fr_agendas SET mode=?,agenda_date=?,project_id=?,coordinator=?,heroes=?,beneficiary_id=?,maps_url=?,updated_at=? WHERE id=?', d.mode, d.date, d.project_id, d.coordinator, JSON.stringify(d.heroes), d.beneficiary_id, d.maps_url, nowStr(), cur.id); await fillMaps(d);
+    const d = await agInput(req.body, cur.kind); await run('UPDATE fr_agendas SET mode=?,agenda_date=?,project_id=?,coordinator=?,heroes=?,beneficiary_id=?,maps_url=?,panitia=?,jobs=?,updated_at=? WHERE id=?', d.mode, d.date, d.project_id, d.coordinator, JSON.stringify(d.heroes), d.beneficiary_id, d.maps_url, d.panitia, d.jobs, nowStr(), cur.id); await fillMaps(d);
     await audit(req.user, 'UBAH', 'agenda food rescue', cur.id, `${d.date} · ${d.coordinator}`, req.ip); res.json(agRow(await q1(`${agSel} WHERE g.id=?`, cur.id)));
   });
   r.delete('/fr/agendas/:id', MANAGE, async (req, res) => {

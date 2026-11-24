@@ -1049,3 +1049,17 @@ test('presensi: riwayat gabungan dapat dilihat semua anggota, bukan alumni', asy
   assert.equal((await call('GET', '/api/presensi/riwayat')).status, 403);
   cookie = adminC;
 });
+
+test('bentuk kepanitiaan: Lunik atau Balak (spesifik tugas, batas orang per tugas)', async () => {
+  const cfg = (await call('GET', '/api/fr/config')).body; const hs = cfg.heroes.slice(0, 5); assert.ok(hs.length >= 5);
+  const b = { agenda_date: '2026-12-01', project_id: cfg.projects[0].id, coordinator: cfg.koordinator[0], heroes: hs.slice(0, 2) };
+  assert.equal((await call('POST', '/api/fr/agendas', { ...b, panitia: 'Ngawur' })).status, 400);
+  assert.equal((await call('POST', '/api/fr/agendas', { ...b, panitia: 'Balak', jobs: { [hs[0]]: 'Perlengkapan' } })).status, 400, 'tiap anggota wajib punya tugas');
+  assert.equal((await call('POST', '/api/fr/agendas', { ...b, heroes: hs.slice(0, 2), panitia: 'Balak', jobs: { [hs[0]]: 'Sekretaris dan Bendahara', [hs[1]]: 'Sekretaris dan Bendahara' } })).status, 400, 'maks 1 sekretaris');
+  assert.equal((await call('POST', '/api/fr/agendas', { ...b, heroes: hs.slice(0, 5), panitia: 'Balak', jobs: Object.fromEntries(hs.slice(0, 4).map((n) => [n, 'Perlengkapan']).concat([[hs[4], 'Moderator dan Acara']])) })).status, 400, 'maks 3 perlengkapan');
+  const ok = await call('POST', '/api/fr/agendas', { ...b, panitia: 'Balak', jobs: { [hs[0]]: 'Perlengkapan', [hs[1]]: 'Desain dan Dokumentasi' } }); assert.equal(ok.status, 201); assert.equal(ok.body.panitia, 'Balak'); assert.equal(ok.body.jobs[hs[1]], 'Desain dan Dokumentasi');
+  const lun = await call('POST', '/api/fr/agendas', b); assert.equal(lun.status, 201); assert.equal(lun.body.panitia, 'Lunik'); assert.deepEqual(lun.body.jobs, {});
+  const kc = (await call('GET', '/api/kg/config?grp=pemateri')).body; const kb = { grp: 'pemateri', title: 'Uji Balak', act_date: '2026-12-02', coordinator: kc.koordinator[0], members: kc.people.slice(0, 2) };
+  assert.equal((await call('POST', '/api/kg/agendas', { ...kb, panitia: 'Balak' })).status, 400);
+  const kk = await call('POST', '/api/kg/agendas', { ...kb, panitia: 'Balak', jobs: { [kb.members[0]]: 'Relasi dan Kerjasama', [kb.members[1]]: 'Relasi dan Kerjasama' } }); assert.equal(kk.status, 201); assert.equal(kk.body.panitia, 'Balak');
+});
