@@ -201,18 +201,21 @@ export async function adminPanel(el) {
 
 /* Riwayat presensi: aktivitas dan kesekretariatan milik semua orang, dalam satu halaman (dapat dilihat semua anggota) */
 export async function riwayat(el) {
-  const st = { from: '', to: '', q: '' }; const t = (v) => (v ? esc(String(v).slice(11, 16)) : '–');
+  const st = { from: '', to: '', q: '' }; let acts = []; const t = (v) => (v ? esc(String(v).slice(11, 16)) : '–');
   el.innerHTML = `<div class="toolbar"><div class="search">${icon('search')}<input class="in" id="rq" placeholder="Cari nama, aktivitas, atau tujuan…" autocomplete="off"></div><div><label class="f">Dari</label><input class="in" type="date" id="rf"></div><div><label class="f">Sampai</label><input class="in" type="date" id="rt"></div></div><div id="rb"><div class="skeleton">Memuat…</div></div>`;
   const load = async () => {
     const qs = new URLSearchParams(Object.entries(st).filter(([, v]) => v)).toString();
     try {
       const d = await papi('/riwayat' + (qs ? '?' + qs : '')); el.querySelector('#rf').value = d.from; el.querySelector('#rt').value = d.to;
       const tbl = (h, rows, ttl, none) => `<h3 style="font-size:14px;margin:18px 0 8px">${ttl} <span class="muted small">(${rows.length})</span></h3>` + (rows.length ? `<div class="card flush"><div class="table-wrap"><table class="t"><thead><tr>${h.map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div></div>` : `<div class="card">${empty('Belum ada riwayat', none)}</div>`);
-      el.querySelector('#rb').innerHTML = tbl(['Tanggal', 'Aktivitas', 'Nama', 'Jam', 'Status'], d.aktivitas.map((x) => `<tr><td>${fmtDate(x.act_date)}</td><td><b>${esc(x.title)}</b><div class="small muted">${esc(x.act_code || '')}</div></td><td>${esc(x.name)}</td><td>${t(x.scan_at)}</td><td>${esc(x.status || '')}</td></tr>`), 'Presensi Aktivitas', 'Presensi aktivitas pada rentang ini akan tampil di sini.')
-        + tbl(['Tanggal', 'Nama', 'Jam', 'Tujuan'], d.sekret.map((x) => `<tr><td>${fmtDate(x.tgl)}</td><td>${esc(x.name)}</td><td>${esc(x.jam)}</td><td>${esc(x.tujuan)}</td></tr>`), 'Presensi Kesekretariatan', 'Presensi sekretariat pada rentang ini akan tampil di sini.');
+      acts = d.aktivitas;
+      el.querySelector('#rb').innerHTML = tbl(['Tanggal', 'Aktivitas', 'Hadir', ''], d.aktivitas.map((x, i) => `<tr data-i="${i}" style="cursor:pointer"><td>${fmtDate(x.act_date)}</td><td><b>${esc(x.title)}</b><div class="small muted">${esc(x.act_code || '')}</div></td><td>${x.hadir} orang</td><td><div class="acts"><button class="ib" data-i="${i}" aria-label="Lihat detail kehadiran" title="Lihat detail">${icon('eye')}</button></div></td></tr>`), 'Presensi Aktivitas', 'Presensi aktivitas pada rentang ini akan tampil di sini.')
+      + tbl(['Tanggal', 'Nama', 'Jam', 'Tujuan'], d.sekret.map((x) => `<tr><td>${fmtDate(x.tgl)}</td><td>${esc(x.name)}</td><td>${esc(x.jam)}</td><td>${esc(x.tujuan)}</td></tr>`), 'Presensi Kesekretariatan', 'Presensi sekretariat pada rentang ini akan tampil di sini.');
     } catch (e) { el.querySelector('#rb').innerHTML = `<div class="card empty"><b>Gagal memuat</b>${esc(e.message)}</div>`; }
   };
   let tm; el.querySelector('#rq').oninput = (e) => { st.q = e.target.value.trim(); clearTimeout(tm); tm = setTimeout(load, 300); };
   el.querySelector('#rf').onchange = (e) => { st.from = e.target.value; load(); }; el.querySelector('#rt').onchange = (e) => { st.to = e.target.value; load(); };
+  el.querySelector('#rb').addEventListener('click', (e) => { const r = e.target.closest('[data-i]'); const x = r && acts[+r.dataset.i]; if (!x) return;
+    modal(x.title, `<p class="small muted" style="margin:0 0 10px">${fmtDate(x.act_date)} · ${esc(x.act_code || '')} · ${x.hadir} orang hadir</p><div class="table-wrap"><table class="t"><thead><tr><th>Nama</th><th>Jam</th><th>Status</th></tr></thead><tbody>${x.orang.map((o) => `<tr><td>${esc(o.name)}</td><td>${t(o.scan_at)}</td><td>${esc(o.status || '')}</td></tr>`).join('')}</tbody></table></div>`, { size: 'wide', footer: '<button class="btn" data-close>Tutup</button>' }); });
   await load();
 }

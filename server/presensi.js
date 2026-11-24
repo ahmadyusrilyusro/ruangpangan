@@ -142,7 +142,8 @@ module.exports = function presensiRouter({ ADMIN, idem }) {
     const like = req.query.q ? '%' + String(req.query.q).replace(/[\\%_]/g, (m) => '\\' + m) + '%' : null;
     const sk = await q(`SELECT code,tgl,jam,name,member_no,tujuan FROM presensi_sekret WHERE tgl>=? AND tgl<=? ${like ? "AND (name LIKE ? ESCAPE '\\' OR tujuan LIKE ? ESCAPE '\\')" : ''} ORDER BY tgl DESC, jam DESC LIMIT 500`, from, to, ...(like ? [like, like] : []));
     const ak = await q(`SELECT a.name,a.member_no,a.scan_at,a.status,s.title,s.act_date,s.act_code FROM presensi_aktivitas a JOIN presensi_sesi s ON s.id=a.sesi_id WHERE s.act_date>=? AND s.act_date<=? ${like ? "AND (a.name LIKE ? ESCAPE '\\' OR s.title LIKE ? ESCAPE '\\')" : ''} ORDER BY s.act_date DESC, a.scan_at DESC LIMIT 500`, from, to, ...(like ? [like, like] : []));
-    res.json({ from, to, sekret: sk, aktivitas: ak });
+    const grp = new Map(); for (const x of ak) { const k = x.act_code + '|' + x.act_date + '|' + x.title; if (!grp.has(k)) grp.set(k, { title: x.title, act_date: x.act_date, act_code: x.act_code, orang: [] }); grp.get(k).orang.push({ name: x.name, member_no: x.member_no, scan_at: x.scan_at, status: x.status }); } // satu baris per aktivitas
+    res.json({ from, to, sekret: sk, aktivitas: [...grp.values()].map((g) => ({ ...g, hadir: g.orang.length })) });
   });
 
   /* ===== Aktivitas ===== */
