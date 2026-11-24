@@ -183,7 +183,7 @@ function benInput(b) {
   const vp = b.verified_people === '' || b.verified_people == null ? null : Math.round(num(b.verified_people, 'Jumlah terverifikasi'));
   return { name: need(b.name, 'Nama penerima manfaat', 150), category: oneOf(str(b.category), C.BEN_CATEGORIES, 'Kategori'), contact_person: str(b.contact_person, 100), phone: str(b.phone, 30),
     address: need(b.address, 'Alamat', 300), city: need(b.city, 'Kota/Kabupaten', 80), est_people: Math.round(num(b.est_people, 'Estimasi jumlah penerima', { min: 0 })),
-    verified_people: vp, reg_date: dateOnly(b.reg_date, 'Tanggal registrasi') || todayStr(), status: oneOf(b.status || 'Aktif', ['Aktif', 'Nonaktif'], 'Status'), notes: str(b.notes, 1000) };
+    verified_people: vp, reg_date: dateOnly(b.reg_date, 'Tanggal registrasi') || todayStr(), status: oneOf(b.status || 'Aktif', ['Aktif', 'Nonaktif'], 'Status'), notes: str(b.notes, 1000), maps_url: L.mapsUrl(b.maps_url) };
 }
 api.get('/beneficiaries', async (req, res) => {
   let w = 'WHERE 1=1'; const a = [];
@@ -201,13 +201,13 @@ api.get('/beneficiaries/:id', async (req, res) => {
 });
 api.post('/beneficiaries', require('./akses').ADD('mitra'), idem, async (req, res) => {
   const d = benInput(req.body); const t = nowStr();
-  const r = await tx(async () => { const code = await nextCode('PNM'); const id = Number((await run('INSERT INTO beneficiaries(code,name,category,contact_person,phone,address,city,est_people,verified_people,reg_date,status,notes,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', code, d.name, d.category, d.contact_person, d.phone, d.address, d.city, d.est_people, d.verified_people, d.reg_date, d.status, d.notes, t, t)).lastInsertRowid); await audit(req.user, 'BUAT', 'penerima', code, d.name, ip(req)); return { id, code }; });
+  const r = await tx(async () => { const code = await nextCode('PNM'); const id = Number((await run('INSERT INTO beneficiaries(code,name,category,contact_person,phone,address,city,est_people,verified_people,reg_date,status,notes,maps_url,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', code, d.name, d.category, d.contact_person, d.phone, d.address, d.city, d.est_people, d.verified_people, d.reg_date, d.status, d.notes, d.maps_url, t, t)).lastInsertRowid); await audit(req.user, 'BUAT', 'penerima', code, d.name, ip(req)); return { id, code }; });
   res.status(201).json(r);
 });
 api.put('/beneficiaries/:id', ADMIN, async (req, res) => {
   const cur = await q1('SELECT * FROM beneficiaries WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Penerima manfaat tidak ditemukan');
   const d = benInput(req.body);
-  await run('UPDATE beneficiaries SET name=?,category=?,contact_person=?,phone=?,address=?,city=?,est_people=?,verified_people=?,reg_date=?,status=?,notes=?,updated_at=? WHERE id=?', d.name, d.category, d.contact_person, d.phone, d.address, d.city, d.est_people, d.verified_people, d.reg_date, d.status, d.notes, nowStr(), cur.id);
+  await run('UPDATE beneficiaries SET name=?,category=?,contact_person=?,phone=?,address=?,city=?,est_people=?,verified_people=?,reg_date=?,status=?,notes=?,maps_url=?,updated_at=? WHERE id=?', d.name, d.category, d.contact_person, d.phone, d.address, d.city, d.est_people, d.verified_people, d.reg_date, d.status, d.notes, d.maps_url, nowStr(), cur.id);
   await audit(req.user, 'UBAH', 'penerima', cur.code, d.name, ip(req)); res.json({ id: cur.id });
 });
 

@@ -1010,3 +1010,31 @@ test('otorisasi menu: tambah per daftar nama, ubah/hapus admin saja, riwayat gab
   assert.equal((await call('GET', '/api/kg/config?grp=event_acq')).body.modes[0], 'konfirmatif');
   cookie = adminC;
 });
+
+test('donasi: isi per satuan (pcs), mitra penerima manfaat + Google Maps di agenda, distribusi satu foto', async () => {
+  const MAPS = 'https://maps.app.goo.gl/abc123';
+  // mitra penerima manfaat + tautan Google Maps
+  const ben = { name: 'Panti Uji Maps', category: 'Perkumpulan atau Organisasi', address: 'Jl. Uji 2', city: 'Bandar Lampung', est_people: 10 };
+  assert.equal((await call('POST', '/api/beneficiaries', { ...ben, maps_url: 'http://bukan-maps.example/x' })).status, 400, 'hanya tautan Google Maps https');
+  const bid = (await call('POST', '/api/beneficiaries', { ...ben, maps_url: MAPS })).body.id; assert.ok(bid);
+  assert.equal((await call('GET', '/api/beneficiaries/' + bid)).body.maps_url, MAPS);
+  const bid2 = (await call('POST', '/api/beneficiaries', { ...ben, name: 'Panti Tanpa Maps' })).body.id;
+  const cfg = (await call('GET', '/api/fr/config')).body; assert.equal(cfg.beneficiaries.find((b) => b.id === bid).maps_url, MAPS); assert.deepEqual((await call('GET', '/api/fr/config?kind=terima')).body.beneficiaries, []);
+  // isi per satuan: 1 box = 12 pcs (pcs sendiri selalu kosong)
+  const pr = await call('POST', '/api/fr/projects', { name: 'Uji Box', donor: 'Donatur Uji', form: 'Buah', variants: [{ name: 'Nanas Uji', units: [{ unit: 'box', kg_per_unit: 2, rupiah_per_unit: 50000, co2e_per_unit: 1, pcs_per_unit: 12 }, { unit: 'pcs', kg_per_unit: 0.2, rupiah_per_unit: 4000, co2e_per_unit: 0.1, pcs_per_unit: 5 }] }] }); assert.equal(pr.status, 201);
+  const adm = (await call('GET', '/api/fr/projects')).body.projects.find((p) => p.name === 'Uji Box'); const un = adm.variants[0].units;
+  assert.equal(un.find((u) => u.unit === 'box').pcs_per_unit, 12); assert.equal(un.find((u) => u.unit === 'pcs').pcs_per_unit, null);
+  assert.equal((await call('POST', '/api/fr/projects', { name: 'Uji Box 2', donor: 'D', form: 'B', variants: [{ name: 'V', units: [{ unit: 'box', pcs_per_unit: -3 }] }] })).status, 400);
+  // agenda: pilih mitra + tautan; tautan tak valid ditolak; tautan agenda mengisi mitra yang belum punya
+  const base0 = { agenda_date: '2026-11-25', project_id: adm.id, coordinator: cfg.koordinator[0], heroes: cfg.heroes.slice(0, 1) };
+  assert.equal((await call('POST', '/api/fr/agendas', { ...base0, beneficiary_id: bid, maps_url: 'javascript:alert(1)' })).status, 400); assert.equal((await call('POST', '/api/fr/agendas', { ...base0, beneficiary_id: 999999 })).status, 400);
+  const ag = (await call('POST', '/api/fr/agendas', { ...base0, beneficiary_id: bid })).body; assert.equal(ag.beneficiary_name, 'Panti Uji Maps'); assert.equal(ag.maps_link, MAPS, 'tautan mitra dipakai bila agenda tak punya');
+  const ag2 = (await call('POST', '/api/fr/agendas', { ...base0, beneficiary_id: bid2, maps_url: 'https://www.google.com/maps/place/Panti' })).body; assert.equal(ag2.maps_link, 'https://www.google.com/maps/place/Panti');
+  assert.equal((await call('GET', '/api/beneficiaries/' + bid2)).body.maps_url, 'https://www.google.com/maps/place/Panti', 'tautan agenda ikut ke data mitra');
+  assert.equal((await call('GET', '/api/fr/agendas')).body.rows.find((g) => g.id === ag.id).beneficiary_id, bid);
+  // laporan: narasi memuat jumlah pcs
+  const up = async () => { const fd = new FormData(); fd.append('kind', 'foodrescue'); fd.append('file', new Blob([PNG], { type: 'image/png' }), 'f.png'); const r = await fetch(base + '/api/upload', { method: 'POST', headers: { cookie }, body: fd }); return (await r.json()).file; };
+  const [f1, f2] = [await up(), await up()];
+  const rep = await call('POST', '/api/fr/activities', { agenda_id: ag.id, act_date: '2026-11-25', beneficiary_id: bid, coordinator: cfg.koordinator[0], volunteers: cfg.heroes.slice(0, 1), collab: [], photo_receive: f1, photo_group: f2, projects: [{ project_id: adm.id, people: 20, lines: [{ variant_id: adm.variants[0].id, unit: 'box', qty: 10 }] }] });
+  assert.equal(rep.status, 201); assert.match(rep.body.narasi, /10 box \(120 pcs\)/); assert.equal(rep.body.projects[0].lines[0].pcs_per_unit, 12);
+});

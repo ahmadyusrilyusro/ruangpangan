@@ -25,6 +25,9 @@ const KG_FACTOR = { kg: 1, gram: 0.001 };
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const EPS = 0.0005;
 
+/* tautan Google Maps (opsional): hanya https ke google.com/maps, maps.google.*, goo.gl/maps, atau maps.app.goo.gl */
+const MAPS_RE = /^https:\/\/((www\.|maps\.)?google\.[a-z.]+\/maps|goo\.gl\/maps|maps\.app\.goo\.gl)(\/|\?|$)\S*$/i;
+const mapsUrl = (v) => { const u = v == null ? '' : String(v).trim().slice(0, 500); if (u && !MAPS_RE.test(u)) throw new HttpError(400, 'Tautan Google Maps tidak valid (contoh: https://maps.app.goo.gl/… atau https://www.google.com/maps/…)'); return u || null; };
 const str = (v, max = 500) => (v == null ? '' : String(v).trim().slice(0, max));
 const req = (v, label, max) => { const s = str(v, max); if (!s) throw bad(`${label} wajib diisi`); return s; };
 const oneOf = (v, list, label) => { if (!list.includes(v)) throw bad(`${label} tidak valid`); return v; };
@@ -268,5 +271,5 @@ async function adjustBatch(batchId, d, user) {
   });
 }
 
-module.exports = { C, HttpError, bad, str, req, oneOf, num, dateOnly, files, statusSql, REM, r3, createIncoming, updateIncoming, voidIncoming,
+module.exports = { C, HttpError, bad, mapsUrl, str, req, oneOf, num, dateOnly, files, statusSql, REM, r3, createIncoming, updateIncoming, voidIncoming,
   createDistribution, updateDistribution, cancelDistribution, adjustBatch, FILE_RE };

@@ -477,3 +477,18 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 .mt-box b{font-size:18px;color:#2B6B5C}.mt-box span:last-child{font-size:14px;color:#5b6b65}
 .mt-ico{width:56px;height:56px;border-radius:50%;background:#2B6B5C;color:#fff;display:flex;align-items:center;justify-content:center}
 .mt-ico svg{width:28px;height:28px}
+
+/* kartu aktivitas seragam */
+.agc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;align-items:stretch}
+.agc{display:flex;flex-direction:column;background:#fff;border:1px solid #e4e9e6;border-radius:14px;padding:16px;min-height:210px;cursor:pointer;transition:box-shadow .15s,border-color .15s}
+.agc:hover,.agc:focus-visible{border-color:#2B6B5C;box-shadow:0 4px 14px rgba(43,107,92,.14);outline:none}
+.agc-h{display:flex;gap:8px;align-items:flex-start;min-height:44px}
+.agc-t{flex:1;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.agc-b{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:48%}
+.agc-d{font-size:13px;font-weight:600;margin:6px 0 8px}
+.agc-m{display:flex;flex-direction:column;gap:2px}
+.agc-l{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.agc-l span{font-weight:600}
+.agc-x{margin-top:8px}
+.agc-f{display:flex;align-items:center;gap:6px;margin-top:auto;padding-top:12px}
+.agc-lp{padding:6px 14px;font-size:13px}
