@@ -17,7 +17,7 @@ const GROUPS = { sust_creative: ['Food Creative Campaign', 'SCC'], sust_nature: 
 /* kunci menu otorisasi (Pengaturan > Otorisasi Menu) tiap kategori */
 const MENU_OF = (g) => (g.startsWith('sust_') ? 'sustainability' : g === 'delegasi' || g === 'pemateri' ? 'tetamu' : g.startsWith('kemitraan_') ? 'kemitraan' : g.startsWith('pendanaan_') ? 'pendanaan' : 'event');
 const KEYS = Object.keys(GROUPS);
-const MODES = { delegasi: ['langsung', 'konfirmatif'], pemateri: ['langsung', 'konfirmatif'], event_internal: ['konfirmatif'], event_acq: ['konfirmatif'], event_memori: ['konfirmatif'] }; // selain itu: hanya Penugasan Langsung (urutan pertama = bawaan)
+const MODES = { sust_creative: ['langsung', 'konfirmatif'], sust_nature: ['langsung', 'konfirmatif'], sust_gleaning: ['langsung', 'konfirmatif'], delegasi: ['langsung', 'konfirmatif'], pemateri: ['langsung', 'konfirmatif'], event_internal: ['konfirmatif'], event_acq: ['konfirmatif'], event_memori: ['konfirmatif'] }; // selain itu: hanya Penugasan Langsung (urutan pertama = bawaan)
 const modesOf = (g) => MODES[g] || ['langsung'];
 
 const DDL = [
