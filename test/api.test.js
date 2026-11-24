@@ -831,7 +831,7 @@ test('Kegiatan umum: penugasan, laporan kehadiran, riwayat', async () => {
   assert.equal((await call('GET', '/api/kg/agendas?grp=delegasi')).body.rows.length, 0);
   assert.equal((await call('PUT', `/api/kg/agendas/${a.body.id}`, { title: 'Welcoming Party 2', act_date: '2026-12-06', coordinator: cfg.koordinator[0], members: [] })).status, 200);
   assert.equal((await call('POST', `/api/kg/agendas/${a.body.id}/report`, { hadir: [], note: 'x' })).status, 400);
-  assert.equal((await call('POST', `/api/kg/agendas/${a.body.id}/report`, { hadir: [cfg.koordinator[0]], note: 'x' })).status, 403); // admin yang bukan koordinator/regu tidak boleh melapor
+  assert.equal((await call('POST', `/api/kg/agendas/${a.body.id}/report`, { hadir: [cfg.koordinator[0]], note: 'x' })).status, 400); // bukan koordinator/regu: wajib konfirmasi ikut serta (confirm_joined)
   const hari = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); const adminC = cookie;
   assert.equal((await call('POST', '/api/users', { name: cfg.koordinator[0], username: 'koordkg', password: 'sandi12345', role: 'reguler' })).status, 201);
   cookie = ''; await call('POST', '/api/auth/login', { username: 'koordkg', password: 'sandi12345' });

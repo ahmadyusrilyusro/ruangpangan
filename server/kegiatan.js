@@ -105,7 +105,7 @@ module.exports = function kegiatanRouter({ WRITE, ADMIN, idem }) {
     await tx(async () => {
       const g = await q1('SELECT * FROM kg_activities WHERE id=?', req.params.id); if (!g) throw new HttpError(404, 'Aktivitas tidak ditemukan'); if (g.status !== 'Direncanakan') throw bad('Aktivitas ini sudah dilaporkan');
       const mine = al.has(g.coordinator) || parse(g).members.some((m) => al.has(m));
-      if (!mine) throw new HttpError(403, 'Hanya koordinator dan regu bertugas yang dapat melaporkan aktivitas ini'); if (g.act_date > todayStr()) throw bad('Laporan baru dapat diisi pada tanggal aktivitas');
+      if (!mine && req.body.confirm_joined !== true) throw bad('Anda tidak ditugaskan pada aktivitas ini. Konfirmasi terlebih dahulu bahwa Anda memang mengikuti kegiatan ini.'); if (g.act_date > todayStr()) throw bad('Laporan baru dapat diisi pada tanggal aktivitas');
       for (const n of hadir) await run('INSERT INTO kg_participants(activity_id,name,assigned,hadir) VALUES(?,?,0,1) ON CONFLICT(activity_id,name) DO UPDATE SET hadir=1', g.id, n);
       await run("UPDATE kg_activities SET status='Selesai', report_note=?, photos=?, reported_by=?, reported_at=?, updated_at=? WHERE id=?", note, JSON.stringify(photos), req.user.id, nowStr(), nowStr(), g.id);
     });
