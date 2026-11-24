@@ -1038,3 +1038,14 @@ test('donasi: isi per satuan (pcs), mitra penerima manfaat + Google Maps di agen
   const rep = await call('POST', '/api/fr/activities', { agenda_id: ag.id, act_date: '2026-11-25', beneficiary_id: bid, coordinator: cfg.koordinator[0], volunteers: cfg.heroes.slice(0, 1), collab: [], photo_receive: f1, photo_group: f2, projects: [{ project_id: adm.id, people: 20, lines: [{ variant_id: adm.variants[0].id, unit: 'box', qty: 10 }] }] });
   assert.equal(rep.status, 201); assert.match(rep.body.narasi, /10 box \(120 pcs\)/); assert.equal(rep.body.projects[0].lines[0].pcs_per_unit, 12);
 });
+
+test('presensi: riwayat gabungan dapat dilihat semua anggota, bukan alumni', async () => {
+  const adminC = cookie;
+  const r = await call('GET', '/api/presensi/riwayat'); assert.equal(r.status, 200); assert.ok(Array.isArray(r.body.sekret) && Array.isArray(r.body.aktivitas));
+  assert.equal((await call('GET', '/api/presensi/riwayat?from=2026-01-01&to=2026-01-31&q=a')).status, 200);
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'staff1', password: 'password1' });
+  assert.equal((await call('GET', '/api/presensi/riwayat')).status, 200, 'reguler boleh melihat riwayat semua orang');
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'alumni1', password: 'password1' });
+  assert.equal((await call('GET', '/api/presensi/riwayat')).status, 403);
+  cookie = adminC;
+});

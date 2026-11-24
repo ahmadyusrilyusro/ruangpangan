@@ -1,4 +1,4 @@
-import { esc, icon, fmtDate, field, modal, toast, busy, can, uuid, state } from './core.js';
+import { esc, icon, fmtDate, empty, field, modal, toast, busy, can, uuid, state } from './core.js';
 import { multiPick } from './foodrescue.js';
 
 /* Presensi: Kesekretariatan (GPS + geser-tahan) dan Aktivitas (QR berganti 8 detik, pindai dengan kamera).
@@ -197,4 +197,22 @@ export async function adminPanel(el) {
       m.el.querySelector('#os').onclick = (ev) => busy(ev.target, async () => { try { await papi(`/admin/operators/${a.src}/${a.id}`, { method: 'PUT', body: { names: pk.get() } }); toast('Pemegang QR tersimpan'); m.close(); again(); } catch (x) { const er = m.el.querySelector('#oe'); er.hidden = false; er.textContent = x.message; } }); }
     if (v) busy(v, async () => { try { await papi('/admin/devices/' + v.dataset.dv, { method: 'DELETE' }); toast('Perangkat dilepas'); again(); } catch (x) { toast(x.message, 'error'); } });
   };
+}
+
+/* Riwayat presensi: aktivitas dan kesekretariatan milik semua orang, dalam satu halaman (dapat dilihat semua anggota) */
+export async function riwayat(el) {
+  const st = { from: '', to: '', q: '' }; const t = (v) => (v ? esc(String(v).slice(11, 16)) : '–');
+  el.innerHTML = `<div class="toolbar"><div class="search">${icon('search')}<input class="in" id="rq" placeholder="Cari nama, aktivitas, atau tujuan…" autocomplete="off"></div><div><label class="f">Dari</label><input class="in" type="date" id="rf"></div><div><label class="f">Sampai</label><input class="in" type="date" id="rt"></div></div><div id="rb"><div class="skeleton">Memuat…</div></div>`;
+  const load = async () => {
+    const qs = new URLSearchParams(Object.entries(st).filter(([, v]) => v)).toString();
+    try {
+      const d = await papi('/riwayat' + (qs ? '?' + qs : '')); el.querySelector('#rf').value = d.from; el.querySelector('#rt').value = d.to;
+      const tbl = (h, rows, ttl, none) => `<h3 style="font-size:14px;margin:18px 0 8px">${ttl} <span class="muted small">(${rows.length})</span></h3>` + (rows.length ? `<div class="card flush"><div class="table-wrap"><table class="t"><thead><tr>${h.map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div></div>` : `<div class="card">${empty('Belum ada riwayat', none)}</div>`);
+      el.querySelector('#rb').innerHTML = tbl(['Tanggal', 'Aktivitas', 'Nama', 'Jam', 'Status'], d.aktivitas.map((x) => `<tr><td>${fmtDate(x.act_date)}</td><td><b>${esc(x.title)}</b><div class="small muted">${esc(x.act_code || '')}</div></td><td>${esc(x.name)}</td><td>${t(x.scan_at)}</td><td>${esc(x.status || '')}</td></tr>`), 'Presensi Aktivitas', 'Presensi aktivitas pada rentang ini akan tampil di sini.')
+        + tbl(['Tanggal', 'Nama', 'Jam', 'Tujuan'], d.sekret.map((x) => `<tr><td>${fmtDate(x.tgl)}</td><td>${esc(x.name)}</td><td>${esc(x.jam)}</td><td>${esc(x.tujuan)}</td></tr>`), 'Presensi Kesekretariatan', 'Presensi sekretariat pada rentang ini akan tampil di sini.');
+    } catch (e) { el.querySelector('#rb').innerHTML = `<div class="card empty"><b>Gagal memuat</b>${esc(e.message)}</div>`; }
+  };
+  let tm; el.querySelector('#rq').oninput = (e) => { st.q = e.target.value.trim(); clearTimeout(tm); tm = setTimeout(load, 300); };
+  el.querySelector('#rf').onchange = (e) => { st.from = e.target.value; load(); }; el.querySelector('#rt').onchange = (e) => { st.to = e.target.value; load(); };
+  await load();
 }

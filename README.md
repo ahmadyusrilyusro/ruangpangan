@@ -107,7 +107,7 @@ test/    api.test.js
 - **Kepengurusan** (dulu "angkatan"): Identitas memuat Nomor ID serta Kepengurusan Awal Bergabung dan Saat Ini Aktif (urut Perdana, Bhavana, Naladhipa, Mahavira, Ghamakarta, Saivara, Aksanara). Section Peran otomatis membuat satu subsection "Kepengurusan <nama>" untuk setiap kepengurusan dari awal sampai aktif; tiap subsection wajib diisi (organisasi, department, posisi, team sesuai aturan). Sebutan posisi memakai kepengurusan aktif. Data lama dinaikkan otomatis saat dibaca.
 
 ## Struktur menu (sidebar)
-- **Homepage**: sapaan, kalender, dan Presensi (Aktivitas, Kesekretariatan). Grup sidebar tertutup secara bawaan; yang dibuka pengguna diingat di perangkat itu.
+- **Homepage**: sapaan, kalender, dan Presensi (Aktivitas, Kesekretariatan, Riwayat; riwayat milik semua orang dapat dilihat semua anggota). Grup sidebar tertutup secara bawaan; yang dibuka pengguna diingat di perangkat itu.
 - **Papan IMPACTS**: dikunci sementara. Halaman tampil buram dengan tulisan "Sedang maintenance" dan ikon palu (`public/js/maintenance.js`); halaman asli ada di `public/js/impacts.js` dan tinggal dikembalikan di `PAGES` (main.js).
 - **Berdampak → Project**: Food Rescue (Aktivitas, Riwayat) · Food Drive (Terima, Manajemen Stok, Distribusi, Riwayat) · Food Sustainability & Campaign (Food Creative Campaign, Food Back to Nature, Gleaning, Riwayat).
 - **Berdampak → Partnership**: Direktori Mitra (jenis-jenis mitra) · Tetamu (Delegasi, Pemateri, Riwayat) · Kemitraan (Aktivitas, Akademik, Media, Riwayat) · Pendanaan (Pengajuan Sponsorship, Program Pendanaan & Inkubasi, Penggalangan Dana, Riwayat).

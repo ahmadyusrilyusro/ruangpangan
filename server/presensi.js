@@ -136,6 +136,15 @@ module.exports = function presensiRouter({ ADMIN, idem }) {
     res.json({ from, to, rows: await q('SELECT code,tgl,jam,name,member_no,tujuan,jarak_m FROM presensi_sekret WHERE tgl>=? AND tgl<=? ORDER BY tgl DESC, jam DESC LIMIT 1000', from, to) });
   });
 
+  /* ===== Riwayat gabungan (aktivitas + kesekretariatan): milik semua orang, dapat dilihat semua anggota ===== */
+  r.get('/presensi/riwayat', async (req, res) => {
+    const ok = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || ''); const from = ok(req.query.from) ? req.query.from : addDays(todayStr(), -30), to = ok(req.query.to) ? req.query.to : todayStr();
+    const like = req.query.q ? '%' + String(req.query.q).replace(/[\\%_]/g, (m) => '\\' + m) + '%' : null;
+    const sk = await q(`SELECT code,tgl,jam,name,member_no,tujuan FROM presensi_sekret WHERE tgl>=? AND tgl<=? ${like ? "AND (name LIKE ? ESCAPE '\\' OR tujuan LIKE ? ESCAPE '\\')" : ''} ORDER BY tgl DESC, jam DESC LIMIT 500`, from, to, ...(like ? [like, like] : []));
+    const ak = await q(`SELECT a.name,a.member_no,a.scan_at,a.status,s.title,s.act_date,s.act_code FROM presensi_aktivitas a JOIN presensi_sesi s ON s.id=a.sesi_id WHERE s.act_date>=? AND s.act_date<=? ${like ? "AND (a.name LIKE ? ESCAPE '\\' OR s.title LIKE ? ESCAPE '\\')" : ''} ORDER BY s.act_date DESC, a.scan_at DESC LIMIT 500`, from, to, ...(like ? [like, like] : []));
+    res.json({ from, to, sekret: sk, aktivitas: ak });
+  });
+
   /* ===== Aktivitas ===== */
   async function windowActs() { // aktivitas terbuka (belum dilaporkan) mulai kemarin sampai 14 hari ke depan
     const a = addDays(todayStr(), -1), b = addDays(todayStr(), 14);
