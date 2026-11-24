@@ -1,12 +1,6 @@
-import { state, api, esc, icon, fmtDate, badge, ALUMNI_PAGES } from './core.js';
+import { state, esc, icon, fmtDate, badge } from './core.js';
 
-/* Homepage (sambutan setelah login): sapaan, ringkasan project & event terdekat, dan pintasan menu utama. */
-const CTA = [
-  ['terima', 'Food Drive', 'Laporkan penerimaan donasi, pantau stok, dan distribusikan ke penerima manfaat.', 'download'],
-  ['stok', 'Manajemen Stok', 'Pantau persediaan, batch, dan masa kedaluwarsa pangan.', 'box'],
-  ['agenda', 'Agenda', 'Seluruh project, event, dan jadwal kegiatan Ruang Pangan.', 'calendar'],
-  ['profile', 'Profil', 'Lengkapi data diri dan foto profil Anda.', 'user'],
-];
+/* Homepage (sambutan setelah login): sapaan dan kalender agenda. */
 const todayJkt = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
 const longDate = () => new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
 const range = (a, b) => (b && b !== a ? `${fmtDate(a)} – ${fmtDate(b)}` : fmtDate(a));
@@ -29,15 +23,12 @@ function agendaRows(projects, events, today, fr = [], hl = '') {
 export default async function (el, { tab } = {}) {
   const hl = /^fr-\d+$/.test(tab || '') ? tab.slice(3) : '';
   const name = (state.user?.name || '').trim() || 'Rekan'; const today = todayJkt(); const alumni = state.user?.role === 'alumni'; // kewenangan Alumni: tanpa agenda; pintasan hanya ke menu yang terbuka
-  const cta = alumni ? [['alumni', 'Direktori Alumni', 'Temukan dan terhubung dengan sesama anggota Ruang Pangan.', 'award'], ['struktur', 'Struktur Organisasi', 'Lihat struktur Yayasan dan Ruang Pangan per kepengurusan.', 'sitemap'], ['profile', 'Profil', 'Lengkapi data diri dan foto profil Anda.', 'user']].filter((x) => ALUMNI_PAGES.includes(x[0])) : CTA;
   el.innerHTML = `<div class="home">
     <section class="hm-hero rise" style="--d:0"><div class="hm-orb a"></div><div class="hm-orb b"></div>
       <div class="hm-eyebrow">${esc(longDate())}</div>
       <h2 class="hm-h1">Selamat Datang, ${esc(name)}!</h2>
       <p class="hm-sub">Siap untuk bertumbuh dan berdampak hari ini?</p></section>
-    ${alumni ? '' : `<section class="card hm-card rise" style="--d:1"><div class="hm-ch"><h3>${icon('calendar')} Agenda Terdekat</h3><a href="#/agenda">Buka halaman Agenda</a></div><div id="hm-agenda"><div class="hm-empty">Memuat dampak…</div></div></section>`}
-    <h3 class="hm-h3 rise" style="--d:2">Akses Cepat</h3>
-    <div class="hm-cta">${cta.map(([id, t, d, ic], i) => `<a class="hm-cta-c rise" style="--d:${3 + i}" href="#/${id}"><span class="hm-ico">${icon(ic)}</span><span class="hm-ct"><b>${esc(t)}</b><span>${esc(d)}</span></span><span class="hm-go">${icon('chevright')}</span></a>`).join('')}</div></div>`;
+    ${alumni ? '' : `<section class="card hm-card rise" style="--d:1"><div class="hm-ch"><h3>${icon('calendar')} Agenda Terdekat</h3><a href="#/agenda">Buka halaman Agenda</a></div><div id="hm-agenda"><div class="hm-empty">Memuat dampak…</div></div></section>`}</div>`;
   if (alumni) return;
   const box = el.querySelector('#hm-agenda'); if (box) { box.innerHTML = ''; await (await import('./calendar.js')).calendarView(box, { hl }); el.querySelector('.hm-row.hl')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
 }

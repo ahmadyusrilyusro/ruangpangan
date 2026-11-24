@@ -9,13 +9,15 @@ const FR = require('./foodrescue');
 const KF = require('./konfirmasi');
 const PUSH = require('./push');
 const ULTAH = require('./ultah');
-const typeOf = (grp) => (grp === 'event_internal' ? 'event' : 'partnership'); // Food Rescue/Drive = project; Event = event; Delegasi, Kemitraan, Pendanaan = partnership
+const typeOf = (grp) => (grp.startsWith('event_') ? 'event' : grp.startsWith('sust_') ? 'project' : 'partnership'); // Food Rescue/Drive/Sustainability = project; Event = event; Tetamu, Kemitraan, Pendanaan = partnership
 const tglId = (d) => { const x = new Date(d + 'T00:00:00Z'); return `${x.getUTCDate()}/${x.getUTCMonth() + 1}/${x.getUTCFullYear()}`; };
 
-const GROUPS = { delegasi: ['Delegasi & Pemateri', 'DLG'], kemitraan_aktivitas: ['Kemitraan – Aktivitas', 'KMA'], kemitraan_akademik: ['Kemitraan – Akademik dan Penelitian', 'KMK'], kemitraan_media: ['Kemitraan – Media', 'KMM'],
-  pendanaan_pengajuan: ['Pendanaan – Pengajuan Kerjasama', 'PDP'], pendanaan_program: ['Pendanaan – Program Pendanaan dan Inkubasi', 'PDI'], pendanaan_galang: ['Pendanaan – Penggalangan Dana', 'PDG'], event_internal: ['Ruang Pangan Event', 'EVT'] };
+const GROUPS = { sust_creative: ['Food Creative Campaign', 'SCC'], sust_nature: ['Food Back to Nature', 'SBN'], sust_gleaning: ['Gleaning', 'SGL'], delegasi: ['Delegasi', 'DLG'], pemateri: ['Pemateri', 'PMT'], kemitraan_aktivitas: ['Kemitraan – Aktivitas', 'KMA'], kemitraan_akademik: ['Kemitraan – Akademik dan Penelitian', 'KMK'], kemitraan_media: ['Kemitraan – Media', 'KMM'],
+  pendanaan_pengajuan: ['Pendanaan – Pengajuan Sponsorship', 'PDP'], pendanaan_program: ['Pendanaan – Program Pendanaan dan Inkubasi', 'PDI'], pendanaan_galang: ['Pendanaan – Penggalangan Dana', 'PDG'], event_internal: ['Ruang Pangan Event', 'EVT'], event_acq: ['Acquisition & Recruitment', 'ACQ'], event_memori: ['Memori dan Perayaan', 'MPY'] };
+/* kunci menu otorisasi (Pengaturan > Otorisasi Menu) tiap kategori */
+const MENU_OF = (g) => (g.startsWith('sust_') ? 'sustainability' : g === 'delegasi' || g === 'pemateri' ? 'tetamu' : g.startsWith('kemitraan_') ? 'kemitraan' : g.startsWith('pendanaan_') ? 'pendanaan' : 'event');
 const KEYS = Object.keys(GROUPS);
-const MODES = { delegasi: ['langsung', 'konfirmatif'], event_internal: ['konfirmatif'] }; // selain itu: hanya Penugasan Langsung (urutan pertama = bawaan)
+const MODES = { delegasi: ['langsung', 'konfirmatif'], pemateri: ['langsung', 'konfirmatif'], event_internal: ['konfirmatif'], event_acq: ['konfirmatif'], event_memori: ['konfirmatif'] }; // selain itu: hanya Penugasan Langsung (urutan pertama = bawaan)
 const modesOf = (g) => MODES[g] || ['langsung'];
 
 const DDL = [
@@ -34,7 +36,9 @@ const pick = (v, ok, label, min = 0) => {
   for (const n of out) if (!ok.includes(n)) throw bad(`${label} "${n}" tidak ada dalam daftar`);
   return out;
 };
-const MANAGE = (req, res, next) => (FR.canManage(req.user) ? next() : res.status(403).json({ error: 'Hanya Massara Hannifa dan Administrator yang dapat menambah atau mengubah aktivitas' }));
+const AKSES = require('./akses');
+const ADD = AKSES.ADD((req) => MENU_OF(KEYS.includes(req.body?.grp) ? req.body.grp : 'event_internal'));
+const MANAGE = (req, res, next) => (req.user.role === 'admin' ? next() : res.status(403).json({ error: 'Hanya administrator yang dapat mengubah atau menghapus aktivitas' })); // ubah/hapus: admin saja
 const parse = (x) => ({ ...x, members: JSON.parse(x.members || '[]'), photos: JSON.parse(x.photos || '[]') });
 const grpOf = (v) => oneOf(str(v), KEYS, 'Kategori');
 
@@ -56,11 +60,11 @@ module.exports = function kegiatanRouter({ WRITE, ADMIN, idem }) {
     await run('DELETE FROM kg_participants WHERE activity_id=?', id);
     for (const n of new Set([d.coordinator, ...d.members])) await run('INSERT INTO kg_participants(activity_id,name,assigned,hadir) VALUES(?,?,1,0)', id, n);
   }
-  r.get('/kg/config', async (req, res) => res.json({ modes: modesOf(KEYS.includes(req.query.grp) ? req.query.grp : ''), can_manage: FR.canManage(req.user), people: await people(true), koordinator: await people(false) }));
+  r.get('/kg/config', async (req, res) => res.json({ modes: modesOf(KEYS.includes(req.query.grp) ? req.query.grp : ''), can_manage: req.user.role === 'admin', can_add: await AKSES.canAdd(req.user, MENU_OF(KEYS.includes(req.query.grp) ? req.query.grp : 'event_internal')), people: await people(true), koordinator: await people(false) }));
   r.get('/kg/agendas', async (req, res) => {
     const grp = grpOf(req.query.grp); const al = await FR.aliases(req.user);
     const rows = (await q("SELECT * FROM kg_activities WHERE grp=? AND status='Direncanakan' ORDER BY act_date, id", grp)).map(parse).map((g) => { const mine = al.has(g.coordinator) || g.members.some((m) => al.has(m)); return { ...g, mine, need_confirm: false, can_report: mine && g.act_date <= todayStr() }; });
-    res.json({ rows: await KF.attach('kg', rows, req.user), can_manage: FR.canManage(req.user), modes: modesOf(grp) });
+    res.json({ rows: await KF.attach('kg', rows, req.user), can_manage: req.user.role === 'admin', can_add: await AKSES.canAdd(req.user, MENU_OF(grp)), modes: modesOf(grp) });
   });
   /* kalender Agenda: seluruh aktivitas (kegiatan umum + Food Rescue/Drive), semua status, pada satu bulan */
   r.get('/agenda/calendar', async (req, res) => {
@@ -71,7 +75,7 @@ module.exports = function kegiatanRouter({ WRITE, ADMIN, idem }) {
     const FRK = { rescue: ['Food Rescue', '#/foodrescue'], terima: ['Food Drive · Terima', '#/terima'], distribusi: ['Food Drive · Distribusi', '#/distribusi'] };
     res.json({ month: m, items: [...await ULTAH.inMonth(m, req.user), ...kg.map((x) => ({ type: typeOf(x.grp), date: x.act_date, kind: GROUPS[x.grp][0], name: x.title, loc: x.location, ...co(x.coordinator), tag: x.status, link: '#/' + x.grp })), ...fr.map((x) => ({ type: 'project', date: x.agenda_date, kind: FRK[x.kind][0], name: x.project_name, loc: '', ...co(x.coordinator), tag: x.status, link: FRK[x.kind][1], frId: String(x.id) }))] });
   });
-  r.post('/kg/agendas', MANAGE, idem, async (req, res) => {
+  r.post('/kg/agendas', ADD, idem, async (req, res) => {
     const d = await input(req.body); const t = nowStr();
     const id = await tx(async () => { const nid = (await run('INSERT INTO kg_activities(code,grp,mode,title,act_date,location,description,coordinator,members,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', await nextCode(GROUPS[d.grp][1], d.date.slice(0, 4)), d.grp, d.mode, d.title, d.date, d.location, d.description, d.coordinator, JSON.stringify(d.members), req.user.id, t, t)).lastInsertRowid; await syncAssigned(nid, d); return nid; });
     if (d.mode === 'konfirmatif') await PUSH.notifyAksanara({ title: 'Konfirmasi kehadiran', body: `${d.title} · ${tglId(d.date)}. Hadir atau tidak?`, url: '/#/' + d.grp, tag: 'kg-' + id });
@@ -103,14 +107,14 @@ module.exports = function kegiatanRouter({ WRITE, ADMIN, idem }) {
     await audit(req.user, 'LAPOR', 'kegiatan', req.params.id, null, req.ip); res.status(201).json({ ok: true });
   });
   r.get('/kg/activities', async (req, res) => {
-    let w = "WHERE x.status='Selesai' AND x.grp=?"; const a = [grpOf(req.query.grp)];
+    const gs = String(req.query.grp || '').split(',').map(grpOf); let w = `WHERE x.status='Selesai' AND x.grp IN (${gs.map(() => '?').join(',')})`; const a = [...gs];
     if (req.query.q) { const l = '%' + String(req.query.q).replace(/[\\%_]/g, (m) => '\\' + m) + '%'; w += " AND (x.title LIKE ? ESCAPE '\\' OR x.location LIKE ? ESCAPE '\\' OR x.coordinator LIKE ? ESCAPE '\\' OR x.code LIKE ? ESCAPE '\\')"; a.push(l, l, l, l); }
     if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.from || '')) { w += ' AND x.act_date>=?'; a.push(req.query.from); }
     if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.to || '')) { w += ' AND x.act_date<=?'; a.push(req.query.to); }
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 10)); const p = Math.max(1, parseInt(req.query.page, 10) || 1);
     const total = (await q1(`SELECT COUNT(*) c FROM kg_activities x ${w}`, ...a)).c;
-    const rows = await q(`SELECT x.id,x.code,x.title,x.act_date,x.location,x.coordinator,(SELECT COUNT(*) FROM kg_participants k WHERE k.activity_id=x.id AND k.hadir=1) hadir FROM kg_activities x ${w} ORDER BY x.act_date DESC, x.id DESC LIMIT ${limit} OFFSET ${(p - 1) * limit}`, ...a);
-    res.json({ rows, total, page: p, pages: Math.max(1, Math.ceil(total / limit)), limit });
+    const rows = await q(`SELECT x.id,x.code,x.grp,x.title,x.act_date,x.location,x.coordinator,(SELECT COUNT(*) FROM kg_participants k WHERE k.activity_id=x.id AND k.hadir=1) hadir FROM kg_activities x ${w} ORDER BY x.act_date DESC, x.id DESC LIMIT ${limit} OFFSET ${(p - 1) * limit}`, ...a);
+    res.json({ rows: rows.map((x) => ({ ...x, grp_label: GROUPS[x.grp][0] })), total, page: p, pages: Math.max(1, Math.ceil(total / limit)), limit });
   });
   r.get('/kg/activities/:id', async (req, res) => {
     if (!/^\d+$/.test(req.params.id)) throw new HttpError(404, 'Aktivitas tidak ditemukan');

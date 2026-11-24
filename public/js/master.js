@@ -1,4 +1,4 @@
-import { state, api, esc, icon, fmtNum, fmtKg, fmtDate, fmtDT, opts, field, badge, empty, listPage, modal, toast, busy, can, formValues, lookups, uuid } from './core.js';
+import { state, api, esc, icon, fmtNum, fmtKg, fmtDate, fmtDT, opts, field, badge, empty, listPage, modal, toast, busy, can, canAdd, formValues, lookups, uuid } from './core.js';
 
 const CITIES = ['Bandar Lampung', 'Metro', 'Lampung Selatan', 'Pesawaran', 'Pringsewu', 'Tanggamus', 'Lampung Tengah', 'Lampung Timur', 'Lampung Utara', 'Lampung Barat', 'Way Kanan', 'Tulang Bawang', 'Mesuji', 'Pesisir Barat', 'Tulang Bawang Barat'];
 const dl = `<datalist id="cities">${CITIES.map((c) => `<option value="${c}">`).join('')}</datalist>`;
@@ -21,7 +21,7 @@ const sel = (name, list, o = {}) => `<select class="in" name="${name}" ${o.req ?
 const area = (name) => `<textarea class="in" name="${name}" maxlength="1000"></textarea>`;
 export const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v == null || v === '' ? '–' : v}</dd>`).join('')}</dl>`;
 const actions = (id) => `<div class="acts"><button class="ib" data-act="view" title="Lihat detail" aria-label="Lihat detail">${icon('eye')}</button>${can('admin') ? `<button class="ib" data-act="edit" title="Ubah" aria-label="Ubah">${icon('edit')}</button>` : ''}</div>`;
-const actionsM = (id) => `<div class="acts"><button class="ib" data-act="view" title="Lihat detail" aria-label="Lihat detail">${icon('eye')}</button>${can('admin', 'executive') ? `<button class="ib" data-act="edit" title="Ubah" aria-label="Ubah">${icon('edit')}</button>` : ''}</div>`; // mitra: administrator dan executive
+const actionsM = (id) => `<div class="acts"><button class="ib" data-act="view" title="Lihat detail" aria-label="Lihat detail">${icon('eye')}</button>${can('admin') ? `<button class="ib" data-act="edit" title="Ubah" aria-label="Ubah">${icon('edit')}</button>` : ''}</div>`; // mitra: administrator dan executive
 const head = (title, sub, btn) => `<div class="pagehead"><div><h2>${title}</h2><p>${sub}</p></div><div class="sp"></div>${btn}</div>`;
 
 /* ---------------- Mitra ---------------- */
@@ -39,16 +39,16 @@ export const partnersOf = (type) => async function (el) {
     const m = modal(d.name, `<div class="chips mb">${badge(d.status)}<span class="badge b-gray">${esc(d.code)}</span></div>${kv([['Jenis mitra', esc(d.mitra_type)], ...(d.mitra_sub ? [['Sub-jenis', esc(d.mitra_sub)]] : []), ...(d.industry ? [['Kategori industri', esc(d.industry)]] : []), ['Narahubung', esc(d.contact_person)], ['Telepon', esc(d.phone)], ['Email', esc(d.email)], ['Alamat', esc(d.address) + ', ' + esc(d.city)], ['Mulai kemitraan', fmtDate(d.start_date)], ['Catatan', esc(d.notes)]])}
       ${donor || d.totals.trx ? `      <div class="grid g2 mt"><div class="card stat"><div><div class="lb">Total transaksi penerimaan</div><div class="v">${fmtNum(d.totals.trx)}</div></div></div><div class="card stat gold"><div><div class="lb">Total diselamatkan (lulus inspeksi)</div><div class="v">${fmtKg(d.totals.kg)}</div></div></div></div>
       <h3 class="mt">Riwayat Kontribusi</h3><div class="card flush"><div class="table-wrap">${d.history.length ? `<table class="t"><thead><tr><th>ID</th><th>Waktu</th><th>Makanan</th><th class="n">Jumlah</th><th class="n">Berat</th><th>Inspeksi</th></tr></thead><tbody>${d.history.map((h) => `<tr><td>${esc(h.code)}${h.status === 'Dibatalkan' ? ' ' + badge('Dibatalkan') : ''}</td><td>${fmtDT(h.received_at)}</td><td>${esc(h.food)}</td><td class="n">${fmtNum(h.qty)} ${esc(h.unit)}</td><td class="n">${h.kg != null ? fmtKg(h.kg) : '–'}</td><td>${badge(h.inspection)}</td></tr>`).join('')}</tbody></table>` : empty('Belum ada kontribusi', 'Mitra ini belum tercatat memberikan surplus.')}</div></div>` : ''}`,
-      { size: 'wide', footer: `<button class="btn ghost" data-close>Tutup</button>${can('admin', 'executive') ? '<button class="btn" id="ed">Ubah</button>' : ''}` });
+      { size: 'wide', footer: `<button class="btn ghost" data-close>Tutup</button>${can('admin') ? '<button class="btn" id="ed">Ubah</button>' : ''}` });
     m.el.querySelector('#ed')?.addEventListener('click', () => { m.close(); edit(d, reload); });
   };
-  el.innerHTML = head(esc(type), subs ? `Dikelompokkan menjadi ${subs.join(' dan ')}.` : 'Daftar mitra pada kategori ini.', can('admin', 'executive') ? `<button class="btn" id="add">${icon('plus')} Tambah Mitra</button>` : '');
+  el.innerHTML = head(esc(type), subs ? `Dikelompokkan menjadi ${subs.join(' dan ')}.` : 'Daftar mitra pada kategori ini.', canAdd('mitra') ? `<button class="btn" id="add">${icon('plus')} Tambah Mitra</button>` : '');
   const box = document.createElement('div'); el.append(box);
   const lp = listPage(box, { endpoint: '/partners', initial: { type }, searchPlaceholder: 'Cari nama, ID, narahubung, kota…', filters: [],
     columns: [{ label: 'ID', render: (r) => `<span class="muted nowrap">${esc(r.code)}</span>` }, { label: 'Nama Mitra', render: (r) => `<a class="lnk" data-act="view">${esc(r.name)}</a><div class="small muted">${esc(r.city)}</div>` },
       ...(subs ? [{ label: 'Sub-jenis', render: (r) => esc(r.mitra_sub) || '–' }] : []), ...(donor ? [{ label: 'Industri', render: (r) => esc(r.industry) || '–' }] : []), { label: 'Narahubung', render: (r) => `${esc(r.contact_person) || '–'}<div class="small muted">${esc(r.phone)}</div>` },
       ...(donor ? [{ label: 'Transaksi', cls: 'n', render: (r) => fmtNum(r.trx) }, { label: 'Total (kg)', cls: 'n', render: (r) => fmtNum(r.total_kg || 0) }] : []), { label: 'Status', render: (r) => badge(r.status) }, { label: '', render: actionsM }],
-    empty: (f) => (f ? empty('Tidak ditemukan', 'Coba ubah kata kunci atau filter.') : empty(`Belum ada ${type}`, 'Tambahkan mitra pertama pada kategori ini.', can('admin', 'executive') ? '<button class="btn" data-addb>Tambah Mitra</button>' : '')),
+    empty: (f) => (f ? empty('Tidak ditemukan', 'Coba ubah kata kunci atau filter.') : empty(`Belum ada ${type}`, 'Tambahkan mitra pertama pada kategori ini.', canAdd('mitra') ? '<button class="btn" data-addb>Tambah Mitra</button>' : '')),
     onAction: (a, r, reload) => (a === 'edit' ? edit(r, reload) : view(r, reload)) });
   const add = () => edit(null, lp.reload); el.querySelector('#add')?.addEventListener('click', add); box.addEventListener('click', (e) => e.target.closest('[data-addb]') && add());
 }
@@ -66,16 +66,16 @@ export async function beneficiaries(el) {
     const m = modal(d.name, `<div class="chips mb">${badge(d.status)}<span class="badge b-gray">${esc(d.code)}</span><span class="badge b-part">${esc(d.category)}</span></div>${kv([['Narahubung', esc(d.contact_person)], ['Telepon', esc(d.phone)], ['Alamat', esc(d.address) + ', ' + esc(d.city)], ['Tanggal registrasi', fmtDate(d.reg_date)], ['Estimasi penerima', fmtNum(d.est_people) + ' orang'], ['Terverifikasi', d.verified_people != null ? fmtNum(d.verified_people) + ' orang' : 'Belum diverifikasi'], ['Catatan', esc(d.notes)]])}
       <div class="grid g2 mt"><div class="card stat"><div><div class="lb">Total transaksi distribusi</div><div class="v">${fmtNum(d.totals.trx)}</div></div></div><div class="card stat gold"><div><div class="lb">Total makanan diterima</div><div class="v">${fmtKg(d.totals.kg)}</div></div></div></div>
       <h3 class="mt">Riwayat Distribusi</h3><div class="card flush"><div class="table-wrap">${d.history.length ? `<table class="t"><thead><tr><th>ID</th><th>Waktu</th><th>Makanan</th><th>Lokasi</th><th class="n">Jumlah</th><th class="n">Berat</th></tr></thead><tbody>${d.history.map((h) => `<tr><td>${esc(h.code)}${h.status === 'Dibatalkan' ? ' ' + badge('Dibatalkan') : ''}</td><td>${fmtDT(h.dist_at)}</td><td>${esc(h.food)}</td><td>${esc(h.location)}</td><td class="n">${fmtNum(h.qty)} ${esc(h.unit)}</td><td class="n">${h.kg != null ? fmtKg(h.kg) : '–'}</td></tr>`).join('')}</tbody></table>` : empty('Belum ada distribusi', 'Belum ada makanan yang disalurkan ke penerima ini.')}</div></div>`,
-      { size: 'wide', footer: `<button class="btn ghost" data-close>Tutup</button>${can('admin', 'executive') ? '<button class="btn" id="ed">Ubah</button>' : ''}` });
+      { size: 'wide', footer: `<button class="btn ghost" data-close>Tutup</button>${can('admin') ? '<button class="btn" id="ed">Ubah</button>' : ''}` });
     m.el.querySelector('#ed')?.addEventListener('click', () => { m.close(); edit(d, reload); });
   };
-  el.innerHTML = head('Mitra Penerima Manfaat', 'Panti Asuhan, Area Distribusi, serta Perkumpulan atau Organisasi penerima distribusi makanan.', can('admin', 'executive') ? `<button class="btn" id="add">${icon('plus')} Tambah Penerima</button>` : '');
+  el.innerHTML = head('Mitra Penerima Manfaat', 'Panti Asuhan, Area Distribusi, serta Perkumpulan atau Organisasi penerima distribusi makanan.', canAdd('mitra') ? `<button class="btn" id="add">${icon('plus')} Tambah Penerima</button>` : '');
   const box = document.createElement('div'); el.append(box);
   const lp = listPage(box, { endpoint: '/beneficiaries', searchPlaceholder: 'Cari nama, ID, narahubung, kota, kategori…', filters: [],
     columns: [{ label: 'ID', render: (r) => `<span class="muted nowrap">${esc(r.code)}</span>` }, { label: 'Nama', render: (r) => `<a class="lnk" data-act="view">${esc(r.name)}</a><div class="small muted">${esc(r.city)}</div>` },
       { label: 'Sub-jenis', render: (r) => esc(r.category) }, { label: 'Narahubung', render: (r) => `${esc(r.contact_person) || '–'}<div class="small muted">${esc(r.phone)}</div>` }, { label: 'Est. Orang', cls: 'n', render: (r) => fmtNum(r.est_people) },
       { label: 'Diterima (kg)', cls: 'n', render: (r) => fmtNum(r.total_kg || 0) }, { label: 'Status', render: (r) => badge(r.status) }, { label: '', render: actionsM }],
-    empty: (f) => (f ? empty('Tidak ditemukan', 'Coba ubah kata kunci atau filter.') : empty('Belum ada penerima manfaat', 'Daftarkan lembaga atau komunitas penerima pertama.', can('admin', 'executive') ? '<button class="btn" data-addb>Tambah Penerima</button>' : '')),
+    empty: (f) => (f ? empty('Tidak ditemukan', 'Coba ubah kata kunci atau filter.') : empty('Belum ada penerima manfaat', 'Daftarkan lembaga atau komunitas penerima pertama.', canAdd('mitra') ? '<button class="btn" data-addb>Tambah Penerima</button>' : '')),
     onAction: (a, r, reload) => (a === 'edit' ? edit(r, reload) : view(r, reload)) });
   const add = () => edit(null, lp.reload); el.querySelector('#add')?.addEventListener('click', add); box.addEventListener('click', (e) => e.target.closest('[data-addb]') && add());
 }

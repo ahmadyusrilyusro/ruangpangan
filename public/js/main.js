@@ -2,23 +2,32 @@ import { landing } from './landing.js';
 import { ROLE, ALUMNI_PAGES, eyeify, state, api, esc, icon, logoSvg, rkLogo, setFavicon, toast, modal, busy, destroyCharts, can, field, lookups } from './core.js';
 
 const SECTIONS = [
-  { title: '', items: [['home', 'Homepage', 'home'], ['dashboard', 'Dashboard', 'grid'], { group: 'Presensi', icon: 'check', items: [['presensi_aktivitas', 'Aktivitas', 'calendar', null, 'Presensi – Aktivitas'], ['presensi_sekret', 'Kesekretariatan', 'home', null, 'Presensi – Kesekretariatan']] }] },
-  { title: 'Berdampak', items: [['foodrescue', 'Food Rescue', 'heart'], { group: 'Food Drive', icon: 'food', items: [['terima', 'Terima', 'download', null, 'Food Drive – Terima'], ['stok', 'Manajemen Stok', 'box', null, 'Food Drive – Manajemen Stok'], ['kelola', 'Kelola (segera hadir)', 'file', null, 'Food Drive – Kelola'], ['distribusi', 'Distribusi', 'users', null, 'Food Drive – Distribusi']] }, ['sustainability', 'Food Sustainability & Campaign', 'award'], ['delegasi', 'Delegasi & Pemateri', 'megaphone'], { group: 'Kemitraan', icon: 'users', items: [['kemitraan_aktivitas', 'Kemitraan Aktivitas', 'users', null, 'Kemitraan – Aktivitas'], ['kemitraan_akademik', 'Kemitraan Akademik dan Penelitian', 'file', null, 'Kemitraan – Akademik dan Penelitian'], ['kemitraan_media', 'Kemitraan Media', 'megaphone', null, 'Kemitraan – Media']] }, { group: 'Pendanaan', icon: 'coins', items: [['pendanaan_pengajuan', 'Pengajuan Kerjasama', 'file', null, 'Pendanaan – Pengajuan Kerjasama'], ['pendanaan_program', 'Program Pendanaan dan Inkubasi', 'trend', null, 'Pendanaan – Program Pendanaan dan Inkubasi'], ['pendanaan_galang', 'Penggalangan Dana', 'heart', null, 'Pendanaan – Penggalangan Dana']] }, ['mitra', 'Direktori Mitra', 'briefcase']] },
-  { title: 'Bertumbuh', items: [['impacts', 'Papan IMPACTS', 'trend'], ['event_internal', 'Ruang Pangan Event', 'calendar'], ['dokumen', 'Direktori Dokumen dan Aset', 'file'], ['struktur', 'Struktur Organisasi', 'sitemap'], ['alumni', 'Direktori Alumni', 'award']] },
+  { title: '', items: [['home', 'Homepage', 'home'], { group: 'Presensi', icon: 'check', items: [['presensi_aktivitas', 'Aktivitas', 'calendar', null, 'Presensi – Aktivitas'], ['presensi_sekret', 'Kesekretariatan', 'home', null, 'Presensi – Kesekretariatan']] }, ['impacts', 'Papan IMPACTS', 'trend']] },
+  { title: 'Berdampak', items: [
+    { group: 'Project', icon: 'folder', items: [['foodrescue', 'Food Rescue', 'heart'], ['fooddrive', 'Food Drive', 'food'], ['sustainability', 'Food Sustainability & Campaign', 'award']] },
+    { group: 'Partnership', icon: 'handshake', items: [['mitra', 'Direktori Mitra', 'briefcase'], ['tetamu', 'Tetamu', 'megaphone'], ['kemitraan', 'Kemitraan', 'users'], ['pendanaan', 'Pendanaan', 'coins']] }] },
+  { title: 'Bertumbuh', items: [
+    { group: 'Event', icon: 'calendar', items: [['event_internal', 'Ruang Pangan Event', 'calendar'], ['event_acq', 'Acquisition & Recruitment', 'users'], ['event_memori', 'Memori dan Perayaan', 'heart']] },
+    ['struktur', 'Struktur Organisasi & Alumni', 'sitemap'],
+    { group: 'Personalia', icon: 'briefcase', items: [['dokumen', 'Direktori Dokumen dan Aset', 'file'], ['kebendaharaan', 'Direktori Kebendaharaan', 'wallet']] },
+    { group: 'Publikasi dan Dokumentasi', icon: 'newspaper', items: [['konten', 'Manajemen Konten', 'file']] }] },
 ];
 const HIDDEN = [['agenda', 'Agenda', 'calendar'], ['profile', 'Profil', 'user'],  ['settings', 'Pengaturan', 'sliders', 'admin']]; // dibuka dari menu pengguna (kanan atas), tidak ada di sidebar
 const flat = (items) => items.flatMap((i) => (i.group ? i.items : [i]));
 const NAV = [...SECTIONS.flatMap((s) => flat(s.items)), ...HIDDEN];
 // alamat lama / sub-halaman → [halaman, tab]
-const ALIAS = { penerimaan: ['terima'], laporan: ['kelola'], makanan: ['stok', 'makanan'], jadwal: ['agenda', 'jadwal'], project: ['agenda', 'project'], event: ['agenda', 'event'], penerima: ['mitra', 'penerima'], prosedur: ['dokumen', 'dokumen'], pengaturan: ['profile'] };
+const ALIAS = { penerimaan: ['fooddrive', 'terima'], terima: ['fooddrive', 'terima'], distribusi: ['fooddrive', 'distribusi'], laporan: ['fooddrive', 'riwayat'], kelola: ['fooddrive', 'riwayat'], stok: ['fooddrive', 'stok'], makanan: ['fooddrive', 'stok'], dashboard: ['home'],
+  delegasi: ['tetamu', 'delegasi'], pemateri: ['tetamu', 'pemateri'], kemitraan_aktivitas: ['kemitraan', 'aktivitas'], kemitraan_akademik: ['kemitraan', 'akademik'], kemitraan_media: ['kemitraan', 'media'], pendanaan_pengajuan: ['pendanaan', 'sponsorship'], pendanaan_program: ['pendanaan', 'program'], pendanaan_galang: ['pendanaan', 'galang'],
+  sust_creative: ['sustainability', 'creative'], sust_nature: ['sustainability', 'nature'], sust_gleaning: ['sustainability', 'gleaning'], alumni: ['struktur', 'alumni'],
+  jadwal: ['agenda', 'jadwal'], project: ['agenda', 'project'], event: ['agenda', 'event'], penerima: ['mitra', 'penerima'], prosedur: ['dokumen', 'dokumen'], aset: ['dokumen', 'aset'], pengaturan: ['profile'] };
 const dir = (key, sub) => () => import('./directory.js').then((m) => ({ default: m.default(key, sub) }));
 const comp = (k) => () => import('./composite.js').then((m) => ({ default: m[k] }));
-const PAGES = { home: () => import('./home.js'), dashboard: () => import('./dashboard.js'), foodrescue: comp('foodrescue'), sustainability: comp('sustainability'), terima: comp('terima'), kelola: comp('kelola'), stok: () => import('./foodrescue.js').then((m) => ({ default: m.stok })), distribusi: comp('distribusi'),
-  mitra: comp('mitra'), delegasi: comp('delegasi'), kemitraan_aktivitas: comp('kemitraan_aktivitas'), kemitraan_akademik: comp('kemitraan_akademik'), kemitraan_media: comp('kemitraan_media'), pendanaan_pengajuan: comp('pendanaan_pengajuan'), pendanaan_program: comp('pendanaan_program'), pendanaan_galang: comp('pendanaan_galang'), event_internal: comp('event_internal'), dokumen: comp('dokumen'), agenda: comp('agenda'),
+const PAGES = { home: () => import('./home.js'), foodrescue: comp('foodrescue'), fooddrive: comp('fooddrive'), sustainability: comp('sustainability'),
+  mitra: comp('mitra'), tetamu: comp('tetamu'), kemitraan: comp('kemitraan'), pendanaan: comp('pendanaan'), event_internal: comp('event_internal'), event_acq: comp('event_acq'), event_memori: comp('event_memori'),
+  struktur: comp('struktur'), dokumen: comp('dokumen'), kebendaharaan: comp('kebendaharaan'), konten: comp('konten'), agenda: comp('agenda'),
   profile: () => import('./profile.js'), settings: () => import('./settings.js'),
-  struktur: comp('struktur'),
   presensi_aktivitas: () => import('./presensi.js').then((m) => ({ default: m.aktivitas })), presensi_sekret: () => import('./presensi.js').then((m) => ({ default: m.sekret })),
-  alumni: () => import('./alumni.js'), impacts: () => import('./impacts.js') };
+  impacts: () => import('./maintenance.js').then((m) => ({ default: m.maintenance('Papan IMPACTS') })) }; // dikunci sementara (maintenance); halaman asli: ./impacts.js
 const app = document.getElementById('app');
 const allowedPage = (id) => state.user?.role !== 'alumni' || ALUMNI_PAGES.includes(id);
 
@@ -50,7 +59,7 @@ function entry() { // belum login: '/' = landing publik, '/login' = kotak login;
 }
 
 async function start() {
-  try { const me = await api('/auth/me'); Object.assign(state, { user: me.user, settings: me.settings, C: me.constants, lock: me.profile_lock || null }); }
+  try { const me = await api('/auth/me'); Object.assign(state, { addMenus: me.add_menus || [], user: me.user, settings: me.settings, C: me.constants, lock: me.profile_lock || null }); }
   catch { return entry(); }
   if (location.pathname !== '/') history.replaceState(null, '', '/' + (location.hash || '#/home'));
   layout(); route(); api('/profile').then((p) => { setAvatar(p.photos.formal); setWho(p.title); }).catch(() => setWho(''));
@@ -123,7 +132,7 @@ async function route() {
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === def[0]));
   document.querySelectorAll('.nav-kids a.active').forEach((a) => { const b = a.closest('.nav-kids').previousElementSibling; b.setAttribute('aria-expanded', 'true'); a.closest('.nav-kids').hidden = false; });
   const pageTitle = def[4] || def[1]; document.getElementById('title').textContent = pageTitle; document.title = `${pageTitle} – Rangkulan`; setFavicon('/favicon-32x32.png');
-  const view = document.getElementById('view'); view.classList.toggle('wide', id === 'struktur'); const tok = ++navToken; destroyCharts();
+  const view = document.getElementById('view'); view.classList.toggle('wide', id === 'struktur' && (tab || 'yayasan') !== 'alumni'); const tok = ++navToken; destroyCharts();
   view.innerHTML = '<div class="skeleton">Memuat dampak…</div>';
   try { if (!state.lock) await lookups(true); const mod = await PAGES[def[0]](); if (tok !== navToken) return; view.innerHTML = ''; await mod.default(view, { tab }); if (state.lock) view.insertAdjacentHTML('afterbegin', lockBanner()); }
   catch (e) { if (tok === navToken) view.innerHTML = `<div class="card empty"><b>Terjadi kesalahan</b>${esc(e.message)}</div>`; }

@@ -51,9 +51,8 @@ Tipografi landing page memakai skala **rasio emas (φ = 1,618)**: 16 → 25,9 �
 
 ## Modul (sidebar)
 
-- **Homepage** (sambutan setelah login): sapaan "Selamat Datang, [Nama]!", ringkasan project dan event terdekat, serta pintasan ke menu utama.
-- **Dashboard** (menu di bawah Homepage; dulu bernama Home Page): filter (periode, program, mitra, penerima manfaat) dan grafik utama (sementara data ilustrasi). Banner capaian dan Selayang Pandang hanya tampil di landing page publik (`/`).
-- **Berdampak:** Terima & Distribusi (tab Penerimaan Surplus · Distribusi Surplus · Rekap & Laporan dengan ekspor `.xlsx`/`.pdf`/`.csv`) · Manajemen Stok (tab Stok per Batch · Riwayat Pergerakan · Data Makanan) · Direktori Project · Direktori Mitra · Direktori Penerima Manfaat.
+- **Homepage** (sambutan setelah login): sapaan "Selamat Datang, [Nama]!" dan kalender agenda (kartu Akses Cepat dan Dashboard sudah dihapus). Presensi ada di grup Presensi tepat di bawah Homepage.
+- **Sidebar** disusun dalam grup (lihat "Struktur menu" di bawah): Papan IMPACTS, Berdampak (Project, Partnership), dan Bertumbuh (Event, Struktur Organisasi & Alumni, Personalia, Publikasi dan Dokumentasi).
 - **Bertumbuh:** Struktur Organisasi (tab Yayasan Harmoni Dampak Lestari Indonesia · Ruang Pangan [filter kepengurusan; satu kotak per orang dengan foto, nama, jabatan President/Vice President/Team Leader/Team Member]; data awal dari bagan resmi) · Direktori Prosedur · Direktori Event (tab Event · Jadwal Kegiatan) · Direktori Alumni.
 - **Profil dan Pengaturan:** Profil (akun, kata sandi) · Pengaturan (pengguna, aplikasi, capaian historis, jejak audit; khusus admin).
 
@@ -108,22 +107,27 @@ test/    api.test.js
 - **Kepengurusan** (dulu "angkatan"): Identitas memuat Nomor ID serta Kepengurusan Awal Bergabung dan Saat Ini Aktif (urut Perdana, Bhavana, Naladhipa, Mahavira, Ghamakarta, Saivara, Aksanara). Section Peran otomatis membuat satu subsection "Kepengurusan <nama>" untuk setiap kepengurusan dari awal sampai aktif; tiap subsection wajib diisi (organisasi, department, posisi, team sesuai aturan). Sebutan posisi memakai kepengurusan aktif. Data lama dinaikkan otomatis saat dibaca.
 
 ## Struktur menu (sidebar)
-- Homepage, Dashboard.
-- **Berdampak**: Terima & Distribusi, Manajemen Stok, Direktori Mitra.
-- **Bertumbuh**: Direktori Dokumen dan Aset, Struktur Organisasi, Direktori Alumni.
-- **Agenda** (project, event, jadwal kegiatan) tidak ada di sidebar; dibuka dari Homepage (Agenda Terdekat dan kartu Akses Cepat). Dua agenda contoh dibuat sekali saat pertama dijalankan (`SEED_SAMPLE_AGENDA=0` menonaktifkannya).
+- **Homepage** (sapaan + kalender) dan grup **Presensi** (Aktivitas, Kesekretariatan).
+- **Papan IMPACTS**: dikunci sementara. Halaman tampil buram dengan tulisan "Sedang maintenance" dan ikon palu (`public/js/maintenance.js`); halaman asli ada di `public/js/impacts.js` dan tinggal dikembalikan di `PAGES` (main.js).
+- **Berdampak → Project**: Food Rescue (Aktivitas, Riwayat) · Food Drive (Terima, Manajemen Stok, Distribusi, Riwayat) · Food Sustainability & Campaign (Food Creative Campaign, Food Back to Nature, Gleaning, Riwayat).
+- **Berdampak → Partnership**: Direktori Mitra (jenis-jenis mitra) · Tetamu (Delegasi, Pemateri, Riwayat) · Kemitraan (Aktivitas, Akademik, Media, Riwayat) · Pendanaan (Pengajuan Sponsorship, Program Pendanaan & Inkubasi, Penggalangan Dana, Riwayat).
+- **Bertumbuh → Event**: Ruang Pangan Event · Acquisition & Recruitment · Memori dan Perayaan (masing-masing Aktivitas dan Riwayat).
+- **Bertumbuh → Struktur Organisasi & Alumni** (satu menu): tab Yayasan Harmoni Dampak Lestari, Ruang Pangan, Direktori Alumni.
+- **Bertumbuh → Personalia**: Direktori Dokumen dan Aset (Dokumen, Aset, Aset Digital) · Direktori Kebendaharaan (Mutasi, Uang Kas). **Publikasi dan Dokumentasi**: Manajemen Konten. Aset Digital, Kebendaharaan, dan Manajemen Konten masih berupa halaman "Segera hadir".
+- Alamat lama (mis. `#/terima`, `#/stok`, `#/delegasi`, `#/alumni`) tetap bekerja lewat ALIAS di `main.js`. **Agenda** tidak ada di sidebar; dibuka dari kalender Homepage. Dua agenda contoh dibuat sekali saat pertama dijalankan (`SEED_SAMPLE_AGENDA=0` menonaktifkannya).
+- **Otorisasi Menu** (Pengaturan → Otorisasi Menu): admin mencantumkan nama yang boleh **menambah** data per menu (Food Rescue, Food Drive Terima/Distribusi, Sustainability, Mitra, Tetamu, Kemitraan, Pendanaan, Event, Dokumen dan Aset, Kebendaharaan, Konten). **Melihat**: semua sesuai kewenangan. **Mengubah dan menghapus**: administrator saja. Laporan aktivitas tetap dibuat oleh yang ditugaskan.
+- **Kunci profil 100%** berlaku untuk semua menu (bukan khusus Direktori Alumni); selama profil belum lengkap, hanya halaman Profil yang terbuka (kecuali administrator).
 - **Direktori Mitra** punya 8 sub-halaman: Pemerintah, Asosiasi dan Jejaring Kelembagaan, Perusahaan (Korporasi / SME), Donatur Pangan, Organisasi dan Komunitas, Media dan Publikasi, Akademik dan Penelitian, Penerima Manfaat (Panti Asuhan / Area Distribusi / Perkumpulan atau Organisasi). Mitra lama otomatis menjadi Donatur Pangan; kategori penerima manfaat lama dipetakan ke tiga kategori baru.
-- **Direktori Dokumen dan Aset**: sub-halaman Dokumen (dulu Prosedur) dan Aset. Dashboard menghitung "Project dijalankan" dari project berstatus Berjalan atau Selesai.
+- **Direktori Dokumen dan Aset**: lihat di atas. Dashboard lama sudah dihapus dari aplikasi; endpoint `/api/dashboard` masih ada untuk kompatibilitas.
 - **Direktori Alumni**: 1 kartu per nomor anggota (187 orang, urut nomor), dengan pencarian, filter Kepengurusan Bergabung, dan filter Label (Aktif/Alumni/Gagal). Label *Aktif* hanya untuk yang tercantum di struktur Ruang Pangan Aksanara; yang hanya di struktur Yayasan atau tidak ada di struktur = *Alumni*. Angkatan selalu mengikuti rentang nomor anggota (2001–2016 Perdana, 2201–2225 Bhavana, 2301–2327 Naladhipa, 2328–2364 Mahavira, 2401–2417 Ghamakarta, 2501–2535 Saivara, 2601–2629 Aksanara). Kartu detail menampilkan semua pendidikan (Jenjang + Jurusan + Kampus (tahun - tahun)) dan semua pekerjaan dari profil.
-- **Direktori Alumni terkunci** untuk pengguna yang profilnya belum 100% (kecuali administrator): halaman tampil buram dengan kartu pengganti (tanpa data asli), tidak bisa diklik tetapi bisa di-scroll, ada daftar isian yang masih kosong dan tombol *Lengkapi Profil Sekarang*. Server juga menolak (`403`) `GET /api/alumni` dan `/api/alumni/:no` untuk pengguna yang belum lengkap.
 - **Akun seluruh anggota registri** (187): akun untuk alumni dibuat otomatis saat aplikasi dijalankan (username = nama lengkap huruf kecil tanpa spasi, maksimal 3 kata; sandi awal `bertumbuh`, wajib diganti). **Login** menerima username *atau* Nomor ID RP (mis. `HDLRP2005`, tidak peka huruf besar-kecil).
 
 ## Kewenangan pengguna (Pengaturan → Pengguna)
 | Kewenangan | Menu | Hak tulis |
 |---|---|---|
-| **Administrator** | semua | seluruh hak akses |
-| **Executive** (President & Vice President) | semua | + menambah/mengubah **agenda** (project, event, jadwal), **mitra** (semua jenis, termasuk penerima manfaat), dan aset; + mencatat terima & distribusi |
-| **Reguler** | semua | mencatat terima & distribusi (lapor dan terima); tidak menambah mitra atau agenda |
+| **Administrator** | semua | seluruh hak akses; satu-satunya yang boleh mengubah/menghapus |
+| **Executive** (President & Vice President) | semua | mencatat terima & distribusi; menambah data hanya pada menu yang diizinkan di Otorisasi Menu |
+| **Reguler** | semua | mencatat terima & distribusi (lapor dan terima); menambah data hanya pada menu yang diizinkan di Otorisasi Menu |
 | **Alumni** | hanya Homepage, Struktur Organisasi, Direktori Alumni, Profil | hanya profil sendiri |
 
 Server menolak (`403`) endpoint di luar daftar untuk kewenangan Alumni. Migrasi otomatis dari peran lama: `staff` → Reguler; `viewer` yang tercantum di struktur Ruang Pangan Aksanara → Executive (President/Vice President) atau Reguler, selebihnya → Alumni. Akun baru dari registri nomor anggota yang belum punya akun dibuat sebagai Alumni. Peran di organisasi (Team Leader, President, dst.) tetap diisi di Profil; kewenangan hanya mengatur hak akses aplikasi.

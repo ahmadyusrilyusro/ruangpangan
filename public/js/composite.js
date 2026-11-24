@@ -17,36 +17,42 @@ function composite({ base, title, sub, tabs }) {
   };
 }
 const soon = (title, sub) => async (el) => { el.innerHTML = `<div class="pagehead"><div><h2>${esc(title)}</h2><p>${esc(sub)}</p></div></div><div class="card empty"><b>Segera hadir</b>Halaman ini sedang disiapkan.</div>`; };
-export const sustainability = soon('Food Sustainability & Campaign', 'Program keberlanjutan pangan dan kampanye.');
-export const struktur = composite({ base: 'struktur', title: 'Struktur Organisasi', sub: 'Struktur Yayasan Harmoni Dampak Lestari Indonesia dan struktur Ruang Pangan per kepengurusan.',
-  tabs: [{ id: 'yayasan', label: 'Yayasan Harmoni Dampak Lestari Indonesia', load: () => import('./struktur.js').then((m) => ({ default: m.yayasan })) }, { id: 'ruangpangan', label: 'Ruang Pangan', load: () => import('./struktur.js').then((m) => ({ default: m.ruangPangan })) }] });
+export const struktur = composite({ base: 'struktur', title: 'Struktur Organisasi & Alumni', sub: 'Struktur Yayasan Harmoni Dampak Lestari Indonesia, struktur Ruang Pangan per kepengurusan, dan direktori alumni.',
+  tabs: [{ id: 'yayasan', label: 'Yayasan Harmoni Dampak Lestari Indonesia', load: () => import('./struktur.js').then((m) => ({ default: m.yayasan })) }, { id: 'ruangpangan', label: 'Ruang Pangan', load: () => import('./struktur.js').then((m) => ({ default: m.ruangPangan })) }, { id: 'alumni', label: 'Direktori Alumni', load: () => import('./alumni.js') }] });
 /* Direktori Mitra: 8 jenis mitra, masing-masing satu sub-halaman (hanya kotak pencarian, tanpa filter) */
 const mitraTab = (id, label, type) => ({ id, label, load: () => import('./master.js').then((m) => ({ default: m.partnersOf(type) })) });
 export const mitra = composite({ base: 'mitra', title: 'Direktori Mitra', sub: 'Mitra Ruang Pangan berdasarkan jenisnya: pemerintah, jejaring, perusahaan, donatur pangan, komunitas, media, akademik, dan penerima manfaat.',
   tabs: [mitraTab('pemerintah', 'Mitra Pemerintah', 'Mitra Pemerintah'), mitraTab('asosiasi', 'Mitra Asosiasi dan Jejaring Kelembagaan', 'Mitra Asosiasi dan Jejaring Kelembagaan'), mitraTab('perusahaan', 'Mitra Perusahaan', 'Mitra Perusahaan'),
     mitraTab('donatur', 'Mitra Donatur Pangan', 'Mitra Donatur Pangan'), mitraTab('organisasi', 'Mitra Organisasi dan Komunitas', 'Mitra Organisasi dan Komunitas'), mitraTab('media', 'Mitra Media dan Publikasi', 'Mitra Media dan Publikasi'),
     mitraTab('akademik', 'Mitra Akademik dan Penelitian', 'Mitra Akademik dan Penelitian'), { id: 'penerima', label: 'Mitra Penerima Manfaat', load: () => import('./master.js').then((m) => ({ default: m.beneficiaries })) }] });
-/* Direktori Dokumen dan Aset: dua sub-halaman */
-export const dokumen = composite({ base: 'dokumen', title: 'Direktori Dokumen dan Aset', sub: 'Dokumen (SOP, perjanjian, proposal, laporan) dan aset milik Ruang Pangan.',
-  tabs: [{ id: 'dokumen', label: 'Dokumen', load: dirPage('prosedur', 'Prosedur operasional (SOP), perjanjian, proposal, laporan, dan dokumen kerja lainnya.') }, { id: 'aset', label: 'Aset', load: dirPage('aset', 'Inventaris aset dan perlengkapan milik Ruang Pangan.') }] });
+/* Direktori Dokumen dan Aset (grup Personalia): Dokumen, Aset, Aset Digital */
+const later = (title, sub) => () => Promise.resolve({ default: soon(title, sub) });
+export const dokumen = composite({ base: 'dokumen', title: 'Direktori Dokumen dan Aset', sub: 'Dokumen (SOP, perjanjian, proposal, laporan), aset fisik, dan aset digital milik Ruang Pangan.',
+  tabs: [{ id: 'dokumen', label: 'Dokumen', load: dirPage('prosedur', 'Prosedur operasional (SOP), perjanjian, proposal, laporan, dan dokumen kerja lainnya.') }, { id: 'aset', label: 'Aset', load: dirPage('aset', 'Inventaris aset dan perlengkapan milik Ruang Pangan.') }, { id: 'aset_digital', label: 'Aset Digital', load: later('Aset Digital', 'Akun, domain, berkas desain, dan aset digital lain milik Ruang Pangan.') }] });
+export const kebendaharaan = composite({ base: 'kebendaharaan', title: 'Direktori Kebendaharaan', sub: 'Mutasi dan uang kas Ruang Pangan.',
+  tabs: [{ id: 'mutasi', label: 'Mutasi', load: later('Mutasi', 'Catatan mutasi keuangan.') }, { id: 'kas', label: 'Uang Kas', load: later('Uang Kas', 'Catatan uang kas anggota.') }] });
+export const konten = soon('Manajemen Konten', 'Perencanaan, produksi, dan arsip konten publikasi dan dokumentasi Ruang Pangan.');
 /* Agenda: project, event, dan jadwal kegiatan. Tidak ada di sidebar; dibuka dari Homepage. */
 export const agenda = composite({ base: 'agenda', title: 'Agenda', sub: 'Project, event, dan jadwal kegiatan Ruang Pangan.',
   tabs: [{ id: 'kalender', label: 'Kalender', load: () => import('./calendar.js') }, { id: 'project', label: 'Project', load: dirPage('project', 'Daftar project dan program yang dijalankan. Project yang berjalan atau selesai otomatis menambah capaian di Dashboard.') }, { id: 'event', label: 'Event', load: dirPage('event', 'Event internal, eksternal, dan kolaborasi.') }, { id: 'jadwal', label: 'Jadwal Kegiatan', load: dirPage('jadwal', 'Penjadwalan kegiatan Ruang Pangan.') }] });
-/* Food Rescue dan Food Drive (Terima, Distribusi): masing-masing dua halaman, Aktivitas dan Riwayat */
+/* Food Rescue dan Food Drive: Aktivitas dan Riwayat */
 const fr = (kind) => ({ aktivitas: () => import('./foodrescue.js').then((m) => ({ default: m.aktivitas(kind) })), riwayat: () => import('./foodrescue.js').then((m) => ({ default: m.riwayat(kind) })) });
 const frTabs = (kind) => [{ id: 'aktivitas', label: 'Aktivitas', load: fr(kind).aktivitas }, { id: 'riwayat', label: 'Riwayat', load: fr(kind).riwayat }];
 export const foodrescue = composite({ base: 'foodrescue', title: 'Food Rescue', sub: 'Terima donasi dan langsung dibagikan ke penerima manfaat pada hari yang sama. Satu laporan per aktivitas.', tabs: frTabs('rescue') });
-export const terima = composite({ base: 'terima', title: 'Food Drive – Terima', sub: 'Laporan penerimaan donasi pangan dari donatur. Hasilnya menjadi stok di Manajemen Stok.', tabs: frTabs('terima') });
-export const distribusi = composite({ base: 'distribusi', title: 'Food Drive – Distribusi', sub: 'Laporan pembagian donasi dari stok ke penerima manfaat. Varian donasi mengikuti Manajemen Stok.', tabs: frTabs('distribusi') });
-export const kelola = soon('Food Drive – Kelola', 'Pengelolaan donasi (opsional) sebelum didistribusikan.');
+/* Food Drive: Terima, Manajemen Stok, Distribusi, lalu Riwayat (gabungan laporan Terima dan Distribusi) */
+const driveHistory = async (el) => { el.innerHTML = '<h3 style="margin:0 0 8px">Riwayat Terima</h3><div id="h1"></div><h3 style="margin:22px 0 8px">Riwayat Distribusi</h3><div id="h2"></div>'; const m = await import('./foodrescue.js'); await Promise.all([m.riwayat('terima')(el.querySelector('#h1')), m.riwayat('distribusi')(el.querySelector('#h2'))]); };
+export const fooddrive = composite({ base: 'fooddrive', title: 'Food Drive', sub: 'Laporan penerimaan donasi pangan, stok, dan distribusi ke penerima manfaat. Stok = donasi diterima dikurangi yang didistribusikan.',
+  tabs: [{ id: 'terima', label: 'Terima', load: fr('terima').aktivitas }, { id: 'stok', label: 'Manajemen Stok', load: () => import('./foodrescue.js').then((m) => ({ default: m.stok })) }, { id: 'distribusi', label: 'Distribusi', load: fr('distribusi').aktivitas }, { id: 'riwayat', label: 'Riwayat', load: () => Promise.resolve({ default: driveHistory }) }] });
 
-/* Kegiatan umum: Delegasi & Pemateri, Kemitraan, Pendanaan, Event. Masing-masing dua tab: Aktivitas dan Riwayat */
-const kg = (base, title, sub) => composite({ base, title, sub, tabs: [{ id: 'aktivitas', label: 'Aktivitas', load: () => import('./kegiatan.js').then((m) => ({ default: m.aktivitas(base, title) })) }, { id: 'riwayat', label: 'Riwayat', load: () => import('./kegiatan.js').then((m) => ({ default: m.riwayat(base, title) })) }] });
-export const delegasi = kg('delegasi', 'Delegasi & Pemateri', 'Penugasan delegasi dan pemateri Ruang Pangan pada acara pihak lain. Satu laporan per aktivitas.');
-export const kemitraan_aktivitas = kg('kemitraan_aktivitas', 'Kemitraan – Aktivitas', 'Aktivitas bersama mitra. Satu laporan per aktivitas.');
-export const kemitraan_akademik = kg('kemitraan_akademik', 'Kemitraan – Akademik dan Penelitian', 'Kegiatan kemitraan dengan perguruan tinggi dan lembaga penelitian.');
-export const kemitraan_media = kg('kemitraan_media', 'Kemitraan – Media', 'Kegiatan kemitraan dengan media dan publikasi.');
-export const pendanaan_pengajuan = kg('pendanaan_pengajuan', 'Pendanaan – Pengajuan Kerjasama', 'Aktivitas pengajuan kerjasama pendanaan.');
-export const pendanaan_program = kg('pendanaan_program', 'Pendanaan – Program Pendanaan dan Inkubasi', 'Aktivitas program pendanaan dan inkubasi.');
-export const pendanaan_galang = kg('pendanaan_galang', 'Pendanaan – Penggalangan Dana', 'Aktivitas penggalangan dana.');
-export const event_internal = kg('event_internal', 'Ruang Pangan Event', 'Kegiatan internal untuk mempererat kebersamaan (bukan program dampak): Open Recruitment, Welcoming Party, One Fine Day, Farewell Party, dan lainnya.');
+/* Kegiatan umum (Food Sustainability, Tetamu, Kemitraan, Pendanaan, Event): tiap kategori punya tab Aktivitas; tab Riwayat menggabungkan seluruh kategori pada halaman itu */
+const kgTab = (id, label, grp) => ({ id, label, load: () => import('./kegiatan.js').then((m) => ({ default: m.aktivitas(grp, label) })) });
+const kgHist = (label, grps) => ({ id: 'riwayat', label: 'Riwayat', load: () => import('./kegiatan.js').then((m) => ({ default: m.riwayat(grps.join(','), label) })) });
+const kgPage = (base, title, sub, cats) => composite({ base, title, sub, tabs: [...cats.map(([id, l, g]) => kgTab(id, l, g)), kgHist(title, cats.map((c) => c[2]))] });
+export const sustainability = kgPage('sustainability', 'Food Sustainability & Campaign', 'Program keberlanjutan pangan dan kampanye: Food Creative Campaign, Food Back to Nature, dan Gleaning.', [['creative', 'Food Creative Campaign', 'sust_creative'], ['nature', 'Food Back to Nature', 'sust_nature'], ['gleaning', 'Gleaning', 'sust_gleaning']]);
+export const tetamu = kgPage('tetamu', 'Tetamu', 'Penugasan delegasi dan pemateri Ruang Pangan pada acara pihak lain. Satu laporan per aktivitas.', [['delegasi', 'Delegasi', 'delegasi'], ['pemateri', 'Pemateri', 'pemateri']]);
+export const kemitraan = kgPage('kemitraan', 'Kemitraan', 'Aktivitas kemitraan bersama mitra, kampus dan lembaga penelitian, serta media.', [['aktivitas', 'Kemitraan Aktivitas', 'kemitraan_aktivitas'], ['akademik', 'Kemitraan Akademik', 'kemitraan_akademik'], ['media', 'Kemitraan Media', 'kemitraan_media']]);
+export const pendanaan = kgPage('pendanaan', 'Pendanaan', 'Pengajuan sponsorship, program pendanaan dan inkubasi, serta penggalangan dana.', [['sponsorship', 'Pengajuan Sponsorship', 'pendanaan_pengajuan'], ['program', 'Program Pendanaan & Inkubasi', 'pendanaan_program'], ['galang', 'Penggalangan Dana', 'pendanaan_galang']]);
+const kg = (base, title, sub) => composite({ base, title, sub, tabs: [kgTab('aktivitas', 'Aktivitas', base), { id: 'riwayat', label: 'Riwayat', load: () => import('./kegiatan.js').then((m) => ({ default: m.riwayat(base, title) })) }] });
+export const event_internal = kg('event_internal', 'Ruang Pangan Event', 'Kegiatan internal untuk mempererat kebersamaan (bukan program dampak): Welcoming Party, One Fine Day, Farewell Party, dan lainnya.');
+export const event_acq = kg('event_acq', 'Acquisition & Recruitment', 'Kegiatan perekrutan dan penjaringan anggota baru Ruang Pangan, termasuk Open Recruitment.');
+export const event_memori = kg('event_memori', 'Memori dan Perayaan', 'Kegiatan kenangan dan perayaan bersama Ruang Pangan.');

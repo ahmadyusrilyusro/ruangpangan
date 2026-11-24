@@ -259,12 +259,11 @@ async function load(id) {
   a.narasi = narasi(a); return a;
 }
 
-/* Hak membuat/mengubah aktivitas (penugasan): Administrator dan Massara Hannifa (Nomor ID HDLRP2501; nama juga dicocokkan agar tetap berlaku bila Nomor ID belum tertaut). */
-const PENGELOLA_NO = ['HDLRP2501'];
-const normName = (n) => String(n || '').toLowerCase().replace(/[^a-z]/g, '').replace(/nn/g, 'n');
-const PENGELOLA_NAMA = new Set(['massarahanifa']);
-const canManage = (u) => u.role === 'admin' || PENGELOLA_NO.includes(u.member_no) || PENGELOLA_NAMA.has(normName(u.name));
-const MANAGE = (req, res, next) => (canManage(req.user) ? next() : res.status(403).json({ error: 'Hanya Massara Hannifa dan Administrator yang dapat menambah atau mengubah aktivitas Food Rescue dan Food Drive' }));
+const AKSES = require('./akses');
+/* Menambah aktivitas: administrator atau nama yang diberi akses pada menu (Pengaturan > Otorisasi Menu). Mengubah/menghapus: administrator saja. */
+const menuOf = (kind) => (kind === 'terima' || kind === 'distribusi' ? kind : 'foodrescue'); // kunci menu otorisasi
+const ADD_AG = AKSES.ADD((req) => menuOf(req.body?.kind));
+const MANAGE = (req, res, next) => (req.user.role === 'admin' ? next() : res.status(403).json({ error: 'Hanya administrator yang dapat mengubah atau menghapus aktivitas' }));
 /* nama-nama yang menunjuk pengguna ini: nama akun + nama di Struktur Organisasi yang tertaut ke Nomor ID-nya */
 async function aliases(user) { const set = new Set([user.name]); if (user.member_no) for (const r of await q('SELECT name FROM org_members WHERE member_no=?', user.member_no)) set.add(r.name); return set; }
 const assignedTo = (ag, al) => al.has(ag.coordinator) || ag.heroes.some((h) => al.has(h));
@@ -278,7 +277,7 @@ async function myAgendas(user) {
 
 module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
   const r = express.Router();
-  r.get('/fr/config', async (req, res) => { const kind = KINDS.includes(req.query.kind) ? req.query.kind : 'rescue'; res.json({ can_manage: canManage(req.user), projects: await projectsWithVariants(false, programOf(kind), kind === 'distribusi'), heroes: await people(true), koordinator: await people(false), kolaborator: await collabs(), units: C.UNITS }); });
+  r.get('/fr/config', async (req, res) => { const kind = KINDS.includes(req.query.kind) ? req.query.kind : 'rescue'; res.json({ can_manage: req.user.role === 'admin', can_add: await AKSES.canAdd(req.user, menuOf(req.query.kind)), projects: await projectsWithVariants(false, programOf(kind), kind === 'distribusi'), heroes: await people(true), koordinator: await people(false), kolaborator: await collabs(), units: C.UNITS }); });
   r.get('/fr/projects', ADMIN, async (req, res) => res.json({ projects: await projectsWithVariants(true, KINDS.includes(req.query.kind) ? programOf(req.query.kind) : null, req.query.kind === 'distribusi'), units: C.UNITS }));
   r.post('/fr/projects', ADMIN, async (req, res) => { const d = projectInput(req.body); const id = await saveProject(null, d); await audit(req.user, 'TAMBAH', 'pengaturan donasi', id, d.name, req.ip); res.status(201).json({ id }); });
   r.put('/fr/projects/:id', ADMIN, async (req, res) => {
@@ -295,9 +294,9 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
   r.get('/fr/agendas', async (req, res) => {
     const st = req.query.status === 'Selesai' ? 'Selesai' : 'Direncanakan'; const al = await aliases(req.user); const kind = req.query.kind === 'all' ? null : KINDS.includes(req.query.kind) ? req.query.kind : 'rescue'; // 'all' = semua jenis (untuk Homepage)
     const rows = (await q(`${agSel} WHERE g.status=? ${kind ? 'AND g.kind=?' : ''} ORDER BY g.agenda_date ${st === 'Selesai' ? 'DESC' : ''}, g.id`, st, ...(kind ? [kind] : []))).map(agRow).map((g) => { const mine = assignedTo(g, al); return { ...g, mine, need_confirm: !mine && req.user.role !== 'admin' }; });
-    res.json({ rows: await require('./konfirmasi').attach('fr', rows, req.user), can_manage: canManage(req.user) });
+    res.json({ rows: await require('./konfirmasi').attach('fr', rows, req.user), can_manage: req.user.role === 'admin', can_add: await AKSES.canAdd(req.user, menuOf(kind)) });
   });
-  r.post('/fr/agendas', MANAGE, idem, async (req, res) => {
+  r.post('/fr/agendas', ADD_AG, idem, async (req, res) => {
     const kind = oneOf(str(req.body.kind) || 'rescue', KINDS, 'Jenis aktivitas'); const d = await agInput(req.body, kind); const t = nowStr();
     const id = (await run('INSERT INTO fr_agendas(code,agenda_date,project_id,coordinator,heroes,kind,mode,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)', await nextCode({ rescue: 'FRG', terima: 'FDG-T', distribusi: 'FDG-D' }[kind], d.date.slice(0, 4)), d.date, d.project_id, d.coordinator, JSON.stringify(d.heroes), kind, d.mode, req.user.id, t, t)).lastInsertRowid;
     if (d.mode === 'konfirmatif') { const pn = await q1('SELECT name FROM fr_projects WHERE id=?', d.project_id); await require('./push').notifyAksanara({ title: 'Konfirmasi kehadiran', body: `Food Drive – Distribusi · ${pn.name} · ${d.date.split('-').reverse().join('/')}. Hadir atau tidak?`, url: '/#/distribusi', tag: 'fr-' + id }); }
@@ -382,5 +381,4 @@ module.exports.MAX_PHOTO = MAX_PHOTO;
 module.exports.myAgendas = myAgendas;
 module.exports.aliases = aliases;
 module.exports.people = people;
-module.exports.canManage = canManage;
 module.exports.narasi = narasi;

@@ -65,13 +65,13 @@ export default (key, subtitle) => async (el) => {
     filters.push({ key: f.k, label: def.label, options });
   }
   if (m.when) { filters.unshift({ key: 'when', label: 'Waktu', options: [['upcoming', 'Mendatang'], ['past', 'Sudah lewat']] }); initial.when = 'upcoming'; }
-  el.innerHTML = `<div class="pagehead"><div><h2>${esc(m.label)}</h2><p>${esc(subtitle)}</p></div><div class="sp"></div>${m.canWrite ? `<button class="btn" id="add">${icon('plus')} Tambah ${esc(m.singular)}</button>` : ''}</div>
+  el.innerHTML = `<div class="pagehead"><div><h2>${esc(m.label)}</h2><p>${esc(subtitle)}</p></div><div class="sp"></div>${m.canAdd ?? m.canWrite ? `<button class="btn" id="add">${icon('plus')} Tambah ${esc(m.singular)}</button>` : ''}</div>
     ${m.tree ? '<div class="tabs" id="tt"><button class="on" data-t="l">Daftar</button><button data-t="t">Bagan</button></div>' : ''}<div id="lv"></div><div id="tv" hidden></div>`;
   const lv = el.querySelector('#lv'), tv = el.querySelector('#tv'); let redraw = null;
   const lp = listPage(lv, { endpoint: `/dir/${key}`, initial, searchPlaceholder: 'Cari…', filters,
     columns: [...m.list.map((k) => { const f = m.fields.find((x) => x.k === k) || { k, t: 'text', label: 'ID' }; return { label: k === 'code' ? 'ID' : f.label, cls: f.t === 'int' ? 'n' : '', render: (r) => (k === m.list[1] ? `<a class="lnk" data-act="view">${cell(f, r)}</a>` : cell(f, r)) }; }),
       { label: '', render: () => `<div class="acts"><button class="ib" data-act="view" aria-label="Lihat" title="Lihat">${icon('eye')}</button>${m.canWrite ? `<button class="ib" data-act="edit" aria-label="Ubah" title="Ubah">${icon('edit')}</button>` : ''}</div>` }],
-    empty: (f) => (f ? empty('Tidak ditemukan', 'Coba ubah kata kunci atau filter.') : empty(`Belum ada data ${m.label.toLowerCase()}`, m.canWrite ? 'Mulai dengan menambahkan data pertama.' : 'Data akan tampil di sini.', m.canWrite ? `<button class="btn" data-addb>Tambah ${esc(m.singular)}</button>` : '')),
+    empty: (f) => (f ? empty('Tidak ditemukan', 'Coba ubah kata kunci atau filter.') : empty(`Belum ada data ${m.label.toLowerCase()}`, (m.canAdd ?? m.canWrite) ? 'Mulai dengan menambahkan data pertama.' : 'Data akan tampil di sini.', (m.canAdd ?? m.canWrite) ? `<button class="btn" data-addb>Tambah ${esc(m.singular)}</button>` : '')),
     onAction: (a, r, reload) => (a === 'edit' ? openForm(key, m, r, reload) : openView(key, m, r.id, reload)) });
   const add = () => openForm(key, m, null, () => { lp.reload(); redraw?.(); });
   el.querySelector('#add')?.addEventListener('click', add); lv.addEventListener('click', (e) => e.target.closest('[data-addb]') && add());

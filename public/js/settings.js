@@ -4,11 +4,34 @@ const HF = [['rupiah_idr', 'Estimasi rupiah diselamatkan (Rp, angka penuh)'], ['
 
 export default async function (el) {
   if (!can('admin')) { el.innerHTML = '<div class="card empty"><b>Akses terbatas</b>Pengaturan hanya untuk administrator.</div>'; return; }
-  const tabs = [['users', 'Pengguna'], ['profil', 'Kelengkapan Profil'], ['donasi', 'Pengaturan Donasi'], ['impacts', 'Papan IMPACTS'], ['presensi', 'Presensi'], ['app', 'Aplikasi'], ['audit', 'Jejak Audit']];
+  const tabs = [['users', 'Pengguna'], ['akses', 'Otorisasi Menu'], ['profil', 'Kelengkapan Profil'], ['donasi', 'Pengaturan Donasi'], ['impacts', 'Papan IMPACTS'], ['presensi', 'Presensi'], ['app', 'Aplikasi'], ['audit', 'Jejak Audit']];
   el.innerHTML = `<div class="pagehead"><div><h2>Pengaturan</h2><p>Pengguna, kelengkapan profil, pengaturan donasi, konfigurasi aplikasi, dan jejak audit.</p></div></div><div class="tabs" id="tabs">${tabs.map(([v, l], i) => `<button data-t="${v}" class="${i ? '' : 'on'}">${l}</button>`).join('')}</div><div id="tab"></div>`;
-  const tab = el.querySelector('#tab'); const show = (t) => { el.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); tab.innerHTML = ''; ({ users, profil, donasi, impacts, presensi: (e) => import('./presensi.js').then((m) => m.adminPanel(e)), app, audit })[t](tab); };
+  const tab = el.querySelector('#tab'); const show = (t) => { el.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); tab.innerHTML = ''; ({ users, akses, profil, donasi, impacts, presensi: (e) => import('./presensi.js').then((m) => m.adminPanel(e)), app, audit })[t](tab); };
   el.querySelector('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
   show('users');
+}
+
+/* Otorisasi Menu: nama yang boleh MENAMBAH data per menu. Melihat: semua; mengubah/menghapus: administrator saja. */
+async function akses(el) {
+  el.innerHTML = '<div class="skeleton">Memuat dampak…</div>';
+  const draw = async () => {
+    let d; try { d = await api('/akses'); } catch (e) { el.innerHTML = `<div class="card empty"><b>Gagal memuat</b>${esc(e.message)}</div>`; return; }
+    el.innerHTML = `<div class="alert info small">Semua pengguna dapat <b>melihat</b> menu sesuai kewenangannya. <b>Menambah</b> data hanya untuk nama yang dicantumkan di bawah (administrator selalu boleh). <b>Mengubah dan menghapus</b> hanya administrator.</div>
+      <div class="card flush mt"><div class="table-wrap"><table class="t"><thead><tr><th>Menu</th><th>Boleh menambah</th><th></th></tr></thead><tbody>${d.menus.map((m) => `<tr><td><b>${esc(m.label)}</b></td><td>${m.users.length ? m.users.map((u) => `<span class="badge b-gray" style="margin:2px">${esc(u.name)}</span>`).join('') : '<span class="muted">Administrator saja</span>'}</td><td><button class="btn ghost" data-m="${m.id}">Atur</button></td></tr>`).join('')}</tbody></table></div></div>`;
+    el.onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; const m = d.menus.find((x) => x.id === b.dataset.m); form(m, d.users); };
+  };
+  const form = (m, users) => {
+    const sel = new Set(m.users.map((u) => u.id));
+    const md = modal(`Boleh Menambah · ${m.label}`, `<div class="alert err" id="ae" hidden></div><input class="in" id="aq" placeholder="Cari nama…" autocomplete="off"><div id="al" style="max-height:340px;overflow:auto;margin-top:10px"></div><div class="small muted" id="an" style="margin-top:8px"></div>`, { size: 'wide', footer: '<button class="btn ghost" data-close>Batal</button><button class="btn" id="as">Simpan</button>' });
+    const list = md.el.querySelector('#al'), cnt = () => { md.el.querySelector('#an').textContent = `${sel.size} nama dipilih`; };
+    const paint = () => { const q = md.el.querySelector('#aq').value.toLowerCase(); list.innerHTML = users.filter((u) => !q || `${u.name} ${u.username}`.toLowerCase().includes(q)).map((u) => `<label style="display:flex;gap:10px;align-items:center;padding:6px 4px;cursor:pointer"><input type="checkbox" value="${u.id}" ${sel.has(u.id) ? 'checked' : ''}><span>${esc(u.name)} <span class="small muted">· ${esc(u.username)} · ${esc(ROLE[u.role] || u.role)}</span></span></label>`).join('') || '<div class="muted small">Tidak ditemukan.</div>'; cnt(); };
+    md.el.querySelector('#aq').oninput = paint; list.onchange = (e) => { const id = Number(e.target.value); e.target.checked ? sel.add(id) : sel.delete(id); cnt(); }; paint();
+    md.el.querySelector('#as').onclick = (x) => busy(x.target, async () => {
+      const er = md.el.querySelector('#ae'); er.hidden = true;
+      try { await api('/akses/' + m.id, { method: 'PUT', body: { user_ids: [...sel] } }); toast('Otorisasi tersimpan'); md.close(); draw(); } catch (z) { er.hidden = false; er.textContent = z.message; }
+    });
+  };
+  draw();
 }
 
 function users(el) {

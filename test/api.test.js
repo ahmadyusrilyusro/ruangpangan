@@ -103,7 +103,7 @@ test('kewenangan: alumni hanya menu terbatas, reguler tanpa tambah mitra/agenda,
   assert.equal((await call('POST', `/api/stock/${ctx.b1.id}/adjust`, {})).status, 403); assert.equal((await call('GET', '/api/audit')).status, 403);
   // executive: + agenda dan mitra, tetapi bukan pengaturan/stok koreksi
   await call('POST', '/api/auth/login', { username: 'exec1', password: 'password1' });
-  assert.equal((await call('POST', '/api/partners', {})).status, 400, 'executive boleh menambah mitra'); assert.equal((await call('POST', '/api/beneficiaries', {})).status, 400);
+  assert.equal((await call('POST', '/api/partners', {})).status, 403, 'tambah mitra lewat otorisasi menu, bukan kewenangan'); assert.equal((await call('POST', '/api/beneficiaries', {})).status, 403);
   assert.equal((await call('POST', '/api/dir/project', { name: 'Agenda Exec', start_date: '2026-12-03' })).status, 201); assert.equal((await call('POST', '/api/dir/event', { name: 'Event Exec', event_type: 'Internal', event_date: '2026-12-04' })).status, 201);
   assert.equal((await call('POST', `/api/stock/${ctx.b1.id}/adjust`, {})).status, 403); assert.equal((await call('GET', '/api/users')).status, 403); assert.equal((await call('POST', '/api/foods', {})).status, 403); assert.equal((await call('POST', '/api/dir/prosedur', { title: 'Y', category: 'Lainnya' })).status, 403);
   assert.equal((await call('POST', '/api/incoming', {})).status, 400, 'executive juga dapat mencatat');
@@ -263,7 +263,7 @@ test('akun anggota: semua nama struktur Yayasan + Ruang Pangan Aksanara punya pe
   assert.equal(roleOf('Ahyarudin'), 'alumni', 'hanya di Yayasan = alumni'); assert.equal(roleOf('Zulfa Salsabila Khaer'), 'alumni');
   assert.equal(members.filter((u) => u.role === 'executive').length, 6); assert.equal(members.filter((u) => u.role === 'alumni').length, 127);
   const r = await call('POST', '/api/auth/login', { username: 'alyaadiandrajati', password: 'bertumbuh' }); assert.equal(r.status, 200); assert.equal(r.body.user.must_change_password, true);
-  assert.equal((await call('POST', '/api/foods', {})).status, 403, 'executive tidak boleh mengubah data makanan'); assert.equal((await call('POST', '/api/partners', {})).status, 400, 'executive boleh mitra');
+  assert.equal((await call('POST', '/api/foods', {})).status, 403, 'executive tidak boleh mengubah data makanan'); assert.equal((await call('POST', '/api/partners', {})).status, 403, 'executive tidak otomatis boleh mitra');
   await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
 });
 
@@ -718,7 +718,8 @@ test('food rescue: pengaturan donasi, aktivitas, narasi, riwayat, hak akses', as
   assert.equal((await call('DELETE', '/api/fr/activities/' + ok.body.id)).status, 403);
   assert.equal((await call('GET', '/api/fr/projects')).status, 403);
   cookie = adminCookie;
-  // Massara Hannifa dapat menambah aktivitas; penugasan muncul di notifikasi dan homepage-nya
+  // Massara Hannifa diberi akses menambah (Otorisasi Menu);  penugasan muncul di notifikasi dan homepage-nya
+  { const mid = (await call('GET', '/api/users')).body.rows.find((u) => u.username === 'massarahannifa').id; assert.equal((await call('PUT', '/api/akses/foodrescue', { user_ids: [mid] })).status, 200); }
   cookie = ''; const lg = await call('POST', '/api/auth/login', { username: 'massarahannifa', password: 'bertumbuh' }); assert.equal(lg.status, 200);
   const mas = (await call('POST', '/api/fr/agendas', { agenda_date: '2099-01-02', project_id: bread.id, coordinator: 'Massara Hannifa', heroes: cfg.heroes.slice(0, 1) })); assert.equal(mas.status, 201);
   const nt = (await call('GET', '/api/notifications')).body; assert.ok(nt.agenda.some((x) => x.id === mas.body.id && x.role === 'Koordinator'));
@@ -985,5 +986,27 @@ test('Kalender bertipe dan Rayakan ulang tahun', async () => {
   assert.equal((await call('DELETE', `/api/ultah/rayakan/${cal.userId}`)).body.count, 0, 'batal merayakan seperti unlike'); assert.equal((await call('POST', '/api/ultah/rayakan', { user_id: cal.userId })).body.count, 1);
   cookie = ''; await call('POST', '/api/auth/login', { username: 'ultahA', password: 'sandi12345' });
   assert.equal((await call('GET', '/api/notifications')).body.agenda.some((x) => x.id === 'ultah'), true);
+  cookie = adminC;
+});
+
+test('otorisasi menu: tambah per daftar nama, ubah/hapus admin saja, riwayat gabungan', async () => {
+  const adminC = cookie;
+  assert.equal((await call('POST', '/api/users', { username: 'penambah', name: 'Penambah Uji', password: 'sandi12345', role: 'reguler' })).status, 201);
+  const uid = (await call('GET', '/api/users')).body.rows.find((u) => u.username === 'penambah').id;
+  const ak = (await call('GET', '/api/akses')).body; assert.ok(ak.menus.some((m) => m.id === 'tetamu') && ak.menus.some((m) => m.id === 'dokumen')); assert.ok(!ak.users.some((u) => u.role === 'alumni'));
+  assert.equal((await call('PUT', '/api/akses/tidakada', { user_ids: [] })).status, 404); assert.equal((await call('PUT', '/api/akses/tetamu', { user_ids: ['x'] })).status, 400);
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'penambah', password: 'sandi12345' });
+  assert.equal((await call('GET', '/api/akses')).status, 403, 'daftar otorisasi khusus admin'); assert.deepEqual((await call('GET', '/api/auth/me')).body.add_menus, []);
+  assert.equal((await call('POST', '/api/kg/agendas', { grp: 'pemateri' })).status, 403, 'belum diberi akses'); assert.equal((await call('POST', '/api/dir/prosedur', {})).status, 403); assert.equal((await call('POST', '/api/partners', {})).status, 403);
+  assert.equal((await call('GET', '/api/kg/agendas?grp=delegasi')).body.can_add, false);
+  cookie = adminC; assert.equal((await call('PUT', '/api/akses/tetamu', { user_ids: [uid] })).status, 200); assert.equal((await call('PUT', '/api/akses/dokumen', { user_ids: [uid] })).status, 200); assert.equal((await call('PUT', '/api/akses/mitra', { user_ids: [uid] })).status, 200);
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'penambah', password: 'sandi12345' });
+  assert.deepEqual((await call('GET', '/api/auth/me')).body.add_menus.sort(), ['dokumen', 'mitra', 'tetamu']);
+  assert.equal((await call('POST', '/api/kg/agendas', { grp: 'pemateri' })).status, 400, 'lolos otorisasi, gagal validasi'); assert.equal((await call('POST', '/api/kg/agendas', { grp: 'kemitraan_media' })).status, 403, 'menu lain tetap tertutup');
+  assert.equal((await call('POST', '/api/dir/prosedur', {})).status, 400); assert.equal((await call('POST', '/api/partners', {})).status, 400);
+  assert.equal((await call('GET', '/api/kg/agendas?grp=delegasi')).body.can_add, true); assert.equal((await call('GET', '/api/kg/agendas?grp=delegasi')).body.can_manage, false);
+  assert.equal((await call('PUT', '/api/kg/agendas/1', {})).status, 403, 'ubah: admin saja'); assert.equal((await call('DELETE', '/api/kg/agendas/1')).status, 403, 'hapus: admin saja'); assert.equal((await call('PUT', '/api/dir/prosedur/1', {})).status, 403); assert.equal((await call('PUT', '/api/partners/1', {})).status, 403);
+  assert.equal((await call('GET', '/api/kg/activities?grp=delegasi,pemateri')).status, 200); assert.equal((await call('GET', '/api/kg/activities?grp=sust_gleaning,sust_nature')).status, 200); assert.equal((await call('GET', '/api/kg/activities?grp=ngawur,pemateri')).status, 400);
+  assert.equal((await call('GET', '/api/kg/config?grp=event_acq')).body.modes[0], 'konfirmatif');
   cookie = adminC;
 });

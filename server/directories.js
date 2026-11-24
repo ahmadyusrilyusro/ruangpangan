@@ -200,7 +200,7 @@ const refSel = (m) => (m.table === 'org_members' ? [profilePhotoSel] : []).conca
 module.exports = function directories({ auth, idem }) {
   const r = express.Router();
   r.use(auth);
-  r.get('/meta', async (req, res) => res.json(Object.fromEntries(Object.entries(MODS).map(([k, m]) => [k, { label: m.label, singular: m.singular, fields: m.fields, list: m.list, filters: m.filters, when: !!m.when, tree: !!m.tree, canWrite: m.write.includes(req.user.role) }]))));
+  r.get('/meta', async (req, res) => { const dokAdd = await require('./akses').canAdd(req.user, 'dokumen'); res.json(Object.fromEntries(Object.entries(MODS).map(([k, m]) => [k, { label: m.label, singular: m.singular, fields: m.fields, list: m.list, filters: m.filters, when: !!m.when, tree: !!m.tree, canWrite: k === 'prosedur' || k === 'aset' ? req.user.role === 'admin' : m.write.includes(req.user.role), canAdd: k === 'prosedur' || k === 'aset' ? dokAdd : m.write.includes(req.user.role) }]))); });
   const mod = (req) => { const m = MODS[req.params.mod]; if (!m) throw new HttpError(404, 'Modul tidak ditemukan'); if (req.user.role === 'alumni' && req.params.mod !== 'struktur') throw new HttpError(403, 'Menu ini tidak tersedia untuk kewenangan Alumni'); return m; };
   const writer = (req, m) => { if (!m.write.includes(req.user.role)) throw new HttpError(403, 'Anda tidak memiliki izin untuk tindakan ini'); };
 
@@ -225,8 +225,9 @@ module.exports = function directories({ auth, idem }) {
     const m = mod(req); const row = await q1(`SELECT t.*${refSel(m).map((x) => ', ' + x).join('')} FROM ${m.table} t WHERE t.id=?`, req.params.id); if (!row) throw new HttpError(404, 'Data tidak ditemukan');
     res.json(row);
   });
+  const DOK = { prosedur: 1, aset: 1 }; // Direktori Dokumen dan Aset: tambah lewat otorisasi menu "dokumen", ubah admin saja
   r.post('/:mod', idem, async (req, res) => {
-    const m = mod(req); writer(req, m); const d = await clean(m, req.body); const t = nowStr(); const keys = m.fields.map((f) => f.k);
+    const m = mod(req); if (DOK[req.params.mod]) { if (!(await require('./akses').canAdd(req.user, 'dokumen'))) throw new HttpError(403, 'Anda belum diberi akses menambah pada menu Direktori Dokumen dan Aset. Hubungi administrator.'); } else writer(req, m); const d = await clean(m, req.body); const t = nowStr(); const keys = m.fields.map((f) => f.k);
     const out = await tx(async () => {
       const code = await nextCode(m.code);
       const id = Number((await run(`INSERT INTO ${m.table}(code,${keys.join(',')},created_by,created_at,updated_at) VALUES(?,${keys.map(() => '?').join(',')},?,?,?)`, code, ...keys.map((k) => d[k]), req.user.id, t, t)).lastInsertRowid);
@@ -236,7 +237,7 @@ module.exports = function directories({ auth, idem }) {
     res.status(201).json(out);
   });
   r.put('/:mod/:id', async (req, res) => {
-    const m = mod(req); writer(req, m); const cur = await q1(`SELECT * FROM ${m.table} WHERE id=?`, req.params.id); if (!cur) throw new HttpError(404, 'Data tidak ditemukan');
+    const m = mod(req); if (DOK[req.params.mod]) { if (req.user.role !== 'admin') throw new HttpError(403, 'Hanya administrator yang dapat mengubah'); } else writer(req, m); const cur = await q1(`SELECT * FROM ${m.table} WHERE id=?`, req.params.id); if (!cur) throw new HttpError(404, 'Data tidak ditemukan');
     const d = await clean(m, req.body, cur.id); const keys = m.fields.map((f) => f.k);
     await run(`UPDATE ${m.table} SET ${keys.map((k) => k + '=?').join(',')}, updated_at=? WHERE id=?`, ...keys.map((k) => d[k]), nowStr(), cur.id);
     if (m.table === 'org_members') await linkMember(cur.id, d.name);
