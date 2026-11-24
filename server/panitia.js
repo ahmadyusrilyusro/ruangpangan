@@ -1,7 +1,7 @@
 'use strict';
 /* Bentuk kepanitiaan kartu aktivitas: Lunik (koordinator + anggota) atau Balak (tiap anggota punya spesifik tugas, dengan batas orang per tugas). */
 const { bad } = require('./logic');
-const JOBS = [['Sekretaris dan Bendahara', 1], ['Moderator dan Acara', 3], ['Relasi dan Kerjasama', 3], ['Perlengkapan', 3], ['Desain dan Dokumentasi', 1]];
+const JOBS = [['Sekretaris dan Bendahara', 1], ['Moderator dan Acara', 3], ['Relasi dan Kerjasama', 2], ['Perlengkapan', 3], ['Desain dan Dokumentasi', 1]];
 const FORMS = ['Lunik', 'Balak'];
 function crew(b, names) { // names = anggota yang sudah divalidasi
   const panitia = b.panitia == null || b.panitia === '' ? 'Lunik' : b.panitia; if (!FORMS.includes(panitia)) throw bad('Bentuk kepanitiaan harus Lunik atau Balak');

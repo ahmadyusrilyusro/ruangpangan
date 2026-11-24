@@ -60,7 +60,7 @@ export function multiPick(el, { list, values = [], label, addText, placeholder, 
 }
 
 /* bentuk kepanitiaan: Lunik = koordinator + anggota; Balak = tiap anggota punya spesifik tugas (batas orang per tugas) */
-export const JOBS = [['Sekretaris dan Bendahara', 1], ['Moderator dan Acara', 3], ['Relasi dan Kerjasama', 3], ['Perlengkapan', 3], ['Desain dan Dokumentasi', 1]];
+export const JOBS = [['Sekretaris dan Bendahara', 1], ['Moderator dan Acara', 3], ['Relasi dan Kerjasama', 2], ['Perlengkapan', 3], ['Desain dan Dokumentasi', 1]];
 export function panitiaPick(el, { list, names = [], jobs = {}, panitia = 'Lunik', label = 'Anggota', addText = 'Tambah Anggota' }) {
   let form = panitia === 'Balak' ? 'Balak' : 'Lunik'; let rows = names.length ? names.map((n) => ({ n, j: jobs[n] || '' })) : [{ n: '', j: '' }]; const items = list.map((n) => [n, n]);
   const draw = (focus) => {
