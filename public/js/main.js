@@ -26,7 +26,7 @@ const PAGES = { home: () => import('./home.js'), foodrescue: comp('foodrescue'),
   mitra: comp('mitra'), tetamu: comp('tetamu'), kemitraan: comp('kemitraan'), pendanaan: comp('pendanaan'), event_internal: comp('event_internal'), event_acq: comp('event_acq'), event_memori: comp('event_memori'),
   struktur: comp('struktur'), dokumen: comp('dokumen'), kebendaharaan: comp('kebendaharaan'), konten: comp('konten'), agenda: comp('agenda'),
   profile: () => import('./profile.js'), settings: () => import('./settings.js'),
-  impacts: () => import('./maintenance.js').then((m) => ({ default: m.maintenance('Papan IMPACTS') })) }; // dikunci sementara (maintenance); halaman asli: ./impacts.js
+  impacts: comp('impacts') }; // Peringkat dikunci sementara (maintenance; halaman asli: ./impacts.js); Penilaian Innovative aktif
 const app = document.getElementById('app');
 const allowedPage = (id) => state.user?.role !== 'alumni' || ALUMNI_PAGES.includes(id);
 

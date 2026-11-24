@@ -86,3 +86,4 @@ module.exports = function impactsRouter() {
   });
   return r;
 };
+module.exports.quarterList = quarterList;

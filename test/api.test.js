@@ -1063,3 +1063,62 @@ test('bentuk kepanitiaan: Lunik atau Balak (spesifik tugas, batas orang per tuga
   assert.equal((await call('POST', '/api/kg/agendas', { ...kb, panitia: 'Balak' })).status, 400);
   const kk = await call('POST', '/api/kg/agendas', { ...kb, panitia: 'Balak', jobs: { [kb.members[0]]: 'Relasi dan Kerjasama', [kb.members[1]]: 'Relasi dan Kerjasama' } }); assert.equal(kk.status, 201); assert.equal(kk.body.panitia, 'Balak');
 });
+
+test('Penilaian Innovative: penilai menurut jabatan, angka Fibonacci, satu penilai terkunci', async () => {
+  const DB = require('../server/db');
+  const org = await DB.q("SELECT name,member_no,position,division FROM org_members WHERE org='Ruang Pangan' AND period LIKE 'Aksanara%' AND status='Aktif'");
+  const vp = org.find((o) => o.position === 'Vice President'); const tm = org.find((o) => o.position === 'Team Member' && o.division === vp.division);
+  const vp2 = org.find((o) => o.position === 'Vice President' && o.division !== vp.division); const tm2 = org.find((o) => o.position === 'Team Member' && o.division === vp2.division); const pres = org.find((o) => o.position === 'President');
+  const un = async (o) => (await DB.q1('SELECT username FROM users WHERE member_no=?', o.member_no)).username;
+  await DB.run("UPDATE users SET role='reguler' WHERE member_no IN ('HDLRP2002','HDLRP2005')"); // akun Yayasan penilai berperan non-alumni
+  const login = async (u) => { cookie = ''; assert.equal((await call('POST', '/api/auth/login', { username: u, password: 'bertumbuh' })).status, 200); };
+  const nilai = (n = 3) => ({ diskusi: n, inisiatif: n, kreatif: n, empati: n, terbuka: n });
+  const put = (name, n, extra = {}) => call('PUT', '/api/impacts/penilaian', { kuartal: '2026-Q4', name, nilai: nilai(n), catatan: 'uji', ...extra });
+  await login(await un(vp));
+  const g = (await call('GET', '/api/impacts/penilaian')).body; assert.equal(g.can_assess, true); assert.deepEqual(g.skala, [0, 1, 2, 3, 5, 8]); assert.equal(g.vars.length, 5);
+  assert.ok(g.rows.length > 0 && g.rows.every((x) => ['Team Member', 'Team Leader'].includes(x.position) && x.division === vp.division), 'VP hanya menilai TM/TL departemennya');
+  assert.equal((await put(tm.name, 4)).status, 400); assert.equal((await put(tm.name, 13)).status, 400); // hanya 0,1,2,3,5,8
+  assert.equal((await put(tm.name, 8)).status, 200);
+  assert.equal((await put(tm2.name, 5)).status, 403, 'departemen lain'); assert.equal((await put(pres.name, 5)).status, 403, 'President dinilai Yayasan');
+  assert.equal((await put(tm.name, 5, { kuartal: '2020-Q1' })).status, 400);
+  assert.equal((await put(tm.name, 2)).status, 200, 'penilai yang sama boleh mengubah');
+  await login(await un(pres)); assert.equal((await put(tm.name, 5)).status, 403, 'sudah dinilai VP: terkunci'); assert.equal((await put(tm2.name, 5)).status, 200, 'President menilai semua TM/TL');
+  await login(await un(tm)); assert.equal((await call('GET', '/api/impacts/penilaian')).body.can_assess, false);
+  // Yayasan: Ahyarudin atau Ahmad Yusril, hanya salah satu
+  const ay = (await DB.q1("SELECT username FROM users WHERE member_no='HDLRP2002'")).username, ya = (await DB.q1("SELECT username FROM users WHERE member_no='HDLRP2005'")).username;
+  await login(ay); const gy = (await call('GET', '/api/impacts/penilaian')).body; assert.ok(gy.rows.every((x) => ['Vice President', 'President'].includes(x.position)) && gy.rows.length >= 2);
+  assert.equal((await put(vp.name, 8)).status, 200); await login(ya); assert.equal((await put(vp.name, 1)).status, 403, 'hanya salah satu perwakilan Yayasan');
+  await login(ay); assert.equal((await put(pres.name, 5)).status, 200); await login(ya); assert.equal((await call('GET', '/api/impacts/penilaian')).body.rows.some((x) => x.position === 'President' && /Yusril/.test(x.name)), false, 'tidak menilai diri sendiri');
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  assert.equal((await put(vp.name, 0)).status, 200, 'admin dapat mengubah'); assert.equal((await call('GET', '/api/impacts/penilaian')).body.rows.length, org.length);
+});
+
+test('Bondong: galeri, minimal 2 orang, batas tanggal, verifikasi admin', async () => {
+  const DB = require('../server/db');
+  const org = await DB.q("SELECT name,member_no FROM org_members WHERE org='Ruang Pangan' AND period LIKE 'Aksanara%' AND status='Aktif' AND member_no IS NOT NULL");
+  const [a, b, c] = org; const un = async (o) => (await DB.q1('SELECT username FROM users WHERE member_no=?', o.member_no)).username;
+  const login = async (u, p = 'bertumbuh') => { cookie = ''; assert.equal((await call('POST', '/api/auth/login', { username: u, password: p })).status, 200); };
+  const up = async () => { const fd = new FormData(); fd.append('kind', 'photo'); fd.append('file', new Blob([PNG], { type: 'image/png' }), 'f.png'); return (await (await fetch(base + '/api/upload', { method: 'POST', headers: { cookie }, body: fd })).json()).file; };
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }); const back = (n) => new Date(Date.now() - n * 864e5).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+  await login(await un(a)); const cfg = (await call('GET', '/api/bondong/config')).body; assert.equal(cfg.me, a.name); assert.ok(cfg.people.includes(b.name));
+  const photo = await up(); assert.ok(photo);
+  const post = (o = {}) => call('POST', '/api/bondong', { tgl: today, lokasi: 'Kafe Uji', photo, hadir: [b.name], ...o });
+  assert.equal((await post({ hadir: [] })).status, 400, 'minimal 2 orang'); assert.equal((await post({ hadir: [a.name] })).status, 400, 'pembuat saja tidak cukup');
+  assert.equal((await post({ photo: '' })).status, 400); assert.equal((await post({ lokasi: '' })).status, 400); assert.equal((await post({ tgl: back(-2) })).status, 400, 'bukan masa depan'); assert.equal((await post({ tgl: back(8) })).status, 400, 'maks 7 hari ke belakang');
+  assert.equal((await post({ hadir: ['Orang Asing'] })).status, 400);
+  const ok = await post(); assert.equal(ok.status, 201); assert.match(ok.body.code, /^BDG-\d{4}-\d{4}$/); assert.equal(ok.body.status, 'Menunggu'); assert.deepEqual(ok.body.hadir.sort(), [a.name, b.name].sort());
+  assert.equal((await post({ tgl: back(7), hadir: [b.name, c.name] })).status, 201);
+  await login(await un(b)); assert.equal((await call('GET', '/api/bondong')).body.rows.length, 0, 'belum terverifikasi: hanya terlihat pembuat dan admin');
+  assert.equal((await call('POST', `/api/bondong/${ok.body.id}/verifikasi`, { aksi: 'setuju' })).status, 403);
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const adm = (await call('GET', '/api/bondong')).body; assert.equal(adm.rows.length, 2); assert.equal(adm.menunggu, 2);
+  assert.equal((await call('POST', `/api/bondong/${ok.body.id}/verifikasi`, { aksi: 'tolak' })).status, 400, 'alasan wajib');
+  assert.equal((await call('POST', `/api/bondong/${ok.body.id}/verifikasi`, { aksi: 'setuju' })).status, 200);
+  await login(await un(b)); const seen = (await call('GET', '/api/bondong')).body.rows; assert.equal(seen.length, 1); assert.equal(seen[0].status, 'Terverifikasi');
+  assert.equal((await call('DELETE', `/api/bondong/${ok.body.id}`)).status, 403, 'terverifikasi: hanya admin');
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  assert.equal((await call('DELETE', `/api/bondong/${ok.body.id}`)).status, 200);
+  assert.equal((await call('POST', '/api/users', { name: 'Alumni Uji Bondong', username: 'alumnibd', password: 'sandi12345', role: 'alumni' })).status, 201);
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'alumnibd', password: 'sandi12345' }); assert.equal((await call('GET', '/api/bondong')).status, 403);
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+});

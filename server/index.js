@@ -131,6 +131,8 @@ api.use(require('./akses').router({ ADMIN }));
 api.use(require('./foodrescue')({ WRITE, ADMIN, idem }));
 api.use(require('./kegiatan')({ WRITE, ADMIN, idem }));
 api.use(require('./presensi')({ ADMIN, idem }));
+api.use(require('./innovative')());
+api.use(require('./bondong')({ ADMIN, idem }));
 api.use(require('./konfirmasi').router({ WRITE, ADMIN }));
 api.use(require('./push').router());
 api.use(require('./ultah').router({ WRITE }));

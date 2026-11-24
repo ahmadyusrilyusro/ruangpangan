@@ -55,4 +55,8 @@ export const pendanaan = kgPage('pendanaan', 'Pendanaan', 'Pengajuan sponsorship
 const kg = (base, title, sub) => composite({ base, title, sub, tabs: [kgTab('aktivitas', 'Aktivitas', base), { id: 'riwayat', label: 'Riwayat', load: () => import('./kegiatan.js').then((m) => ({ default: m.riwayat(base, title) })) }] });
 export const event_internal = kg('event_internal', 'Ruang Pangan Event', 'Kegiatan internal untuk mempererat kebersamaan (bukan program dampak): Welcoming Party, One Fine Day, Farewell Party, dan lainnya.');
 export const event_acq = kg('event_acq', 'Acquisition & Recruitment', 'Kegiatan perekrutan dan penjaringan anggota baru Ruang Pangan, termasuk Open Recruitment.');
-export const event_memori = kg('event_memori', 'Memori dan Perayaan', 'Kegiatan kenangan dan perayaan bersama Ruang Pangan.');
+export const event_memori = composite({ base: 'event_memori', title: 'Memori dan Perayaan', sub: 'Kegiatan kenangan dan perayaan bersama Ruang Pangan, serta galeri Bondong (Bonding, Dong).',
+  tabs: [kgTab('aktivitas', 'Aktivitas', 'event_memori'), { id: 'riwayat', label: 'Riwayat', load: () => import('./kegiatan.js').then((m) => ({ default: m.riwayat('event_memori', 'Memori dan Perayaan') })) }, { id: 'bondong', label: 'Bondong', load: () => import('./bondong.js') }] });
+/* Papan IMPACTS: peringkat masih maintenance; Penilaian Innovative (I) sudah dapat diisi */
+export const impacts = composite({ base: 'impacts', title: 'Papan IMPACTS', sub: 'Peringkat keaktifan anggota Ruang Pangan berdasarkan nilai IMPACTS.',
+  tabs: [{ id: 'peringkat', label: 'Peringkat', load: () => import('./maintenance.js').then((m) => ({ default: m.maintenance('Papan IMPACTS') })) }, { id: 'penilaian', label: 'Penilaian Innovative', load: () => import('./innovative.js') }] });
