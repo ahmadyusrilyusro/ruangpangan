@@ -70,10 +70,12 @@ module.exports = function kegiatanRouter({ WRITE, ADMIN, idem }) {
   r.get('/agenda/calendar', async (req, res) => {
     const m = /^\d{4}-(0[1-9]|1[0-2])$/.test(req.query.month || '') ? req.query.month : todayStr().slice(0, 7); const a = m + '-01', b = m + '-31';
     const kg = await q('SELECT id,grp,title,act_date,location,coordinator,status FROM kg_activities WHERE act_date>=? AND act_date<=? ORDER BY act_date,id', a, b);
-    const fr = await q('SELECT g.id,g.kind,g.agenda_date,g.status,g.coordinator,p.name project_name FROM fr_agendas g JOIN fr_projects p ON p.id=g.project_id WHERE g.agenda_date>=? AND g.agenda_date<=? ORDER BY g.agenda_date,g.id', a, b);
+    const fr = await q('SELECT g.id,g.kind,g.agenda_date,g.status,g.coordinator,p.name project_name FROM fr_agendas g JOIN fr_projects p ON p.id=g.project_id WHERE g.status=\'Direncanakan\' AND g.agenda_date>=? AND g.agenda_date<=? ORDER BY g.agenda_date,g.id', a, b);
+    /* yang sudah dilaporkan tampil menurut tanggal laporan (termasuk aktivitas lama tanpa agenda), jadi semua aktivitas pada satu tanggal ikut tampil */
+    const done = await q("SELECT x.id,x.kind,x.act_date,x.coordinator,(SELECT string_agg(project_name, ' + ' ORDER BY seq) FROM fr_act_projects WHERE activity_id=x.id) project_name FROM fr_activities x WHERE x.act_date>=? AND x.act_date<=? ORDER BY x.act_date,x.id", a, b);
     const dir = await ULTAH.directory(); const co = (n) => { const d = dir(n); return { coord: d.name, division: d.division }; };
     const FRK = { rescue: ['Food Rescue', '#/foodrescue'], terima: ['Food Drive · Terima', '#/terima'], distribusi: ['Food Drive · Distribusi', '#/distribusi'] };
-    res.json({ month: m, items: [...await ULTAH.inMonth(m, req.user), ...kg.map((x) => ({ type: typeOf(x.grp), date: x.act_date, kind: GROUPS[x.grp][0], name: x.title, loc: x.location, ...co(x.coordinator), tag: x.status, link: '#/' + x.grp })), ...fr.map((x) => ({ type: 'project', date: x.agenda_date, kind: FRK[x.kind][0], name: x.project_name, loc: '', ...co(x.coordinator), tag: x.status, link: FRK[x.kind][1], frId: String(x.id) }))] });
+    res.json({ month: m, items: [...await ULTAH.inMonth(m, req.user), ...kg.map((x) => ({ type: typeOf(x.grp), date: x.act_date, kind: GROUPS[x.grp][0], name: x.title, loc: x.location, ...co(x.coordinator), tag: x.status, link: '#/' + x.grp })), ...fr.map((x) => ({ type: 'project', date: x.agenda_date, kind: FRK[x.kind][0], name: x.project_name, loc: '', ...co(x.coordinator), tag: x.status, link: FRK[x.kind][1], frId: String(x.id) })), ...done.map((x) => ({ type: 'project', date: x.act_date, kind: FRK[x.kind][0], name: x.project_name || FRK[x.kind][0], loc: '', ...co(x.coordinator), tag: 'Selesai', link: FRK[x.kind][1] }))] });
   });
   r.post('/kg/agendas', ADD, idem, async (req, res) => {
     const d = await input(req.body); const t = nowStr();
