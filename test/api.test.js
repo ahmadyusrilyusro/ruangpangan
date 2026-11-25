@@ -817,20 +817,25 @@ test('Papan IMPACTS: buku poin dari laporan dan presensi, parameter Fibonacci, h
   assert.equal(rin(ra, /Hadir di aktivitas partnership/).subtotal, 8); assert.equal(rin(ra, /Presensi tepat waktu/).subtotal, 3); assert.equal(rin(ra, /Koordinator kepanitiaan Lunik/).subtotal, 3); assert.equal(ra.T, 3);
   assert.equal(rin(rb, /Hadir di aktivitas partnership/).subtotal, 8); assert.equal(rin(rb, /Presensi terlambat/).subtotal, -2);
   assert.equal(rin(rc, /Ditugaskan tapi tidak hadir/).subtotal, -5); assert.ok(!rin(rc, /Hadir di aktivitas/));
-  assert.equal(rin(rd, /Terlapor hadir tetapi tidak presensi/).subtotal, -5); assert.ok(!rin(rd, /Hadir di aktivitas/), 'tanpa presensi tidak dihitung hadir'); assert.equal(ra.A, 0, 'Task belum ada: skor A = 0');
+  assert.equal(rin(rd, /Terlapor hadir tetapi tidak presensi/).subtotal, -5); assert.equal(rin(rd, /Hadir di aktivitas partnership/).subtotal, 8, 'dinilai menurut laporan walau tidak presensi'); assert.equal(ra.A, 0, 'Task belum ada: skor A = 0');
   assert.equal(ra.I, 15, 'belum dinilai: 3 per variabel × 5');
-  // aktivitas tanpa presensi tidak menghasilkan poin
+  // aktivitas tanpa sesi presensi tetap dinilai menurut laporan; presensi hanya memengaruhi skor presensi
   const mk2 = await call('POST', '/api/kg/agendas', { grp: 'kemitraan_media', title: 'Tanpa Presensi', act_date: '2026-11-21', start_time: '09:00', coordinator: a.name, members: [b.name] }); assert.equal((await call('POST', `/api/kg/agendas/${mk2.body.id}/report`, { hadir: [a.name, b.name], note: 'x', photos: [], confirm_joined: true })).status, 201);
-  await force(); assert.equal(row(await board(), b).C, rb.C, 'tidak ada poin dari aktivitas tanpa presensi');
+  await force(); const rb2 = row(await board(), b); assert.equal(rb2.C, rb.C + 8, 'tetap dinilai menurut laporan'); assert.equal(rb2.P, rb.P, 'tanpa sesi presensi: tidak ada skor presensi (tepat/terlambat/tidak presensi)');
+  // daftar aktivitas yang dihitung (admin): dapat dikecualikan, lalu dihitung lagi
+  const ak = (await call('GET', '/api/impacts/aktivitas')).body; const me2 = ak.rows.find((x) => x.src === 'kg' && x.id === mk2.body.id); assert.ok(me2 && me2.dihitung && me2.presensi === null && me2.poin > 0 && me2.aspek === 'C');
+  assert.equal((await call('PUT', `/api/impacts/aktivitas/kg/${mk2.body.id}`, { dihitung: false })).status, 200); assert.equal(row(await board(), b).C, rb.C, 'dikecualikan: tidak dihitung');
+  assert.equal((await call('PUT', `/api/impacts/aktivitas/kg/${mk2.body.id}`, { dihitung: true })).status, 200); assert.equal(row(await board(), b).C, rb.C + 8); assert.equal((await call('PUT', '/api/impacts/aktivitas/kg/999999', { dihitung: false })).status, 404);
   // jalur Food Rescue/Drive (project: perspective S, dampak rupiah)
   const fp = await DB.q1("SELECT p.name, g.id agenda_id, a.id act_id FROM fr_participants p JOIN fr_activities a ON a.id=p.activity_id JOIN fr_agendas g ON g.activity_id=a.id JOIN org_members o ON o.name=p.name AND o.org='Ruang Pangan' AND o.period LIKE 'Aksanara%' WHERE p.actual_role IS NOT NULL AND g.kind='rescue' LIMIT 1");
   if (fp) { const fu = (await DB.q1('SELECT u.username FROM users u JOIN org_members o ON o.member_no=u.member_no WHERE o.name=? LIMIT 1', fp.name)).username; await hadirPresensi('fr', fp.agenda_id, fu, 'Tepat Waktu'); await force(); const rf = row(await board(), { name: fp.name });
-    assert.equal(rin(rf, /Hadir di aktivitas project/).subtotal, 8); assert.ok(rin(rf, /Dampak rupiah/).subtotal > 0, 'dampak rupiah dihitung untuk yang presensi'); }
+    assert.ok(rin(rf, /Hadir di aktivitas project/).subtotal >= 8, 'semua aktivitas project yang dilaporkan dinilai'); assert.ok(rin(rf, /Dampak rupiah/).subtotal > 0, 'dampak rupiah dihitung untuk yang presensi'); }
+  const ra2 = row(await board(), a);
   // parameter Fibonacci; poin lama terkunci sampai Hitung ulang
   const set = (await call('GET', '/api/impacts/settings')).body; assert.ok(set.groups.find((g) => g.aspek === 'A').items.length === 0); const vals = Object.fromEntries(set.groups.flatMap((g) => g.items.map((v) => [v.key, v.value])));
   assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, hadir_C: 4 } })).status, 400, 'bukan Fibonacci'); assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, pct_p1: 70, pct_p2: 40 } })).status, 400, 'total persen > 100'); assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, tepat_waktu: 'abc' } })).status, 400);
-  assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, hadir_C: 13 } })).status, 200); assert.equal(row(await board(), a).C, ra.C, 'riwayat tidak berubah saat parameter diubah');
-  assert.equal((await call('POST', '/api/impacts/hitung-ulang', { kuartal: '2026-Q4' })).status, 200); assert.equal(rin(row(await board(), a), /Hadir di aktivitas partnership/).subtotal, 13, 'Hitung ulang memakai parameter baru');
+  assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, hadir_C: 13 } })).status, 200); assert.equal(row(await board(), a).C, ra2.C, 'riwayat tidak berubah saat parameter diubah');
+  assert.equal((await call('POST', '/api/impacts/hitung-ulang', { kuartal: '2026-Q4' })).status, 200); assert.equal(rin(row(await board(), a), /Hadir di aktivitas partnership/).subtotal, 26, 'Hitung ulang memakai parameter baru (13 × 2 aktivitas)');
   await call('PUT', '/api/impacts/settings', { values: vals }); await call('POST', '/api/impacts/hitung-ulang', { kuartal: '2026-Q4' });
   // koreksi manual
   const before = row(await board(), c).total; assert.equal((await call('POST', '/api/impacts/koreksi', { kuartal: '2026-Q4', member_no: c.member_no, aspek: 'P', poin: 5, alasan: '' })).status, 400);

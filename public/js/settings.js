@@ -4,9 +4,9 @@ const HF = [['rupiah_idr', 'Estimasi rupiah diselamatkan (Rp, angka penuh)'], ['
 
 export default async function (el) {
   if (!can('admin')) { el.innerHTML = '<div class="card empty"><b>Akses terbatas</b>Pengaturan hanya untuk administrator.</div>'; return; }
-  const tabs = [['users', 'Pengguna'], ['akses', 'Otorisasi Menu'], ['profil', 'Kelengkapan Profil'], ['donasi', 'Pengaturan Donasi'], ['impacts', 'Papan IMPACTS'], ['presensi', 'Presensi'], ['app', 'Aplikasi'], ['audit', 'Jejak Audit']];
+  const tabs = [['users', 'Pengguna'], ['akses', 'Otorisasi Menu'], ['profil', 'Kelengkapan Profil'], ['donasi', 'Pengaturan Donasi'], ['impacts', 'Papan IMPACTS'], ['impakt', 'Aktivitas IMPACTS'], ['presensi', 'Presensi'], ['app', 'Aplikasi'], ['audit', 'Jejak Audit']];
   el.innerHTML = `<div class="pagehead"><div><h2>Pengaturan</h2><p>Pengguna, kelengkapan profil, pengaturan donasi, konfigurasi aplikasi, dan jejak audit.</p></div></div><div class="tabs" id="tabs">${tabs.map(([v, l], i) => `<button data-t="${v}" class="${i ? '' : 'on'}">${l}</button>`).join('')}</div><div id="tab"></div>`;
-  const tab = el.querySelector('#tab'); const show = (t) => { el.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); tab.innerHTML = ''; ({ users, akses, profil, donasi, impacts, presensi: (e) => import('./presensi.js').then((m) => m.adminPanel(e)), app, audit })[t](tab); };
+  const tab = el.querySelector('#tab'); const show = (t) => { el.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); tab.innerHTML = ''; ({ users, akses, profil, donasi, impacts, impakt: aktivitasImpacts, presensi: (e) => import('./presensi.js').then((m) => m.adminPanel(e)), app, audit })[t](tab); };
   el.querySelector('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
   show('users');
 }
@@ -182,4 +182,19 @@ async function impacts(el) {
   el.querySelector('#hu').onclick = async (e) => { const kq = el.querySelector('#hk').value; if (!(await confirmBox({ title: 'Hitung ulang?', message: `Poin otomatis ${kq ? 'kuartal ' + esc(kq.replace('-', ' ')) : 'semua kuartal'} dihitung ulang dengan parameter terbaru. Koreksi manual tidak berubah.`, confirmText: 'Hitung ulang' }))) return; busy(e.target, async () => { try { await api('/impacts/hitung-ulang', { method: 'POST', body: { kuartal: kq } }); toast('Perhitungan selesai'); impacts(el); } catch (x) { toast(x.message, 'error'); } }); };
   el.querySelector('#kb').onclick = (e) => busy(e.target, async () => { const er = el.querySelector('#ke'); er.hidden = true; const g = (i) => el.querySelector('#' + i).value; try { await api('/impacts/koreksi', { method: 'POST', body: { kuartal: g('kk'), member_no: g('ka'), aspek: g('kp'), poin: Number(g('kn')), alasan: g('kr') } }); toast('Koreksi tercatat'); impacts(el); } catch (x) { er.hidden = false; er.textContent = x.message; } });
   el.querySelectorAll('[data-bk]').forEach((b) => { b.onclick = async () => { if (!(await confirmBox({ title: 'Batalkan koreksi?', message: 'Poin koreksi ini tidak lagi dihitung.', confirmText: 'Batalkan', danger: true }))) return; try { await api('/impacts/koreksi/' + b.dataset.bk, { method: 'DELETE' }); toast('Koreksi dibatalkan'); impacts(el); } catch (x) { toast(x.message, 'error'); } }; });
+}
+
+/* daftar aktivitas yang sudah dilaporkan dan masuk hitungan IMPACTS; admin dapat mengecualikan satu per satu */
+async function aktivitasImpacts(el) {
+  let kq = ''; const load = async () => {
+    let d; try { d = await api('/impacts/aktivitas' + (kq ? '?kuartal=' + kq : '')); } catch (e) { el.innerHTML = `<div class="card empty"><b>Gagal memuat</b>${esc(e.message)}</div>`; return; }
+    const hit = d.rows.filter((x) => x.dihitung && x.periode).length;
+    el.innerHTML = `<div class="alert info small" style="margin-bottom:12px">Semua aktivitas yang sudah <b>dilaporkan</b> dinilai, baik ada presensi maupun tidak. Presensi hanya memengaruhi skor presensi (ketepatan waktu dan terlapor hadir tetapi tidak presensi). Nonaktifkan <b>Dihitung</b> untuk mengecualikan satu aktivitas (misalnya data uji). Aktivitas sebelum Kuartal 4 2026 tidak dihitung.</div>
+      <div class="toolbar"><div><b>${hit}</b> dari ${d.rows.length} aktivitas dihitung</div><div class="sp"></div><div><select class="in" id="ak" aria-label="Kuartal"><option value="">Semua kuartal</option>${d.kuartal_list.map((x) => `<option value="${x}" ${x === kq ? 'selected' : ''}>${esc(x.replace('-', ' '))}</option>`).join('')}</select></div></div>
+      ${d.rows.length ? `<div class="card flush"><div class="table-wrap"><table class="t"><thead><tr><th>Tanggal</th><th>Aktivitas</th><th>Jenis</th><th>Perspective</th><th class="num">Hadir</th><th>Presensi</th><th class="num">Poin</th><th>Dihitung</th></tr></thead><tbody>${d.rows.map((x) => `<tr ${x.dihitung && x.periode ? '' : 'style="opacity:.55"'}><td class="nowrap">${fmtDate(x.date)}</td><td><b>${esc(x.title)}</b><div class="small muted">${esc(x.code)} · ${esc(x.kuartal.replace('-', ' '))}</div></td><td>${esc(x.jenis)}</td><td>${esc(x.aspek)}</td><td class="num">${x.hadir}</td><td>${x.presensi == null ? '<span class="muted small">Tanpa presensi</span>' : `${x.presensi} scan`}</td><td class="num">${x.poin}</td>
+        <td>${x.periode ? `<label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" data-a="${x.src}:${x.id}" ${x.dihitung ? 'checked' : ''}> ${x.dihitung ? 'Ya' : 'Tidak'}</label>` : '<span class="small muted">Sebelum periode</span>'}</td></tr>`).join('')}</tbody></table></div></div>` : `<div class="card">${empty('Belum ada aktivitas yang dilaporkan', 'Aktivitas muncul di sini setelah laporannya disimpan.')}</div>`}`;
+    el.querySelector('#ak').onchange = (e) => { kq = e.target.value; load(); };
+    el.querySelectorAll('[data-a]').forEach((c) => { c.onchange = async () => { const [src, id] = c.dataset.a.split(':'); try { await api(`/impacts/aktivitas/${src}/${id}`, { method: 'PUT', body: { dihitung: c.checked } }); toast(c.checked ? 'Aktivitas dihitung' : 'Aktivitas dikecualikan'); load(); } catch (x) { c.checked = !c.checked; toast(x.message, 'error'); } }; });
+  };
+  el.innerHTML = '<div class="skeleton">Memuat…</div>'; await load();
 }

@@ -36,6 +36,9 @@ async function board(kuartal, user) {
   return rows;
 }
 
+const { GROUPS } = require('./kegiatan');
+const TIPE_FR = { rescue: 'Food Rescue', terima: 'Food Drive – Terima', distribusi: 'Food Drive – Distribusi' };
+
 module.exports = function impactsRouter() {
   const r = express.Router();
   const admin = (req) => { if (req.user.role !== 'admin') throw new HttpError(403, 'Hanya untuk administrator'); };
@@ -61,6 +64,24 @@ module.exports = function impactsRouter() {
   r.delete('/impacts/koreksi/:id', async (req, res) => {
     admin(req); const k = await q1("SELECT id,ref,name FROM impacts_poin WHERE id=? AND sumber='manual'", req.params.id); if (!k) throw new HttpError(404, 'Koreksi tidak ditemukan');
     await run('UPDATE impacts_poin SET dibatalkan=1 WHERE id=?', k.id); await audit(req.user, 'BATAL_KOREKSI', 'papan impacts', k.ref, k.name, req.ip); res.json({ ok: true });
+  });
+  /* daftar aktivitas yang dilaporkan dan masuk hitungan IMPACTS (admin dapat mengecualikan satu per satu) */
+  r.get('/impacts/aktivitas', async (req, res) => {
+    admin(req); const kq = str(req.query.kuartal); const rows = [];
+    const hadirFr = new Map((await q('SELECT activity_id, COUNT(*) c FROM fr_participants WHERE actual_role IS NOT NULL GROUP BY activity_id')).map((x) => [x.activity_id, x.c])); const hadirKg = new Map((await q('SELECT activity_id, COUNT(*) c FROM kg_participants WHERE hadir=1 GROUP BY activity_id')).map((x) => [x.activity_id, x.c]));
+    const pres = new Map((await q('SELECT s.src,s.act_id, COUNT(p.id) n FROM presensi_sesi s LEFT JOIN presensi_aktivitas p ON p.sesi_id=s.id GROUP BY s.src,s.act_id')).map((x) => [`${x.src}:${x.act_id}`, x.n]));
+    const poin = new Map((await q("SELECT ref, SUM(poin) p FROM impacts_poin WHERE sumber='aktivitas' AND dibatalkan=0 GROUP BY ref")).map((x) => [x.ref, x.p])); const ex = new Set((await q('SELECT src,act_id FROM impacts_exclude')).map((x) => `${x.src}:${x.act_id}`));
+    const push = (src, id, code, title, jenis, aspek, date, hadir) => { const k = `${src}:${id}`; const kuartal = PO.KUARTAL_ID(date); rows.push({ src, id, code, title, jenis, aspek, date, kuartal, hadir: hadir || 0, presensi: pres.has(k) ? pres.get(k) : null, poin: round1(poin.get(k) || 0), dihitung: !ex.has(k), periode: kuartal >= PO.FIRST }); };
+    for (const g of await q("SELECT g.id,g.code,g.kind,a.id act_id,a.act_date,p.name title FROM fr_agendas g JOIN fr_activities a ON a.id=g.activity_id JOIN fr_projects p ON p.id=g.project_id WHERE g.status='Selesai'")) push('fr', g.id, g.code, g.title, TIPE_FR[g.kind] || 'Food Rescue', 'S', g.act_date, hadirFr.get(g.act_id));
+    for (const a of await q("SELECT id,code,title,grp,act_date FROM kg_activities WHERE status='Selesai'")) push('kg', a.id, a.code, a.title, GROUPS[a.grp] ? GROUPS[a.grp][0] : a.grp, /^event_/.test(a.grp) ? 'M' : 'C', a.act_date, hadirKg.get(a.id));
+    const all = rows.filter((x) => !kq || x.kuartal === kq).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+    res.json({ rows: all, kuartal_list: [...new Set(rows.map((x) => x.kuartal))].sort().reverse() });
+  });
+  r.put('/impacts/aktivitas/:src/:id', async (req, res) => {
+    admin(req); const src = req.params.src; if (!['kg', 'fr'].includes(src) || !/^\d+$/.test(req.params.id)) throw new HttpError(404, 'Aktivitas tidak ditemukan');
+    const ok = await q1(src === 'kg' ? "SELECT id FROM kg_activities WHERE id=? AND status='Selesai'" : "SELECT id FROM fr_agendas WHERE id=? AND status='Selesai'", req.params.id); if (!ok) throw new HttpError(404, 'Aktivitas yang sudah dilaporkan tidak ditemukan');
+    if (req.body.dihitung === false) await run('INSERT INTO impacts_exclude(src,act_id) VALUES(?,?) ON CONFLICT DO NOTHING', src, ok.id); else await run('DELETE FROM impacts_exclude WHERE src=? AND act_id=?', src, ok.id);
+    await PO.sync(true); await audit(req.user, req.body.dihitung === false ? 'KECUALIKAN' : 'HITUNG', 'aktivitas impacts', `${src}:${ok.id}`, null, req.ip); res.json({ ok: true });
   });
   r.get('/impacts', async (req, res) => {
     await PO.sync(); const list = quarterList(); const kuartal = list.includes(req.query.kuartal) ? req.query.kuartal : list[0];

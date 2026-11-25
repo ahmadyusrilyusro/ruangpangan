@@ -1,7 +1,8 @@
 'use strict';
 /* Buku poin IMPACTS. Setiap kejadian menghasilkan baris poin (ledger) yang nilainya DIKUNCI saat dicatat: mengubah parameter admin tidak mengubah riwayat
    (admin dapat memakai "Hitung ulang"). Baris otomatis disinkronkan dari data sumber secara idempoten; baris manual (koreksi admin) tidak pernah disentuh.
-   Aturan inti: kehadiran dan kepanitiaan dari laporan koordinator; ketepatan waktu dari scan QR; aktivitas tanpa presensi tidak menghasilkan poin. */
+   Aturan inti: SEMUA aktivitas yang sudah dilaporkan dinilai (kehadiran dan kepanitiaan dari laporan koordinator); presensi hanya memengaruhi skor presensi
+   (ketepatan waktu dari scan QR; terlapor hadir tetapi tidak presensi). Admin dapat mengecualikan aktivitas tertentu (daftar di Pengaturan). */
 const { q, q1, run, tx, onInit, nowStr, todayStr, getSettings, setSetting } = require('./db');
 const { bad } = require('./logic');
 
@@ -14,7 +15,7 @@ const TYPE_ASPEK = (key) => ({ S: 'Project', C: 'Partnership', M: 'Event' }[key]
 /* Parameter (admin: Pengaturan › Papan IMPACTS). tipe: fib = bilangan Fibonacci (boleh negatif), pct = persen, rate = angka desimal, int = bilangan bulat */
 const P = (key, aspek, label, unit, def, tipe = 'fib') => ({ key, aspek, label, unit, def, tipe });
 const PARAMS = [
-  ...['S', 'C', 'M'].flatMap((a) => [P(`hadir_${a}`, a, `Hadir di aktivitas ${TYPE_ASPEK(a).toLowerCase()} (sudah presensi)`, 'per aktivitas', 8), P(`tidak_hadir_${a}`, a, `Ditugaskan tapi tidak hadir (${TYPE_ASPEK(a).toLowerCase()})`, 'per kejadian', -5), P(`konf_tidak_datang_${a}`, a, `Konfirmasi hadir tapi tidak datang (${TYPE_ASPEK(a).toLowerCase()})`, 'per kejadian', -5)]),
+  ...['S', 'C', 'M'].flatMap((a) => [P(`hadir_${a}`, a, `Hadir di aktivitas ${TYPE_ASPEK(a).toLowerCase()} (menurut laporan)`, 'per aktivitas', 8), P(`tidak_hadir_${a}`, a, `Ditugaskan tapi tidak hadir (${TYPE_ASPEK(a).toLowerCase()})`, 'per kejadian', -5), P(`konf_tidak_datang_${a}`, a, `Konfirmasi hadir tapi tidak datang (${TYPE_ASPEK(a).toLowerCase()})`, 'per kejadian', -5)]),
   P('dampak_per_100rb', 'S', 'Dampak rupiah dari project yang diikuti', 'poin per Rp100.000', 1, 'rate'), P('dampak_maks', 'S', 'Batas poin dampak rupiah', 'maksimal per aktivitas', 13),
   P('bondong', 'M', 'Hadir Bondong (terverifikasi)', 'per Bondong', 3), P('ucapan', 'M', 'Ucapan ulang tahun atau perayaan', 'per ucapan', 1),
   P('koordinator_lunik', 'T', 'Koordinator kepanitiaan Lunik', 'per aktivitas', 3), P('koordinator_balak', 'T', 'Koordinator kepanitiaan Balak', 'per aktivitas', 13),
@@ -33,6 +34,7 @@ onInit(() => tx(async () => {
   await run(`CREATE TABLE IF NOT EXISTS impacts_poin(id SERIAL PRIMARY KEY, kuartal TEXT NOT NULL, member_no TEXT NOT NULL, name TEXT NOT NULL, aspek TEXT NOT NULL, variabel TEXT NOT NULL, sumber TEXT NOT NULL, ref TEXT NOT NULL,
     jumlah DOUBLE PRECISION NOT NULL DEFAULT 1, poin_satuan DOUBLE PRECISION NOT NULL DEFAULT 0, poin DOUBLE PRECISION NOT NULL DEFAULT 0, catatan TEXT NOT NULL DEFAULT '', dibatalkan INTEGER NOT NULL DEFAULT 0, created_by INTEGER REFERENCES users(id), created_at TEXT NOT NULL, UNIQUE(sumber, ref, member_no, variabel))`);
   await run('CREATE INDEX IF NOT EXISTS ix_impacts_poin ON impacts_poin(kuartal, member_no)');
+  await run('CREATE TABLE IF NOT EXISTS impacts_exclude(id SERIAL PRIMARY KEY, src TEXT NOT NULL, act_id INTEGER NOT NULL, UNIQUE(src, act_id))'); // aktivitas yang tidak dihitung (diatur admin)
 }));
 
 async function params() {
@@ -84,22 +86,23 @@ async function desired(Pm) {
 
   /* --- aktivitas yang sudah dilaporkan dan punya sesi presensi --- */
   const sesi = await q('SELECT id,src,act_id FROM presensi_sesi'); const presRows = await q('SELECT sesi_id,user_id,status FROM presensi_aktivitas');
-  const presOf = new Map(); for (const s of sesi) { const m = new Map(); for (const p of presRows) if (p.sesi_id === s.id && userNo.get(p.user_id)) m.set(userNo.get(p.user_id), p.status); presOf.set(`${s.src}:${s.act_id}`, m); }
+  const excl = new Set((await q('SELECT src,act_id FROM impacts_exclude')).map((x) => `${x.src}:${x.act_id}`)); const presOf = new Map(); for (const s of sesi) { const m = new Map(); for (const p of presRows) if (p.sesi_id === s.id && userNo.get(p.user_id)) m.set(userNo.get(p.user_id), p.status); presOf.set(`${s.src}:${s.act_id}`, m); }
   const confs = await q('SELECT src,agenda_id,name,answer FROM ag_responses ORDER BY COALESCE(first_answered_at, answered_at), id'); const confOf = new Map();
   for (const c of confs) { const k = `${c.src}:${c.agenda_id}`; if (!confOf.has(k)) confOf.set(k, []); confOf.get(k).push(c); }
   const process = ({ src, id, aspek, date, panitia, jobs, attended, assigned, coordNo, rupiah, projek }) => {
-    const pres = presOf.get(`${src}:${id}`); if (!pres) return; // tanpa presensi: tidak dihitung
+    if (excl.has(`${src}:${id}`)) return; const pres = presOf.get(`${src}:${id}`) || null; // semua aktivitas yang dilaporkan dinilai; presensi hanya memengaruhi skor presensi
     const kuartal = KUARTAL_ID(date); const ref = `${src}:${id}`; const attNos = new Set();
     for (const n of attended) { const m = no(n); if (!m) continue; attNos.add(m);
-      if (pres.has(m)) { add({ kuartal, member_no: m, aspek, variabel: 'hadir', sumber: 'aktivitas', ref, name: n }); add({ kuartal, member_no: m, aspek: 'P', variabel: pres.get(m) === 'Tepat Waktu' ? 'tepat_waktu' : 'terlambat', sumber: 'aktivitas', ref, name: n });
-        if (!assigned.has(norm(n))) add({ kuartal, member_no: m, aspek: 'P', variabel: 'tanpa_penugasan', sumber: 'aktivitas', ref, name: n });
-        if (projek && rupiah > 0) add({ kuartal, member_no: m, aspek: 'S', variabel: 'dampak', sumber: 'aktivitas', ref, jumlah: rupiah / 100000, name: n }); }
-      else add({ kuartal, member_no: m, aspek: 'P', variabel: 'tidak_presensi', sumber: 'aktivitas', ref, name: n }); }
+      add({ kuartal, member_no: m, aspek, variabel: 'hadir', sumber: 'aktivitas', ref, name: n });
+      if (!assigned.has(norm(n))) add({ kuartal, member_no: m, aspek: 'P', variabel: 'tanpa_penugasan', sumber: 'aktivitas', ref, name: n });
+      if (projek && rupiah > 0) add({ kuartal, member_no: m, aspek: 'S', variabel: 'dampak', sumber: 'aktivitas', ref, jumlah: rupiah / 100000, name: n });
+      if (pres) { if (pres.has(m)) add({ kuartal, member_no: m, aspek: 'P', variabel: pres.get(m) === 'Tepat Waktu' ? 'tepat_waktu' : 'terlambat', sumber: 'aktivitas', ref, name: n }); else add({ kuartal, member_no: m, aspek: 'P', variabel: 'tidak_presensi', sumber: 'aktivitas', ref, name: n }); } // skor presensi hanya bila aktivitas punya sesi presensi
+    }
     for (const n of assigned) { const m = no(n) ; if (m && !attNos.has(m)) add({ kuartal, member_no: m, aspek, variabel: 'tidak_hadir', sumber: 'aktivitas', ref, name: n }); }
     for (const c of confOf.get(ref) || []) if (c.answer === 'Hadir') { const m = no(c.name); if (m && !attNos.has(m)) add({ kuartal, member_no: m, aspek, variabel: 'konf_tidak_datang', sumber: 'aktivitas', ref, name: c.name }); }
-    /* kepanitiaan (perspective T): hanya yang hadir dan sudah presensi */
-    if (coordNo && pres.has(coordNo)) add({ kuartal, member_no: coordNo, aspek: 'T', variabel: panitia === 'Balak' ? 'koordinator_balak' : 'koordinator_lunik', sumber: 'aktivitas', ref });
-    if (panitia === 'Balak') for (const [n, job] of Object.entries(jobs || {})) { const m = no(n); if (m && m !== coordNo && attNos.has(m) && pres.has(m) && JOB_VAR[job]) add({ kuartal, member_no: m, aspek: 'T', variabel: JOB_VAR[job], sumber: 'aktivitas', ref, name: n }); }
+    /* kepanitiaan (perspective T): menurut laporan */
+    if (coordNo) add({ kuartal, member_no: coordNo, aspek: 'T', variabel: panitia === 'Balak' ? 'koordinator_balak' : 'koordinator_lunik', sumber: 'aktivitas', ref });
+    if (panitia === 'Balak') for (const [n, job] of Object.entries(jobs || {})) { const m = no(n); if (m && m !== coordNo && attNos.has(m) && JOB_VAR[job]) add({ kuartal, member_no: m, aspek: 'T', variabel: JOB_VAR[job], sumber: 'aktivitas', ref, name: n }); }
   };
   const frPart = await q('SELECT activity_id,name,assigned_role,actual_role FROM fr_participants'); const rup = new Map((await q('SELECT activity_id, SUM(rupiah) r FROM fr_act_projects GROUP BY activity_id')).map((x) => [x.activity_id, Number(x.r)]));
   for (const g of await q("SELECT g.id,g.kind,g.panitia,g.jobs,g.mode,a.id act_id,a.act_date FROM fr_agendas g JOIN fr_activities a ON a.id=g.activity_id WHERE g.status='Selesai'")) {
