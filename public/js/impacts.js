@@ -32,7 +32,7 @@ export default async function (el) {
     try { data = await api('/impacts' + (st.kuartal ? '?kuartal=' + st.kuartal : '')); } catch (e) { $('#imp-body').innerHTML = `<div class="card empty"><b>Gagal memuat</b>${esc(e.message)}</div>`; return; }
     st.kuartal = data.kuartal; $('#imp-k').innerHTML = data.kuartal_list.map((k) => `<option value="${k}" ${k === st.kuartal ? 'selected' : ''}>Kuartal ${esc(qLabel(k))}</option>`).join('');
     $('#imp-d').innerHTML = `<option value="">Semua departemen</option>${data.departemen.map((d) => `<option ${d === st.dept ? 'selected' : ''}>${esc(d)}</option>`).join('')}`;
-    drawMe(); draw();
+    drawMe(); draw(); { const u = el.querySelector('#imp-up') || el.querySelector('#imp-me').insertAdjacentElement('afterend', Object.assign(document.createElement('div'), { id: 'imp-up', className: 'small muted' })); u.textContent = data.diperbarui ? `Diperbarui pukul ${data.diperbarui.slice(11, 16)} WIB (${data.diperbarui.slice(8, 10)}/${data.diperbarui.slice(5, 7)}/${data.diperbarui.slice(0, 4)}) · Skor Active (Task) menyusul, bernilai 0 untuk sementara.` : ''; }
   };
   $('#imp-q').oninput = (e) => { st.q = e.target.value.trim(); if (data) draw(); };
   $('#imp-d').onchange = (e) => { st.dept = e.target.value; draw(); };

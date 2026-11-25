@@ -1,88 +1,71 @@
 'use strict';
-/* Papan IMPACTS: peringkat keaktifan anggota Ruang Pangan (Aksanara) per kuartal kalender, dari poin yang bertambah per kejadian.
-   Skor dihitung langsung dari data (laporan Food Rescue/Drive), jadi otomatis berubah setiap ada laporan baru.
-   Aspek yang datanya belum ada di Rangkulan (Innovative, Memory, Thriving) tampil '–' dan belum dihitung. */
+/* Papan IMPACTS: peringkat keaktifan anggota Ruang Pangan (Aksanara) per kuartal kalender, dari buku poin (server/poin.js).
+   Poin dikunci saat dicatat; halaman ini hanya membaca buku poin dan menambahkan penilaian Innovative. Pengaturan semua variabel ada di Pengaturan › Papan IMPACTS. */
 const express = require('express');
-const { q, getSettings, setSetting, audit, todayStr } = require('./db');
-const { HttpError, bad, r3 } = require('./logic');
+const { q, q1, run, getSettings, setSetting, audit, todayStr, nowStr, nextCode } = require('./db');
+const { HttpError, bad, str } = require('./logic');
 const { aliases } = require('./foodrescue');
+const PO = require('./poin');
 
-/* Variabel poin (dapat diubah admin di Pengaturan › Papan IMPACTS). aktif=false: datanya belum tersedia, nilai tetap disimpan untuk nanti. */
-const VARS = [
-  { key: 'active_project_hadir', aspek: 'A', label: 'Hadir di project (Food Rescue, Terima, Distribusi)', unit: 'poin per kegiatan', def: 10, aktif: true },
-  { key: 'active_tidak_hadir', aspek: 'A', label: 'Ditugaskan tetapi tidak hadir', unit: 'poin per kejadian (negatif = pengurang)', def: -5, aktif: true },
-  { key: 'active_partnership_hadir', aspek: 'A', label: 'Hadir di partnership', unit: 'poin per kegiatan', def: 10, aktif: false },
-  { key: 'active_konfirmasi_tepat', aspek: 'A', label: 'Konfirmasi kehadiran tepat waktu', unit: 'poin per konfirmasi', def: 2, aktif: false },
-  { key: 'active_hadir_sesuai_konfirmasi', aspek: 'A', label: 'Hadir sesuai konfirmasi', unit: 'poin per kegiatan', def: 3, aktif: false },
-  { key: 'active_konfirmasi_tidak_datang', aspek: 'A', label: 'Konfirmasi hadir tetapi tidak datang', unit: 'poin per kejadian (negatif = pengurang)', def: -5, aktif: false },
-  { key: 'active_tidak_konfirmasi', aspek: 'A', label: 'Tidak melakukan konfirmasi', unit: 'poin per kejadian (negatif = pengurang)', def: -3, aktif: false },
-  { key: 'passionate_tambahan', aspek: 'P', label: 'Ikut kegiatan tanpa ditugaskan (pengganti / tambahan)', unit: 'poin per kegiatan', def: 8, aktif: true },
-  { key: 'collab_koordinator', aspek: 'C', label: 'Menjadi koordinator', unit: 'poin per kegiatan', def: 8, aktif: true },
-  { key: 'collab_panitia', aspek: 'C', label: 'Kepanitiaan (input manual)', unit: 'poin per kepanitiaan', def: 5, aktif: false },
-  { key: 'social_per_100rb', aspek: 'S', label: 'Dampak rupiah dari kegiatan yang diikuti', unit: 'poin per Rp100.000', def: 1, aktif: true },
-  { key: 'memory_event', aspek: 'M', label: 'Hadir Event (non Academy/Catalyst)', unit: 'poin per event', def: 6, aktif: false },
-  { key: 'thriving_academy_catalyst', aspek: 'T', label: 'Hadir Event Academy atau Catalyst', unit: 'poin per event', def: 8, aktif: false },
-  { key: 'thriving_luar', aspek: 'T', label: 'Pencapaian di luar Ruang Pangan (terverifikasi)', unit: 'poin per pencapaian', def: 10, aktif: false },
-  { key: 'innovative_pengali', aspek: 'I', label: 'Penilaian Innovative (skor 1–5 dikali angka ini)', unit: 'pengali', def: 4, aktif: false },
-];
-const ASPEK = { I: 'Innovative', M: 'Memory', P: 'Passionate', A: 'Active', C: 'Collaborative', T: 'Thriving', S: 'Social Oriented' };
 const POS = { President: 'P', 'Vice President': 'VP', 'Team Leader': 'TL', 'Team Member': 'TM' };
-const FIRST = [2026, 4]; // penilaian Aksanara dimulai Q4 2026 (Q3 2026 tidak dihitung)
-
-async function points() {
-  let saved = {}; try { saved = JSON.parse((await getSettings()).impacts_points || '{}'); } catch (_) { /* pakai bawaan */ }
-  return Object.fromEntries(VARS.map((v) => [v.key, Number.isFinite(Number(saved[v.key])) && saved[v.key] !== undefined && saved[v.key] !== null && saved[v.key] !== '' ? Number(saved[v.key]) : v.def]));
-}
+const FIRST = [2026, 4]; // penilaian Aksanara dimulai Q4 2026
+const ORDER = ['A', 'P', 'C', 'S', 'M', 'T', 'I'];
 function quarterList() {
   const t = todayStr(); const y = +t.slice(0, 4), n = Math.floor((+t.slice(5, 7) - 1) / 3) + 1; const out = []; let cy = FIRST[0], cq = FIRST[1];
   while (cy < y || (cy === y && cq <= n)) { out.push(`${cy}-Q${cq}`); if (++cq > 4) { cq = 1; cy++; } }
   if (!out.length) out.push(`${FIRST[0]}-Q${FIRST[1]}`);
   return out.reverse(); // terbaru di atas
 }
-function range(id) {
-  const m = /^(\d{4})-Q([1-4])$/.exec(id); const y = +m[1], n = +m[2];
-  return { from: `${y}-${String((n - 1) * 3 + 1).padStart(2, '0')}-01`, to: new Date(Date.UTC(y, n * 3, 0)).toISOString().slice(0, 10) };
-}
-const round1 = (x) => Math.round(x * 10) / 10;
+const round1 = PO.round1;
 
-async function board(qid, user) {
-  const P = await points(); const { from, to } = range(qid);
-  const seen = new Set(); const members = [];
+async function board(kuartal, user) {
+  const Pm = await PO.params(); const seen = new Set(); const members = [];
   for (const m of await q("SELECT name,position,division,team,member_no FROM org_members WHERE org='Ruang Pangan' AND period LIKE 'Aksanara%' AND status='Aktif' ORDER BY sort_no, id")) if (!seen.has(m.name)) { seen.add(m.name); members.push(m); }
-  const part = await q('SELECT p.name,p.assigned_role,p.actual_role,a.id activity_id,a.kind FROM fr_participants p JOIN fr_activities a ON a.id=p.activity_id WHERE a.act_date>=? AND a.act_date<=?', from, to);
-  const rp = new Map((await q("SELECT ap.activity_id, SUM(ap.rupiah) r FROM fr_act_projects ap JOIN fr_activities a ON a.id=ap.activity_id WHERE a.kind IN ('rescue','distribusi') AND a.act_date>=? AND a.act_date<=? GROUP BY ap.activity_id", from, to)).map((x) => [x.activity_id, Number(x.r)]));
-  const by = new Map(); for (const x of part) { if (!by.has(x.name)) by.set(x.name, []); by.get(x.name).push(x); }
+  const led = await q('SELECT member_no, aspek, variabel, SUM(jumlah) j, SUM(poin) p FROM impacts_poin WHERE kuartal=? AND dibatalkan=0 GROUP BY member_no, aspek, variabel', kuartal);
+  const inn = new Map((await q('SELECT assessee, v_diskusi+v_inisiatif+v_kreatif+v_empati+v_terbuka s FROM impacts_innovative WHERE kuartal=?', kuartal)).map((x) => [x.assessee, x.s]));
   const al = await aliases(user);
   const rows = members.map((m) => {
-    const L = by.get(m.name) || []; const hadir = L.filter((x) => x.actual_role); const tidak = L.filter((x) => x.assigned_role && !x.actual_role).length; const peng = L.filter((x) => !x.assigned_role && x.actual_role).length;
-    const koor = L.filter((x) => x.actual_role === 'Koordinator').length; const rupiah = hadir.filter((x) => x.kind !== 'terima').reduce((s, x) => s + (rp.get(x.activity_id) || 0), 0);
-    const sc = { I: 0, M: 0, T: 0, P: round1(peng * P.passionate_tambahan), C: round1(koor * P.collab_koordinator), S: round1((rupiah / 100000) * P.social_per_100rb), A: round1(hadir.length * P.active_project_hadir + tidak * P.active_tidak_hadir) };
-    const rincian = [
-      ['A', 'Hadir di project', hadir.length, P.active_project_hadir], ['A', 'Ditugaskan tetapi tidak hadir', tidak, P.active_tidak_hadir],
-      ['P', 'Ikut tanpa ditugaskan (pengganti / tambahan)', peng, P.passionate_tambahan], ['C', 'Menjadi koordinator', koor, P.collab_koordinator], ['S', `Dampak Rp${String(Math.round(rupiah)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`, round1(rupiah / 100000), P.social_per_100rb],
-    ].map(([a, label, n, pt]) => ({ aspek: a, label, jumlah: n, poin: pt, subtotal: round1(n * pt) })).filter((x) => x.jumlah);
-    return { name: m.name, posisi: POS[m.position] || m.position || '', departemen: m.division || '', tim: m.team || '', ...sc, total: round1(Object.values(sc).reduce((s, v) => s + v, 0)), rincian, me: al.has(m.name) };
+    const sc = { I: 0, M: 0, T: 0, P: 0, A: 0, C: 0, S: 0 }; const rincian = [];
+    for (const l of led) if (l.member_no && l.member_no === m.member_no) { sc[l.aspek] += l.p; rincian.push({ aspek: l.aspek, label: PO.label(l.variabel, l.aspek), jumlah: round1(l.j), poin: l.j ? round1(l.p / l.j) : l.p, subtotal: round1(l.p) }); }
+    const dinilai = inn.has(m.name); sc.I = dinilai ? inn.get(m.name) : Pm.innovative_default * 5;
+    rincian.push({ aspek: 'I', label: dinilai ? 'Penilaian Innovative' : 'Penilaian Innovative (belum dinilai: nilai bawaan)', jumlah: 5, poin: round1(sc.I / 5), subtotal: sc.I });
+    for (const k of Object.keys(sc)) sc[k] = round1(sc[k]);
+    return { name: m.name, posisi: POS[m.position] || m.position || '', departemen: m.division || '', tim: m.team || '', ...sc, total: round1(Object.values(sc).reduce((s, v) => s + v, 0)), rincian: rincian.filter((x) => x.subtotal !== 0 || x.aspek === 'I'), me: al.has(m.name) };
   }).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'id'));
-  let rank = 0, prev = null; rows.forEach((r, i) => { if (r.total !== prev) { rank = i + 1; prev = r.total; } r.rank = rank; }); // peringkat sama untuk poin sama
+  let rank = 0, prev = null; rows.forEach((r, i) => { if (r.total !== prev) { rank = i + 1; prev = r.total; } r.rank = rank; }); // poin sama = peringkat sama
   return rows;
 }
 
 module.exports = function impactsRouter() {
   const r = express.Router();
+  const admin = (req) => { if (req.user.role !== 'admin') throw new HttpError(403, 'Hanya untuk administrator'); };
   r.get('/impacts/settings', async (req, res) => {
-    if (req.user.role !== 'admin') throw new HttpError(403, 'Hanya untuk administrator');
-    const P = await points(); res.json({ vars: VARS.map((v) => ({ ...v, value: P[v.key] })), aspek: ASPEK });
+    admin(req); const P = await PO.params(); const s = await getSettings();
+    res.json({ groups: ORDER.map((a) => ({ aspek: a, nama: PO.ASPEK[a], items: PO.PARAMS.filter((p) => p.aspek === a).map((p) => ({ key: p.key, label: p.label, unit: p.unit, tipe: p.tipe, def: p.def, value: P[p.key] })) })), fib: PO.FIB_ALL, kuartal_list: quarterList(), diperbarui: s.impacts_updated_at || null });
   });
-  r.put('/impacts/settings', async (req, res) => {
-    if (req.user.role !== 'admin') throw new HttpError(403, 'Hanya untuk administrator');
-    const b = req.body.values || {}; const out = {};
-    for (const v of VARS) { const n = Number(b[v.key]); if (b[v.key] === '' || b[v.key] == null || !Number.isFinite(n)) throw bad(`Poin "${v.label}" harus berupa angka`); if (Math.abs(n) > 100000) throw bad(`Poin "${v.label}" terlalu besar`); out[v.key] = n; }
-    await setSetting('impacts_points', JSON.stringify(out)); await audit(req.user, 'UBAH', 'papan impacts', 'poin', out, req.ip); res.json({ ok: true });
+  r.put('/impacts/settings', async (req, res) => { admin(req); const out = PO.validate(req.body.values || {}); await setSetting('impacts_params', JSON.stringify(out)); await audit(req.user, 'UBAH', 'papan impacts', 'parameter', out, req.ip); res.json({ ok: true }); });
+  r.post('/impacts/hitung-ulang', async (req, res) => {
+    admin(req); const k = str(req.body.kuartal); if (k && !quarterList().includes(k)) throw bad('Kuartal tidak valid');
+    await PO.recompute(k || null); await audit(req.user, 'HITUNG_ULANG', 'papan impacts', k || 'semua kuartal', null, req.ip); res.json({ ok: true, diperbarui: (await getSettings()).impacts_updated_at });
+  });
+  /* koreksi poin manual (admin): baris buku poin bersumber 'manual', tidak tersentuh sinkronisasi; dibatalkan, bukan dihapus */
+  r.get('/impacts/koreksi', async (req, res) => { admin(req); const seen = new Set(); const anggota = []; for (const m of await q("SELECT name,member_no FROM org_members WHERE org='Ruang Pangan' AND period LIKE 'Aksanara%' AND status='Aktif' AND member_no IS NOT NULL ORDER BY sort_no, id")) if (!seen.has(m.member_no)) { seen.add(m.member_no); anggota.push(m); }
+    res.json({ rows: await q("SELECT id,kuartal,name,member_no,aspek,poin,catatan,dibatalkan,created_at FROM impacts_poin WHERE sumber='manual' ORDER BY id DESC LIMIT 200"), aspek: PO.ASPEK, anggota, kuartal_list: quarterList() }); });
+  r.post('/impacts/koreksi', async (req, res) => {
+    admin(req); const kuartal = str(req.body.kuartal); if (!quarterList().includes(kuartal)) throw bad('Kuartal tidak valid'); const aspek = str(req.body.aspek); if (!PO.ASPEK[aspek]) throw bad('Perspective tidak valid');
+    const m = await q1("SELECT name,member_no FROM org_members WHERE org='Ruang Pangan' AND period LIKE 'Aksanara%' AND status='Aktif' AND member_no=? LIMIT 1", str(req.body.member_no)); if (!m) throw bad('Pilih anggota Ruang Pangan');
+    const poin = Number(req.body.poin); if (!Number.isInteger(poin) || poin === 0 || Math.abs(poin) > 100) throw bad('Poin harus bilangan bulat bukan nol (maksimal ±100)'); const alasan = str(req.body.alasan, 300); if (!alasan) throw bad('Alasan koreksi wajib diisi');
+    const ref = await nextCode('KRS', kuartal.slice(0, 4)); await run("INSERT INTO impacts_poin(kuartal,member_no,name,aspek,variabel,sumber,ref,jumlah,poin_satuan,poin,catatan,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", kuartal, m.member_no, m.name, aspek, 'koreksi', 'manual', ref, 1, poin, poin, alasan, req.user.id, nowStr());
+    await audit(req.user, 'KOREKSI_POIN', 'papan impacts', ref, `${kuartal} · ${m.name} · ${aspek} ${poin > 0 ? '+' : ''}${poin} · ${alasan}`, req.ip); res.status(201).json({ ok: true, ref });
+  });
+  r.delete('/impacts/koreksi/:id', async (req, res) => {
+    admin(req); const k = await q1("SELECT id,ref,name FROM impacts_poin WHERE id=? AND sumber='manual'", req.params.id); if (!k) throw new HttpError(404, 'Koreksi tidak ditemukan');
+    await run('UPDATE impacts_poin SET dibatalkan=1 WHERE id=?', k.id); await audit(req.user, 'BATAL_KOREKSI', 'papan impacts', k.ref, k.name, req.ip); res.json({ ok: true });
   });
   r.get('/impacts', async (req, res) => {
-    const list = quarterList(); const kuartal = list.includes(req.query.kuartal) ? req.query.kuartal : list[0];
+    await PO.sync(); const list = quarterList(); const kuartal = list.includes(req.query.kuartal) ? req.query.kuartal : list[0];
     const rows = await board(kuartal, req.user); const me = rows.find((x) => x.me) || null;
-    res.json({ kuartal, kuartal_list: list, rows, me: me ? { name: me.name, rank: me.rank, total: me.total } : null, departemen: [...new Set(rows.map((x) => x.departemen).filter(Boolean))].sort(), belum_tersedia: ['I', 'M', 'T'], aspek: ASPEK });
+    res.json({ kuartal, kuartal_list: list, rows, me: me ? { name: me.name, rank: me.rank, total: me.total } : null, departemen: [...new Set(rows.map((x) => x.departemen).filter(Boolean))].sort(), belum_tersedia: [], menunggu: ['A'], aspek: PO.ASPEK, diperbarui: (await getSettings()).impacts_updated_at || null });
   });
   return r;
 };

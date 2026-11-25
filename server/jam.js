@@ -7,6 +7,8 @@ const jam = (v, required = true) => { const s = str(v, 5); if (!s) { if (require
 /* pelapor wajib sudah presensi pada aktivitas itu (koordinator: sudah membuka QR). Admin dikecualikan. */
 async function assertPresensi(user, src, actId) {
   if (user.role === 'admin') return;
+  const a = src === 'kg' ? await q1('SELECT start_time, act_date, created_at FROM kg_activities WHERE id=?', Number(actId)) : await q1('SELECT start_time, agenda_date act_date, created_at FROM fr_agendas WHERE id=?', Number(actId));
+  if (!a || !a.start_time || String(a.created_at).slice(0, 10) > a.act_date) return; // aktivitas lama (tanpa jam patokan) atau dibuat backdate: laporan tanpa syarat presensi
   const r = await q1('SELECT 1 x FROM presensi_sesi s JOIN presensi_aktivitas p ON p.sesi_id=s.id WHERE s.src=? AND s.act_id=? AND p.user_id=?', src, Number(actId), user.id);
   if (!r) throw new HttpError(400, 'Presensi dulu sebelum membuat laporan. Koordinator membuka QR di Presensi › Aktivitas, anggota lain memindai QR tersebut. Jika koordinator batal hadir, laporan dapat dibuat orang lain setelah presensi dan konfirmasi keikutsertaan.');
 }

@@ -24,9 +24,9 @@ const fullBody = async () => {
     social: { email: 'a@example.com', linkedin: 'linkedin.com/in/a', instagram: '@a' }, emergency: { nama: 'Ibu', hubungan: 'Ibu', whatsapp: '0813 1111 2222' }, interests: { hobi: ['Membaca'], karir_impian: 'Wirausaha sosial', motivasi: 'Berbagi itu indah', kendaraan: 'Ya' } };
 };
 /* presensi langsung lewat DB (untuk tes laporan oleh non-admin: laporan wajib didahului presensi) */
-const hadirPresensi = async (src, actId, username) => { const DB = require('../server/db'); const u = await DB.q1('SELECT id,name,member_no FROM users WHERE username=?', username); let s = await DB.q1('SELECT id FROM presensi_sesi WHERE src=? AND act_id=?', src, actId);
+const hadirPresensi = async (src, actId, username, status = 'Tepat Waktu') => { const DB = require('../server/db'); const u = await DB.q1('SELECT id,name,member_no FROM users WHERE username=?', username); let s = await DB.q1('SELECT id FROM presensi_sesi WHERE src=? AND act_id=?', src, actId);
   if (!s) s = { id: (await DB.run("INSERT INTO presensi_sesi(code,src,act_id,title,act_date,patokan,secret,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)", `T-${src}-${actId}`, src, actId, 't', '2026-01-01', '2026-01-01T00:00:00', 'x', 'Buka', 't', 't')).lastInsertRowid };
-  await DB.run("INSERT INTO presensi_aktivitas(sesi_id,user_id,member_no,name,scan_at,status,via) VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING", s.id, u.id, u.member_no, u.name, '2026-01-01T00:00:00', 'Tepat Waktu', 'qr'); };
+  await DB.run("INSERT INTO presensi_aktivitas(sesi_id,user_id,member_no,name,scan_at,status,via) VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING", s.id, u.id, u.member_no, u.name, '2026-01-01T00:00:00', status, 'qr'); };
 const ctx = {};
 test.before(async () => { await new Promise((r) => { const s = app.listen(0, () => { base = 'http://localhost:' + s.address().port; ctx.s = s; r(); }); }); });
 test.after(() => ctx.s.close());
@@ -718,14 +718,14 @@ test('food rescue: pengaturan donasi, aktivitas, narasi, riwayat, hak akses', as
   assert.equal((await call('GET', '/api/fr/activities/' + ok.body.id)).body.totals.rupiah, 325000);
   // hak akses: reguler dapat menambah, tetapi tidak dapat mengubah/menghapus/mengatur donasi
   const mk = await call('POST', '/api/users', { name: 'Reguler Uji', username: 'regulerfr', password: 'sandi12345', role: 'reguler' }); assert.equal(mk.status, 201);
-  const agR = await ag('2026-11-20'); // dibuat admin; Reguler Uji tidak ditugaskan
+  const TODAY = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }); const agR = await ag(TODAY); // dibuat admin hari ini (bukan backdate); Reguler Uji tidak ditugaskan
   const adminCookie = cookie; cookie = ''; await call('POST', '/api/auth/login', { username: 'regulerfr', password: 'sandi12345' });
   assert.equal((await call('POST', '/api/fr/agendas', { agenda_date: '2026-11-21', project_id: bread.id, coordinator: cfg.koordinator[0], heroes: cfg.heroes.slice(0, 1) })).status, 403); // hanya Massara Hannifa & admin
   const rows = (await call('GET', '/api/fr/agendas')).body; assert.equal(rows.can_manage, false); assert.equal(rows.rows.find((g) => g.id === agR.id).need_confirm, true);
-  const noPres = await call('POST', '/api/fr/activities', { ...body({ act_date: '2026-11-20' }), agenda_id: agR.id, confirm_joined: true }); assert.equal(noPres.status, 400); assert.match(noPres.body.error, /Presensi dulu/); // laporan wajib didahului presensi
+  const noPres = await call('POST', '/api/fr/activities', { ...body({ act_date: TODAY }), agenda_id: agR.id, confirm_joined: true }); assert.equal(noPres.status, 400); assert.match(noPres.body.error, /Presensi dulu/); // laporan wajib didahului presensi
   await hadirPresensi('fr', agR.id, 'regulerfr');
-  const noConf = await call('POST', '/api/fr/activities', { ...body({ act_date: '2026-11-20' }), agenda_id: agR.id }); assert.equal(noConf.status, 400); assert.match(noConf.body.error, /Konfirmasi/);
-  assert.equal((await call('POST', '/api/fr/activities', { ...body({ act_date: '2026-11-20' }), agenda_id: agR.id, confirm_joined: true })).status, 201);
+  const noConf = await call('POST', '/api/fr/activities', { ...body({ act_date: TODAY }), agenda_id: agR.id }); assert.equal(noConf.status, 400); assert.match(noConf.body.error, /Konfirmasi/);
+  assert.equal((await call('POST', '/api/fr/activities', { ...body({ act_date: TODAY }), agenda_id: agR.id, confirm_joined: true })).status, 201);
   assert.equal((await call('PUT', '/api/fr/activities/' + ok.body.id, body())).status, 403);
   assert.equal((await call('DELETE', '/api/fr/activities/' + ok.body.id)).status, 403);
   assert.equal((await call('GET', '/api/fr/projects')).status, 403);
@@ -803,34 +803,49 @@ test('pengaturan donasi: satuan ganda per varian, stok per satuan, hapus varian 
   assert.equal((await call('GET', '/api/fr/projects')).status, 200);
 });
 
-test('papan IMPACTS: poin dari laporan, kuartal, pengaturan poin, dan gerbang profil', async () => {
-  const cfg = (await call('GET', '/api/fr/config')).body; const bread = cfg.projects.find((p) => p.name === 'Bread Rescue x Holland Bakery');
-  const up = async () => { const fd = new FormData(); fd.append('kind', 'foodrescue'); fd.append('file', new Blob([PNG], { type: 'image/png' }), 'f.png'); const r = await fetch(base + '/api/upload', { method: 'POST', headers: { cookie }, body: fd }); return (await r.json()).file; };
-  const [f1, f2] = [await up(), await up()];
-  const board = async () => (await call('GET', '/api/impacts?kuartal=2026-Q4')).body;
-  const b0 = await board(); assert.ok(b0.kuartal_list.includes('2026-Q4') && b0.rows.length >= 50); assert.deepEqual(b0.belum_tersedia, ['I', 'M', 'T']);
-  assert.ok(b0.rows.every((r, i, a) => i === 0 || a[i - 1].total >= r.total)); assert.equal(b0.rows[0].rank, 1); assert.ok(['P', 'VP', 'TL', 'TM'].includes(b0.rows[1].posisi));
-  const row = (b, n) => b.rows.find((r) => r.name === n);
-  const [X, Y, Z, W] = cfg.koordinator.slice(0, 4); // semua dari Struktur Organisasi Ruang Pangan terkini
-  const rep = async (heroes) => { const ag = (await call('POST', '/api/fr/agendas', { agenda_date: '2026-12-30', project_id: bread.id, coordinator: X, heroes: [Y, Z] })).body;
-    return call('POST', '/api/fr/activities', { agenda_id: ag.id, act_date: '2026-12-30', location: 'Lokasi Uji IMPACTS', coordinator: X, volunteers: heroes, photo_receive: f1, photo_group: f2, projects: [{ project_id: bread.id, people: 10, lines: [{ variant_id: bread.variants[0].id, qty: 100 }] }] }); };
-  // W = pengganti (tidak ditugaskan); Z = ditugaskan tetapi tidak hadir
-  assert.equal((await rep([Y, W])).status, 201); const b1 = await board();
-  const d = (n, k) => Math.round((row(b1, n)[k] - row(b0, n)[k]) * 10) / 10;
-  assert.deepEqual([d(X, 'C'), d(X, 'A'), d(X, 'S')], [8, 10, 13]); // koordinator: +8 Collaborative, +10 Active, Rp1.300.000 = 13 poin
-  assert.deepEqual([d(Y, 'A'), d(Y, 'P'), d(Y, 'S')], [10, 0, 13]); assert.deepEqual([d(W, 'P'), d(W, 'A')], [8, 10]); // pengganti: Passionate
-  assert.deepEqual([d(Z, 'A'), d(Z, 'S')], [-5, 0]); // ditugaskan tetapi tidak hadir: pengurang
-  // kuartal lain tidak terpengaruh; pengaturan poin mengubah skor
-  assert.ok(!(await call('GET', '/api/impacts?kuartal=2020-Q1')).body.kuartal.startsWith('2020')); // kuartal di luar daftar diabaikan
-  const set = (await call('GET', '/api/impacts/settings')).body; assert.equal(set.vars.find((v) => v.key === 'active_project_hadir').value, 10);
-  const vals = Object.fromEntries(set.vars.map((v) => [v.key, v.value])); assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, collab_koordinator: 'abc' } })).status, 400);
-  assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, collab_koordinator: 20 } })).status, 200); assert.equal(row(await board(), X).C, (row(b1, X).C / 8) * 20); // poin koordinator mengikuti pengaturan
-  await call('PUT', '/api/impacts/settings', { values: vals });
-  // pengaturan poin hanya untuk admin
+test('Papan IMPACTS: buku poin dari laporan dan presensi, parameter Fibonacci, hitung ulang, koreksi', async () => {
+  const DB = require('../server/db'); cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const org = await DB.q("SELECT name,member_no FROM org_members WHERE org='Ruang Pangan' AND period LIKE 'Aksanara%' AND status='Aktif' AND member_no IS NOT NULL"); const [a, b, c, d] = org;
+  const un = async (o) => (await DB.q1('SELECT username FROM users WHERE member_no=?', o.member_no)).username;
+  const mk = await call('POST', '/api/kg/agendas', { grp: 'kemitraan_media', title: 'Kemitraan Uji Buku Poin', act_date: '2026-11-20', start_time: '09:00', coordinator: a.name, members: [b.name, c.name] }); assert.equal(mk.status, 201);
+  await hadirPresensi('kg', mk.body.id, await un(a), 'Tepat Waktu'); await hadirPresensi('kg', mk.body.id, await un(b), 'Terlambat'); // d terlapor hadir tetapi tidak presensi; c ditugaskan tapi tidak hadir
+  const rep = await call('POST', `/api/kg/agendas/${mk.body.id}/report`, { hadir: [a.name, b.name, d.name], note: 'Uji', photos: [], confirm_joined: true }); assert.equal(rep.status, 201);
+  const board = async () => (await call('GET', '/api/impacts?kuartal=2026-Q4')).body; const row = (bd, o) => bd.rows.find((x) => x.name === o.name); const rin = (r, re) => r.rincian.find((x) => re.test(x.label));
+  const force = () => call('POST', '/api/impacts/hitung-ulang', {}); await force(); // sinkronisasi otomatis ditahan beberapa detik; paksa agar data baru langsung terbaca
+  const b0 = await board(); assert.ok(b0.kuartal_list.includes('2026-Q4') && b0.rows.length >= 50); assert.deepEqual(b0.belum_tersedia, []); assert.ok(b0.diperbarui); assert.ok(b0.rows.every((r, i, x) => i === 0 || x[i - 1].total >= r.total));
+  const ra = row(b0, a), rb = row(b0, b), rc = row(b0, c), rd = row(b0, d);
+  assert.equal(rin(ra, /Hadir di aktivitas partnership/).subtotal, 8); assert.equal(rin(ra, /Presensi tepat waktu/).subtotal, 3); assert.equal(rin(ra, /Koordinator kepanitiaan Lunik/).subtotal, 3); assert.equal(ra.T, 3);
+  assert.equal(rin(rb, /Hadir di aktivitas partnership/).subtotal, 8); assert.equal(rin(rb, /Presensi terlambat/).subtotal, -2);
+  assert.equal(rin(rc, /Ditugaskan tapi tidak hadir/).subtotal, -5); assert.ok(!rin(rc, /Hadir di aktivitas/));
+  assert.equal(rin(rd, /Terlapor hadir tetapi tidak presensi/).subtotal, -5); assert.ok(!rin(rd, /Hadir di aktivitas/), 'tanpa presensi tidak dihitung hadir'); assert.equal(ra.A, 0, 'Task belum ada: skor A = 0');
+  assert.equal(ra.I, 15, 'belum dinilai: 3 per variabel × 5');
+  // aktivitas tanpa presensi tidak menghasilkan poin
+  const mk2 = await call('POST', '/api/kg/agendas', { grp: 'kemitraan_media', title: 'Tanpa Presensi', act_date: '2026-11-21', start_time: '09:00', coordinator: a.name, members: [b.name] }); assert.equal((await call('POST', `/api/kg/agendas/${mk2.body.id}/report`, { hadir: [a.name, b.name], note: 'x', photos: [], confirm_joined: true })).status, 201);
+  await force(); assert.equal(row(await board(), b).C, rb.C, 'tidak ada poin dari aktivitas tanpa presensi');
+  // jalur Food Rescue/Drive (project: perspective S, dampak rupiah)
+  const fp = await DB.q1("SELECT p.name, g.id agenda_id, a.id act_id FROM fr_participants p JOIN fr_activities a ON a.id=p.activity_id JOIN fr_agendas g ON g.activity_id=a.id JOIN org_members o ON o.name=p.name AND o.org='Ruang Pangan' AND o.period LIKE 'Aksanara%' WHERE p.actual_role IS NOT NULL AND g.kind='rescue' LIMIT 1");
+  if (fp) { const fu = (await DB.q1('SELECT u.username FROM users u JOIN org_members o ON o.member_no=u.member_no WHERE o.name=? LIMIT 1', fp.name)).username; await hadirPresensi('fr', fp.agenda_id, fu, 'Tepat Waktu'); await force(); const rf = row(await board(), { name: fp.name });
+    assert.equal(rin(rf, /Hadir di aktivitas project/).subtotal, 8); assert.ok(rin(rf, /Dampak rupiah/).subtotal > 0, 'dampak rupiah dihitung untuk yang presensi'); }
+  // parameter Fibonacci; poin lama terkunci sampai Hitung ulang
+  const set = (await call('GET', '/api/impacts/settings')).body; assert.ok(set.groups.find((g) => g.aspek === 'A').items.length === 0); const vals = Object.fromEntries(set.groups.flatMap((g) => g.items.map((v) => [v.key, v.value])));
+  assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, hadir_C: 4 } })).status, 400, 'bukan Fibonacci'); assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, pct_p1: 70, pct_p2: 40 } })).status, 400, 'total persen > 100'); assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, tepat_waktu: 'abc' } })).status, 400);
+  assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, hadir_C: 13 } })).status, 200); assert.equal(row(await board(), a).C, ra.C, 'riwayat tidak berubah saat parameter diubah');
+  assert.equal((await call('POST', '/api/impacts/hitung-ulang', { kuartal: '2026-Q4' })).status, 200); assert.equal(rin(row(await board(), a), /Hadir di aktivitas partnership/).subtotal, 13, 'Hitung ulang memakai parameter baru');
+  await call('PUT', '/api/impacts/settings', { values: vals }); await call('POST', '/api/impacts/hitung-ulang', { kuartal: '2026-Q4' });
+  // koreksi manual
+  const before = row(await board(), c).total; assert.equal((await call('POST', '/api/impacts/koreksi', { kuartal: '2026-Q4', member_no: c.member_no, aspek: 'P', poin: 5, alasan: '' })).status, 400);
+  assert.equal((await call('POST', '/api/impacts/koreksi', { kuartal: '2026-Q4', member_no: c.member_no, aspek: 'P', poin: 5, alasan: 'Uji koreksi' })).status, 201); assert.equal(row(await board(), c).total, before + 5);
+  await call('POST', '/api/impacts/hitung-ulang', {}); assert.equal(row(await board(), c).total, before + 5, 'koreksi manual tidak tersentuh Hitung ulang');
+  const kr = (await call('GET', '/api/impacts/koreksi')).body.rows[0]; assert.equal((await call('DELETE', '/api/impacts/koreksi/' + kr.id)).status, 200); assert.equal(row(await board(), c).total, before);
+  // hak akses
   assert.equal((await call('POST', '/api/users', { name: 'Anggota Uji Impacts', username: 'ujiimpacts', password: 'sandi12345', role: 'reguler' })).status, 201);
-  const adminCookie = cookie; cookie = ''; await call('POST', '/api/auth/login', { username: 'ujiimpacts', password: 'sandi12345' });
-  assert.equal((await call('GET', '/api/impacts/settings')).status, 403); assert.equal((await call('GET', '/api/impacts')).status, 200);
-  cookie = adminCookie;
+  cookie = ''; await call('POST', '/api/auth/login', { username: await un(b), password: 'bertumbuh' }); assert.equal((await call('GET', '/api/impacts?kuartal=2026-Q4')).status, 200); assert.equal((await call('GET', '/api/impacts/settings')).status, 403); assert.equal((await call('POST', '/api/impacts/koreksi', {})).status, 403);
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  // laporan tanpa syarat presensi bila aktivitas backdate atau lama (tanpa jam patokan); wajib bila aktivitas baru
+  const J = require('../server/jam'); const fake = { role: 'reguler', id: 987654 };
+  const baru = (await call('POST', '/api/kg/agendas', { grp: 'event_internal', title: 'Baru', act_date: new Date(Date.now() + 864e5).toISOString().slice(0, 10), start_time: '09:00', coordinator: a.name, members: [] })).body.id; await assert.rejects(() => J.assertPresensi(fake, 'kg', baru), /Presensi dulu/);
+  await J.assertPresensi(fake, 'kg', mk2.body.id); // dibuat backdate (tanggal 21 Nov, dibuat hari ini)
+  const lama = (await call('POST', '/api/kg/agendas', { grp: 'event_internal', title: 'Lama', act_date: new Date(Date.now() + 864e5).toISOString().slice(0, 10), start_time: '09:00', coordinator: a.name, members: [] })).body.id; await DB.run('UPDATE kg_activities SET start_time=NULL WHERE id=?', lama); await J.assertPresensi(fake, 'kg', lama);
 });
 
 test('Kegiatan umum: penugasan, laporan kehadiran, riwayat', async () => {
