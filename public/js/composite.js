@@ -30,7 +30,7 @@ const later = (title, sub) => () => Promise.resolve({ default: soon(title, sub) 
 export const dokumen = composite({ base: 'dokumen', title: 'Direktori Dokumen dan Aset', sub: 'Dokumen (SOP, perjanjian, proposal, laporan), aset fisik, dan aset digital milik Ruang Pangan.',
   tabs: [{ id: 'dokumen', label: 'Dokumen', load: dirPage('prosedur', 'Prosedur operasional (SOP), perjanjian, proposal, laporan, dan dokumen kerja lainnya.') }, { id: 'aset', label: 'Aset', load: dirPage('aset', 'Inventaris aset dan perlengkapan milik Ruang Pangan.') }, { id: 'aset_digital', label: 'Aset Digital', load: later('Aset Digital', 'Akun, domain, berkas desain, dan aset digital lain milik Ruang Pangan.') }] });
 export const kebendaharaan = composite({ base: 'kebendaharaan', title: 'Direktori Kebendaharaan', sub: 'Mutasi dan uang kas anggota Yayasan dan Ruang Pangan.',
-  tabs: [{ id: 'mutasi', label: 'Mutasi', load: later('Mutasi', 'Catatan mutasi keuangan.') }, { id: 'kas', label: 'Uang Kas', load: () => import('./kas.js') }, { id: 'ringkasan', label: 'Ringkasan Kas', load: () => import('./kas.js').then((m) => ({ default: m.ringkasan })) }] });
+  tabs: [{ id: 'mutasi', label: 'Mutasi', load: later('Mutasi', 'Catatan mutasi keuangan.') }, { id: 'kas', label: 'Uang Kas', load: () => import('./kas.js') }] });
 export const konten = soon('Manajemen Konten', 'Perencanaan, produksi, dan arsip konten publikasi dan dokumentasi Ruang Pangan.');
 /* Agenda: project, event, dan jadwal kegiatan. Tidak ada di sidebar; dibuka dari Homepage. */
 export const agenda = composite({ base: 'agenda', title: 'Agenda', sub: 'Project, event, dan jadwal kegiatan Ruang Pangan.',

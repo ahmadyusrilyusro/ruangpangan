@@ -65,7 +65,7 @@ module.exports = function kasRouter({ ADMIN, idem }) {
   r.get('/kas/riwayat', async (req, res) => {
     const f = filt(req); const w = []; const a = []; if (f.org) { w.push('m.org=?'); a.push(f.org); } if (f.divisi) { w.push('m.divisi=?'); a.push(f.divisi); } if (f.team) { w.push('m.team=?'); a.push(f.team); }
     if (f.q) { w.push("m.name ILIKE ? ESCAPE '\\'"); a.push('%' + f.q.replace(/[\\%_]/g, (m) => '\\' + m) + '%'); }
-    const W = w.length ? 'WHERE ' + w.join(' AND ') : ''; const page = Math.max(1, parseInt(req.query.page, 10) || 1); const limit = 20;
+    const W = w.length ? 'WHERE ' + w.join(' AND ') : ''; const page = Math.max(1, parseInt(req.query.page, 10) || 1); const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 5));
     const total = (await q1(`SELECT COUNT(*) c FROM kas_transaksi t JOIN kas_member m ON m.id=t.member_id ${W}`, ...a)).c;
     const rows = await q(`SELECT t.id,t.code,t.tgl,t.jumlah_bulan,t.nominal,t.total,t.bukti,t.sumber,t.creator,m.name,m.divisi FROM kas_transaksi t JOIN kas_member m ON m.id=t.member_id ${W} ORDER BY t.tgl DESC, t.id DESC LIMIT ${limit} OFFSET ${(page - 1) * limit}`, ...a);
     const bs = rows.length ? await q(`SELECT transaksi_id,bulan FROM kas_bayar WHERE transaksi_id IN (${rows.map(() => '?').join(',')}) ORDER BY bulan`, ...rows.map((x) => x.id)) : [];

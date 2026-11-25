@@ -512,3 +512,6 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 .kas-t thead .kas-q{background:var(--primary-l);color:var(--primary-d);text-align:center;border-bottom:1px solid var(--border)}
 
 .kas-t td .ib{display:inline-flex;vertical-align:middle;padding:2px;margin-left:2px}
+
+.kas-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}.kas-sum .card{padding:14px 16px}.kas-sum b{font-size:22px;display:block;margin-top:2px}@media(max-width:700px){.kas-sum{grid-template-columns:1fr}}
+.kas-pg{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;flex-wrap:wrap}
