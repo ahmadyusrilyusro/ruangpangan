@@ -26,7 +26,7 @@ async function board(kuartal, user) {
   const al = await aliases(user);
   const rows = members.map((m) => {
     const sc = { I: 0, M: 0, T: 0, P: 0, A: 0, C: 0, S: 0 }; const rincian = [];
-    for (const l of led) if (l.member_no && l.member_no === m.member_no) { sc[l.aspek] += l.p; rincian.push({ aspek: l.aspek, label: PO.label(l.variabel, l.aspek), jumlah: round1(l.j), poin: l.j ? round1(l.p / l.j) : l.p, subtotal: round1(l.p) }); }
+    for (const l of led) if (l.member_no && l.member_no === m.member_no) { sc[l.aspek] += l.p; rincian.push({ aspek: l.aspek, label: PO.label(l.variabel, l.aspek), jumlah: round1(l.j), poin: l.j ? round1(l.p / l.j) : l.p, subtotal: round1(l.p), ...(l.variabel === 'dampak' ? { ket: `Rp${String(Math.round(l.j * 100000)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} × ${Pm.dampak_per_100rb} poin per Rp100.000, maksimal ${Pm.dampak_maks} poin per aktivitas` } : {}) }); }
     const dinilai = inn.has(m.name); sc.I = dinilai ? inn.get(m.name) : Pm.innovative_default * 5;
     rincian.push({ aspek: 'I', label: dinilai ? 'Penilaian Innovative' : 'Penilaian Innovative (belum dinilai: nilai bawaan)', jumlah: 5, poin: round1(sc.I / 5), subtotal: sc.I });
     for (const k of Object.keys(sc)) sc[k] = round1(sc[k]);

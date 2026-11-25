@@ -42,7 +42,7 @@ export default async function (el) {
     const by = {}; for (const x of r.rincian) (by[x.aspek] ||= []).push(x);
     modal(`${r.name} · #${r.rank}`, `<div class="small muted" style="margin-bottom:8px">${esc(r.posisi)}${r.departemen ? ' · ' + esc(r.departemen) : ''} · Kuartal ${esc(qLabel(data.kuartal))}</div>
       <div class="imp-mini" style="margin-bottom:12px">${COLS.map(([c, n]) => `<span title="${n}"><i>${c}</i>${cell(r, c)}</span>`).join('')}</div>
-      ${Object.keys(by).length ? COLS.filter(([c]) => by[c]).map(([c, n]) => `<div style="margin-bottom:10px"><b>${n}</b><div class="small">${by[c].map((x) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid var(--border)"><span>${esc(x.label)} <span class="muted">(${f1(x.jumlah)} × ${f1(x.poin)})</span></span><b>${f1(x.subtotal)}</b></div>`).join('')}</div></div>`).join('') : '<p class="muted">Belum ada poin pada kuartal ini.</p>'}
+      ${Object.keys(by).length ? COLS.filter(([c]) => by[c]).map(([c, n]) => `<div style="margin-bottom:10px"><b>${n}</b><div class="small">${by[c].map((x) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid var(--border)"><span>${esc(x.label)} <span class="muted">(${x.ket ? esc(x.ket) : `${f1(x.jumlah)} × ${f1(x.poin)}`})</span></span><b>${f1(x.subtotal)}</b></div>`).join('')}</div></div>`).join('') : '<p class="muted">Belum ada poin pada kuartal ini.</p>'}
       <div style="display:flex;justify-content:space-between;font-size:16px;margin-top:6px"><b>Total</b><b>${f1(r.total)}</b></div>`, { size: 'sm' });
   };
   el.addEventListener('click', (e) => {
