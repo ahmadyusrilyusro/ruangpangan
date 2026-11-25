@@ -1,4 +1,4 @@
-import { esc, destroyCharts, can } from './core.js';
+import { esc, destroyCharts } from './core.js';
 
 const dirPage = (key, sub) => () => import('./directory.js').then((m) => ({ default: m.default(key, sub) }));
 function composite({ base, title, sub, tabs }) {
@@ -57,6 +57,6 @@ export const event_internal = kg('event_internal', 'Ruang Pangan Event', 'Kegiat
 export const event_acq = kg('event_acq', 'Acquisition & Recruitment', 'Kegiatan perekrutan dan penjaringan anggota baru Ruang Pangan, termasuk Open Recruitment.');
 export const event_memori = composite({ base: 'event_memori', title: 'Memori dan Perayaan', sub: 'Kegiatan kenangan dan perayaan bersama Ruang Pangan, serta galeri Bondong (Bonding, Dong).',
   tabs: [kgTab('aktivitas', 'Aktivitas', 'event_memori'), { id: 'riwayat', label: 'Riwayat', load: () => import('./kegiatan.js').then((m) => ({ default: m.riwayat('event_memori', 'Memori dan Perayaan') })) }, { id: 'bondong', label: 'Bondong', load: () => import('./bondong.js') }] });
-/* Papan IMPACTS: peringkat masih maintenance; Penilaian Innovative (I) sudah dapat diisi */
+/* Papan IMPACTS: Peringkat (terbuka untuk anggota) dan Penilaian Innovative (I) */
 export const impacts = composite({ base: 'impacts', title: 'Papan IMPACTS', sub: 'Peringkat keaktifan anggota Ruang Pangan berdasarkan nilai IMPACTS.',
-  tabs: [{ id: 'peringkat', label: 'Peringkat', load: () => (can('admin') ? import('./impacts.js') : import('./maintenance.js').then((m) => ({ default: m.maintenance('Papan IMPACTS') }))) }, { id: 'penilaian', label: 'Penilaian Innovative', load: () => import('./innovative.js') }] });
+  tabs: [{ id: 'peringkat', label: 'Peringkat', load: () => import('./impacts.js') }, { id: 'penilaian', label: 'Penilaian Innovative', load: () => import('./innovative.js') }] });
