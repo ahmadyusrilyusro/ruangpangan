@@ -816,7 +816,7 @@ test('Papan IMPACTS: buku poin dari laporan dan presensi, parameter Fibonacci, h
   const ra = row(b0, a), rb = row(b0, b), rc = row(b0, c), rd = row(b0, d);
   assert.equal(rin(ra, /Hadir di aktivitas partnership/).subtotal, 8); assert.equal(rin(ra, /Presensi tepat waktu/).subtotal, 3); assert.equal(rin(ra, /Koordinator kepanitiaan Lunik/).subtotal, 3); assert.equal(ra.T, 3);
   assert.equal(rin(rb, /Hadir di aktivitas partnership/).subtotal, 8); assert.equal(rin(rb, /Presensi terlambat/).subtotal, -2);
-  assert.equal(rin(rc, /Ditugaskan tapi tidak hadir/).subtotal, -5); assert.ok(!rin(rc, /Hadir di aktivitas/));
+  assert.equal(rin(rc, /Tidak hadir: ditugaskan/).subtotal, -5); assert.ok(!rin(rc, /Hadir di aktivitas/));
   assert.equal(rin(rd, /Terlapor hadir tetapi tidak presensi/).subtotal, -5); assert.equal(rin(rd, /Hadir di aktivitas partnership/).subtotal, 8, 'dinilai menurut laporan walau tidak presensi'); assert.equal(ra.A, 0, 'Task belum ada: skor A = 0');
   assert.equal(ra.I, 15, 'belum dinilai: 3 per variabel × 5');
   // aktivitas tanpa sesi presensi tetap dinilai menurut laporan; presensi hanya memengaruhi skor presensi
@@ -831,6 +831,11 @@ test('Papan IMPACTS: buku poin dari laporan dan presensi, parameter Fibonacci, h
   if (fp) { const fu = (await DB.q1('SELECT u.username FROM users u JOIN org_members o ON o.member_no=u.member_no WHERE o.name=? LIMIT 1', fp.name)).username; await hadirPresensi('fr', fp.agenda_id, fu, 'Tepat Waktu'); await force(); const rf = row(await board(), { name: fp.name });
     assert.ok(rin(rf, /Hadir di aktivitas project/).subtotal >= 8, 'semua aktivitas project yang dilaporkan dinilai'); assert.ok(rin(rf, /Dampak rupiah/).subtotal > 0, 'dampak rupiah dihitung untuk yang presensi'); }
   const ra2 = row(await board(), a);
+  // penugasan konfirmatif: seluruh anggota diharapkan hadir; yang tidak hadir kena minus (yang menjawab Hadir tetapi tidak datang: minus tambahan)
+  const e = org[4]; const mk3 = await call('POST', '/api/kg/agendas', { grp: 'event_internal', mode: 'konfirmatif', title: 'Event Konfirmatif Uji', act_date: '2026-11-22', start_time: '09:00', coordinator: a.name, members: [] }); assert.equal(mk3.status, 201);
+  await DB.run("INSERT INTO ag_responses(src,agenda_id,name,answer,note,answered_at,first_answered_at) VALUES('kg',?,?,'Hadir','','2026-11-20T08:00:00','2026-11-20T08:00:00')", mk3.body.id, c.name);
+  assert.equal((await call('POST', `/api/kg/agendas/${mk3.body.id}/report`, { hadir: [a.name, b.name], note: 'Uji', photos: [], confirm_joined: true })).status, 201); await force();
+  const r3 = await board(); assert.equal(rin(row(r3, e), /Tidak hadir: ditugaskan/).subtotal, -5, 'tidak konfirmasi dan tidak hadir: minus (seluruh anggota diharapkan hadir)'); assert.equal(rin(row(r3, c), /Konfirmasi hadir tapi tidak datang/).subtotal, -5); assert.ok(rin(row(r3, c), /Tidak hadir: ditugaskan/).subtotal <= -5);
   // parameter Fibonacci; poin lama terkunci sampai Hitung ulang
   const set = (await call('GET', '/api/impacts/settings')).body; assert.ok(set.groups.find((g) => g.aspek === 'A').items.length === 0); const vals = Object.fromEntries(set.groups.flatMap((g) => g.items.map((v) => [v.key, v.value])));
   assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, hadir_C: 4 } })).status, 400, 'bukan Fibonacci'); assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, pct_p1: 70, pct_p2: 40 } })).status, 400, 'total persen > 100'); assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, tepat_waktu: 'abc' } })).status, 400);
@@ -888,7 +893,7 @@ test('Jenis penugasan: langsung/konfirmatif dan jawaban kehadiran', async () => 
   cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
   const cfg = (await call('GET', '/api/kg/config?grp=delegasi')).body; assert.deepEqual(cfg.modes, ['langsung', 'konfirmatif']);
   const mk = (o) => call('POST', '/api/kg/agendas', { title: 'X', act_date: '2026-12-10', coordinator: cfg.koordinator[0], members: [], ...o });
-  assert.equal((await mk({ grp: 'event_internal', mode: 'langsung' })).status, 400); assert.equal((await mk({ grp: 'kemitraan_media', mode: 'konfirmatif' })).status, 400);
+  assert.equal((await mk({ grp: 'event_internal', mode: 'langsung' })).status, 201, 'event juga boleh penugasan langsung'); assert.equal((await mk({ grp: 'kemitraan_media', mode: 'konfirmatif' })).status, 201, 'partnership juga boleh konfirmatif'); assert.equal((await mk({ grp: 'kemitraan_media', mode: 'ngawur' })).status, 400);
   assert.equal((await mk({ grp: 'kemitraan_media' })).body.mode, 'langsung'); assert.equal((await mk({ grp: 'event_internal' })).body.mode, 'konfirmatif');
   const d = await mk({ grp: 'delegasi', mode: 'konfirmatif' }); assert.equal(d.status, 201);
   const row = (await call('GET', '/api/kg/agendas?grp=delegasi')).body.rows.find((g) => g.id === d.body.id); assert.ok(row.resp); assert.equal(row.resp.belum.length >= 1, true);
@@ -983,8 +988,8 @@ test('Presensi: sekret (GPS, sekali sehari), QR aktivitas, satu HP satu akun', a
 test('Konfigurasi mode per kategori', async () => {
   cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
   const m = async (g) => (await call('GET', '/api/kg/config?grp=' + g)).body.modes;
-  assert.deepEqual(await m('event_internal'), ['konfirmatif']); assert.deepEqual(await m('delegasi'), ['langsung', 'konfirmatif']); assert.deepEqual(await m('kemitraan_media'), ['langsung']);
-  assert.deepEqual((await call('GET', '/api/kg/agendas?grp=event_internal')).body.modes, ['konfirmatif']);
+  assert.deepEqual(await m('event_internal'), ['konfirmatif', 'langsung']); assert.deepEqual(await m('delegasi'), ['langsung', 'konfirmatif']); assert.deepEqual(await m('kemitraan_media'), ['langsung', 'konfirmatif']);
+  assert.deepEqual((await call('GET', '/api/kg/agendas?grp=event_internal')).body.modes, ['konfirmatif', 'langsung']);
 });
 
 test('Kalender Agenda dan kunci jawaban Hadir', async () => {

@@ -6,7 +6,7 @@ export const statusBadge = (date, selesai = false) => { const st = statusOf(date
 
 /* Jenis Penugasan: kolom selalu tampil; bila hanya satu pilihan, kolom terkunci */
 export const MODE_LABEL = { langsung: 'Penugasan Langsung', konfirmatif: 'Penugasan Konfirmatif' };
-export const modeField = (modes, value) => field('Jenis Penugasan', `<select class="in" id="am" ${modes.length < 2 ? 'disabled' : ''}>${modes.map((m) => `<option value="${m}" ${m === (value || modes[0]) ? 'selected' : ''}>${MODE_LABEL[m]}</option>`).join('')}</select>`, { req: 1, cls: 'full', hint: modes.length < 2 ? 'Aktivitas ini hanya memakai satu jenis penugasan.' : 'Konfirmatif: seluruh anggota Ruang Pangan (Aksanara) diminta menjawab Hadir atau Tidak hadir.' });
+export const modeField = (modes, value) => field('Jenis Penugasan', `<select class="in" id="am" ${modes.length < 2 ? 'disabled' : ''}>${modes.map((m) => `<option value="${m}" ${m === (value || modes[0]) ? 'selected' : ''}>${MODE_LABEL[m]}</option>`).join('')}</select>`, { req: 1, cls: 'full', hint: modes.length < 2 ? 'Aktivitas ini hanya memakai satu jenis penugasan.' : 'Langsung: hanya yang ditugaskan. Konfirmatif: seluruh anggota Ruang Pangan (Aksanara) diharapkan hadir dan diminta menjawab Hadir atau Tidak hadir; yang tidak hadir mendapat poin minus.' });
 export const modeBadge = (g) => `<span class="badge ${g.mode === 'konfirmatif' ? 'b-gold' : 'b-ok'}">${MODE_LABEL[g.mode] || MODE_LABEL.langsung}</span>`;
 
 /* satu progress bar untuk tiga informasi: hadir (hijau), tidak hadir (merah), belum menjawab (abu-abu) */

@@ -305,7 +305,7 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
     let beneficiary_id = null; if (kind !== 'terima' && b.beneficiary_id) { const x = await q1('SELECT id FROM beneficiaries WHERE id=?', b.beneficiary_id); if (!x) throw bad('Mitra penerima manfaat tidak ditemukan'); beneficiary_id = x.id; }
     const maps_url = kind === 'terima' ? null : mapsUrl(b.maps_url);
     const heroes = pick(b.heroes, await people(true), 'Anggota', { min: 1 });
-    return { ...PNT.crew(b, heroes), start: jam(b.start_time, strict), beneficiary_id, maps_url, mode: kind === 'distribusi' ? oneOf(str(b.mode) || 'langsung', ['langsung', 'konfirmatif'], 'Jenis penugasan') : 'langsung', date: dateOnly(b.agenda_date, 'Tanggal agenda', true), project_id: p.id, coordinator, heroes };
+    return { ...PNT.crew(b, heroes), start: jam(b.start_time, strict), beneficiary_id, maps_url, mode: oneOf(str(b.mode) || 'langsung', ['langsung', 'konfirmatif'], 'Jenis penugasan'), date: dateOnly(b.agenda_date, 'Tanggal agenda', true), project_id: p.id, coordinator, heroes };
   }
   r.get('/fr/agendas', async (req, res) => {
     const st = req.query.status === 'Selesai' ? 'Selesai' : 'Direncanakan'; const al = await aliases(req.user); const kind = req.query.kind === 'all' ? null : KINDS.includes(req.query.kind) ? req.query.kind : 'rescue'; // 'all' = semua jenis (untuk Homepage)
