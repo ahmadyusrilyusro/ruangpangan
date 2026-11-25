@@ -506,3 +506,9 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 .kas-ok{background:#E8F0ED;color:var(--primary-d,#1F5246);font-weight:600}.kas-no{color:var(--muted)}
 .kas-bar{height:5px;border-radius:3px;background:var(--border);overflow:hidden;margin-bottom:2px;min-width:60px}.kas-bar i{display:block;height:100%;background:var(--primary)}
 .kas-t tfoot td{background:#F6F9F7;font-size:12px}
+
+/* Uang Kas: header seragam */
+.kas-t thead th{background:var(--bg);color:var(--muted)}.kas-t thead .kas-nm{background:var(--bg)}
+.kas-t thead .kas-q{background:var(--primary-l);color:var(--primary-d);text-align:center;border-bottom:1px solid var(--border)}
+
+.kas-t td .ib{display:inline-flex;vertical-align:middle;padding:2px;margin-left:2px}
