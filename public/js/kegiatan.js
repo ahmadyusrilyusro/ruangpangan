@@ -11,14 +11,14 @@ const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><
 function agendaForm(grp, cfg, ag, done) {
   const key = uuid();
   const m = modal(ag ? 'Ubah Aktivitas' : 'Tambah Aktivitas', `<div class="alert err" id="ae" hidden></div><div class="fgrid">${modeField(cfg.modes, ag?.mode)}${field('Nama Kegiatan', `<input class="in" id="at" maxlength="150" value="${esc(ag?.title || '')}">`, { req: 1, cls: 'full' })}
-    ${field('Tanggal', `<input class="in" type="date" id="ad" value="${esc(ag?.act_date || jakartaNow().date)}">`, { req: 1 })}${field('Lokasi', `<input class="in" id="al" maxlength="150" value="${esc(ag?.location || '')}">`)}
+    ${field('Tanggal', `<input class="in" type="date" id="ad" value="${esc(ag?.act_date || jakartaNow().date)}">`, { req: 1 })}${field('Jam patokan', `<input class="in" type="time" id="aj" value="${esc(ag?.start_time || '')}">`, { req: 1, hint: 'Batas tepat waktu presensi QR. Tidak dapat diubah koordinator.' })}${field('Lokasi', `<input class="in" id="al" maxlength="150" value="${esc(ag?.location || '')}">`)}
     ${field('Keterangan', `<textarea class="in" id="an" rows="3" maxlength="1000">${esc(ag?.description || '')}</textarea>`, { cls: 'full' })}
     ${field('Koordinator', '<div id="ac"></div>', { req: 1, cls: 'full' })}<div class="full" id="ap"></div></div>`, { size: 'wide', footer: '<button class="btn ghost" data-close>Batal</button><button class="btn" id="as">Simpan Aktivitas</button>' });
   const cc = combo(m.el.querySelector('#ac'), { items: cfg.koordinator.map((n) => [n, n]), value: ag?.coordinator || '', placeholder: 'Cari nama koordinator…' });
   const pp = panitiaPick(m.el.querySelector('#ap'), { list: cfg.people, names: ag?.members || [], jobs: ag?.jobs || {}, panitia: ag?.panitia || 'Lunik' });
   m.el.querySelector('#as').onclick = (e) => busy(e.target, async () => {
     const er = m.el.querySelector('#ae'); er.hidden = true; const g = (i) => m.el.querySelector('#' + i).value;
-    const body = { grp, mode: g('am'), title: g('at'), act_date: g('ad'), location: g('al'), description: g('an'), coordinator: cc.get(), members: pp.get().members, panitia: pp.get().panitia, jobs: pp.get().jobs };
+    const body = { grp, mode: g('am'), title: g('at'), act_date: g('ad'), start_time: g('aj'), location: g('al'), description: g('an'), coordinator: cc.get(), members: pp.get().members, panitia: pp.get().panitia, jobs: pp.get().jobs };
     try { ag ? await api('/kg/agendas/' + ag.id, { method: 'PUT', body }) : await api('/kg/agendas', { method: 'POST', body, key }); toast('Aktivitas tersimpan'); m.close(); done(); } catch (x) { er.hidden = false; er.textContent = x.message; }
   });
 }
@@ -40,7 +40,7 @@ function reportForm(el, g, confirmed, cfg, onSaved) {
 }
 
 function agendaDetail(g, { reload, report }) {
-  const m = modal('Detail Aktivitas', `${kv([['Kegiatan', `<b>${esc(g.title)}</b>`], ['Tanggal', tgl(g.act_date)], ['Lokasi', esc(g.location)], ['Keterangan', esc(g.description)], ['Jenis penugasan', modeBadge(g)], ['Koordinator', esc(g.coordinator)], ['Bentuk kepanitiaan', esc(g.panitia || 'Lunik')], ['Anggota', esc(crewText(g, g.members))]])}
+  const m = modal('Detail Aktivitas', `${kv([['Kegiatan', `<b>${esc(g.title)}</b>`], ['Tanggal', tgl(g.act_date)], ['Jam patokan', esc(g.start_time || '–')], ['Lokasi', esc(g.location)], ['Keterangan', esc(g.description)], ['Jenis penugasan', modeBadge(g)], ['Koordinator', esc(g.coordinator)], ['Bentuk kepanitiaan', esc(g.panitia || 'Lunik')], ['Anggota', esc(crewText(g, g.members))]])}
     ${g.mode === 'konfirmatif' && g.resp ? `<div style="margin:14px 0 6px"><b>Konfirmasi kehadiran</b></div>${progress(g.resp)}${respButtons(g)}<div style="margin-top:12px">${respLists(g.resp)}</div>` : ''}`,
     { size: 'wide', footer: `${g.act_date <= jakartaNow().date ? '<button class="btn" id="lp" style="background:#2B6B5C;color:#fff;font-weight:600">Lapor Aktivitas</button>' : ''}<button class="btn ghost" data-close>Tutup</button>` });
   m.el.addEventListener('click', async (e) => { if (await handleRespond(e, 'kg', () => { m.close(); reload(); })) return; });
@@ -53,7 +53,7 @@ export const aktivitas = (grp, label) => async (el) => {
     el.innerHTML = '<div class="skeleton">Memuat dampak…</div>';
     let ags, cfg; try { [ags, cfg] = await Promise.all([api('/kg/agendas?grp=' + grp), api('/kg/config?grp=' + grp)]); } catch (e) { el.innerHTML = `<div class="card empty"><b>Gagal memuat</b>${esc(e.message)}</div>`; return; }
     el.innerHTML = `<div class="toolbar"><div><b>Aktivitas ${esc(label)}</b><div class="small muted">Klik salah satu aktivitas untuk melihat detailnya.</div></div><div class="sp"></div>${ags.can_add ? `<button class="btn" id="ta">${icon('plus')} Tambah Aktivitas</button>` : ''}</div>
-      ${ags.rows.length ? agGrid(ags.rows.map((g) => agCard({ id: g.id, title: esc(g.title), badges: `${g.mine ? '<span class="badge b-gray">Anda ditugaskan</span>' : ''}${statusBadge(g.act_date)}${modeBadge(g)}`, date: tgl(g.act_date),
+      ${ags.rows.length ? agGrid(ags.rows.map((g) => agCard({ id: g.id, title: esc(g.title), badges: `${g.mine ? '<span class="badge b-gray">Anda ditugaskan</span>' : ''}${statusBadge(g.act_date)}${modeBadge(g)}`, date: tgl(g.act_date) + (g.start_time ? ' · pukul ' + g.start_time : ''),
         lines: [['Lokasi', g.location], ['Koordinator', g.coordinator], ['Kepanitiaan', g.panitia || 'Lunik'], ['Anggota', crewText(g, g.members)]], extra: respBlock(g), canManage: ags.can_manage }))) : `<div class="card">${empty('Belum ada aktivitas', ags.can_add ? 'Klik Tambah Aktivitas untuk menugaskan koordinator dan peserta, lalu isi laporannya.' : 'Aktivitas akan muncul di sini setelah ditambahkan oleh Massara Hannifa atau Administrator.')}</div>`}`;
     if (ags.can_add) el.querySelector('#ta').onclick = () => agendaForm(grp, cfg, null, list);
     const find = (id) => ags.rows.find((x) => String(x.id) === String(id));

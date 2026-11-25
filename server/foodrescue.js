@@ -3,6 +3,7 @@
    Nilai konversi (berat, rupiah, emisi) per satuan disalin (snapshot) ke tiap aktivitas, sehingga riwayat tidak berubah bila pengaturan diubah. */
 const express = require('express');
 const { q, q1, run, tx, onInit, nextCode, nowStr, todayStr, getSettings, setSetting, audit } = require('./db');
+const { jam, assertPresensi } = require('./jam');
 const { mapsUrl, C, HttpError, bad, str, req: need, oneOf, num, dateOnly, r3, FILE_RE } = require('./logic');
 
 const MAX_PHOTO = 4.5 * 1024 * 1024; // dipakai /upload (kind 'foodrescue')
@@ -47,6 +48,7 @@ const DDL = [
   'ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS maps_url TEXT',
   'ALTER TABLE fr_agendas ADD COLUMN IF NOT EXISTS beneficiary_id INTEGER REFERENCES beneficiaries(id)',
   'ALTER TABLE fr_agendas ADD COLUMN IF NOT EXISTS maps_url TEXT',
+  'ALTER TABLE fr_agendas ADD COLUMN IF NOT EXISTS start_time TEXT',
   "ALTER TABLE fr_agendas ADD COLUMN IF NOT EXISTS panitia TEXT NOT NULL DEFAULT 'Lunik'",
   "ALTER TABLE fr_agendas ADD COLUMN IF NOT EXISTS jobs TEXT NOT NULL DEFAULT '{}'",
 ];
@@ -297,13 +299,13 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
   const agRow = parseAg;
   const fillMaps = async (d) => { if (d.beneficiary_id && d.maps_url) await run('UPDATE beneficiaries SET maps_url=? WHERE id=? AND (maps_url IS NULL OR maps_url=?)', d.maps_url, d.beneficiary_id, ''); }; // tautan yang diisi di agenda ikut masuk ke Mitra Penerima Manfaat bila mitra itu belum punya
   const agSel = 'SELECT g.*, p.name project_name, p.emoji, b.name beneficiary_name, COALESCE(g.maps_url, b.maps_url) maps_link FROM fr_agendas g JOIN fr_projects p ON p.id=g.project_id LEFT JOIN beneficiaries b ON b.id=g.beneficiary_id';
-  async function agInput(b, kind) {
+  async function agInput(b, kind, strict = false) {
     const p = await q1('SELECT id FROM fr_projects WHERE id=? AND active=1 AND program=?', b.project_id, programOf(kind)); if (!p) throw bad(`Pilih project ${kind === 'rescue' ? 'Food Rescue' : 'Food Drive'}`);
     const coordinator = need(b.coordinator, 'Koordinator', 100); if (!(await people(false)).includes(coordinator)) throw bad('Koordinator harus anggota aktif Struktur Organisasi Ruang Pangan terkini');
     let beneficiary_id = null; if (kind !== 'terima' && b.beneficiary_id) { const x = await q1('SELECT id FROM beneficiaries WHERE id=?', b.beneficiary_id); if (!x) throw bad('Mitra penerima manfaat tidak ditemukan'); beneficiary_id = x.id; }
     const maps_url = kind === 'terima' ? null : mapsUrl(b.maps_url);
     const heroes = pick(b.heroes, await people(true), 'Anggota', { min: 1 });
-    return { ...PNT.crew(b, heroes), beneficiary_id, maps_url, mode: kind === 'distribusi' ? oneOf(str(b.mode) || 'langsung', ['langsung', 'konfirmatif'], 'Jenis penugasan') : 'langsung', date: dateOnly(b.agenda_date, 'Tanggal agenda', true), project_id: p.id, coordinator, heroes };
+    return { ...PNT.crew(b, heroes), start: jam(b.start_time, strict), beneficiary_id, maps_url, mode: kind === 'distribusi' ? oneOf(str(b.mode) || 'langsung', ['langsung', 'konfirmatif'], 'Jenis penugasan') : 'langsung', date: dateOnly(b.agenda_date, 'Tanggal agenda', true), project_id: p.id, coordinator, heroes };
   }
   r.get('/fr/agendas', async (req, res) => {
     const st = req.query.status === 'Selesai' ? 'Selesai' : 'Direncanakan'; const al = await aliases(req.user); const kind = req.query.kind === 'all' ? null : KINDS.includes(req.query.kind) ? req.query.kind : 'rescue'; // 'all' = semua jenis (untuk Homepage)
@@ -311,15 +313,15 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
     res.json({ rows: await require('./konfirmasi').attach('fr', rows, req.user), can_manage: req.user.role === 'admin', can_add: await AKSES.canAdd(req.user, menuOf(kind)) });
   });
   r.post('/fr/agendas', ADD_AG, idem, async (req, res) => {
-    const kind = oneOf(str(req.body.kind) || 'rescue', KINDS, 'Jenis aktivitas'); const d = await agInput(req.body, kind); const t = nowStr();
-    const id = (await run('INSERT INTO fr_agendas(code,agenda_date,project_id,coordinator,heroes,kind,mode,beneficiary_id,maps_url,panitia,jobs,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', await nextCode({ rescue: 'FRG', terima: 'FDG-T', distribusi: 'FDG-D' }[kind], d.date.slice(0, 4)), d.date, d.project_id, d.coordinator, JSON.stringify(d.heroes), kind, d.mode, d.beneficiary_id, d.maps_url, d.panitia, d.jobs, req.user.id, t, t)).lastInsertRowid;
+    const kind = oneOf(str(req.body.kind) || 'rescue', KINDS, 'Jenis aktivitas'); const d = await agInput(req.body, kind, true); const t = nowStr();
+    const id = (await run('INSERT INTO fr_agendas(code,agenda_date,start_time,project_id,coordinator,heroes,kind,mode,beneficiary_id,maps_url,panitia,jobs,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', await nextCode({ rescue: 'FRG', terima: 'FDG-T', distribusi: 'FDG-D' }[kind], d.date.slice(0, 4)), d.date, d.start, d.project_id, d.coordinator, JSON.stringify(d.heroes), kind, d.mode, d.beneficiary_id, d.maps_url, d.panitia, d.jobs, req.user.id, t, t)).lastInsertRowid;
     await fillMaps(d);
     if (d.mode === 'konfirmatif') { const pn = await q1('SELECT name FROM fr_projects WHERE id=?', d.project_id); await require('./push').notifyAksanara({ title: 'Konfirmasi kehadiran', body: `Food Drive – Distribusi · ${pn.name} · ${d.date.split('-').reverse().join('/')}. Hadir atau tidak?`, url: '/#/distribusi', tag: 'fr-' + id }); }
     await audit(req.user, 'TAMBAH', 'agenda food rescue', id, `${d.date} · ${d.coordinator}`, req.ip); res.status(201).json(agRow(await q1(`${agSel} WHERE g.id=?`, id)));
   });
   r.put('/fr/agendas/:id', MANAGE, async (req, res) => {
     const cur = await q1('SELECT id,status,kind FROM fr_agendas WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Agenda tidak ditemukan'); if (cur.status !== 'Direncanakan') throw bad('Agenda yang sudah dilaporkan tidak dapat diubah');
-    const d = await agInput(req.body, cur.kind); await run('UPDATE fr_agendas SET mode=?,agenda_date=?,project_id=?,coordinator=?,heroes=?,beneficiary_id=?,maps_url=?,panitia=?,jobs=?,updated_at=? WHERE id=?', d.mode, d.date, d.project_id, d.coordinator, JSON.stringify(d.heroes), d.beneficiary_id, d.maps_url, d.panitia, d.jobs, nowStr(), cur.id); await fillMaps(d);
+    const d = await agInput(req.body, cur.kind); await run('UPDATE fr_agendas SET mode=?,agenda_date=?,start_time=COALESCE(?,start_time),project_id=?,coordinator=?,heroes=?,beneficiary_id=?,maps_url=?,panitia=?,jobs=?,updated_at=? WHERE id=?', d.mode, d.date, d.start, d.project_id, d.coordinator, JSON.stringify(d.heroes), d.beneficiary_id, d.maps_url, d.panitia, d.jobs, nowStr(), cur.id); await fillMaps(d);
     await audit(req.user, 'UBAH', 'agenda food rescue', cur.id, `${d.date} · ${d.coordinator}`, req.ip); res.json(agRow(await q1(`${agSel} WHERE g.id=?`, cur.id)));
   });
   r.delete('/fr/agendas/:id', MANAGE, async (req, res) => {
@@ -344,6 +346,7 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
   r.post('/fr/activities', WRITE, idem, async (req, res) => {
     if (!/^\d+$/.test(String(req.body.agenda_id || ''))) throw bad('Pilih agenda yang akan dilaporkan');
     const ag0 = await q1('SELECT kind FROM fr_agendas WHERE id=?', req.body.agenda_id); if (!ag0) throw new HttpError(404, 'Agenda tidak ditemukan');
+    await assertPresensi(req.user, 'fr', req.body.agenda_id); // laporan wajib didahului presensi
     const d = await activityInput(req.body, ag0.kind); const al = await aliases(req.user); let diluarPenugasan = false;
     const id = await tx(async () => { // agenda hanya boleh dilaporkan satu kali (pemeriksaan di dalam tx yang diserialkan)
       const ag = await q1('SELECT id,status,coordinator,heroes FROM fr_agendas WHERE id=?', req.body.agenda_id); if (!ag) throw new HttpError(404, 'Agenda tidak ditemukan'); if (ag.status !== 'Direncanakan') throw bad('Agenda ini sudah dilaporkan');

@@ -104,8 +104,8 @@ async function idem(req, res, next) {
   const k = req.user.id + ':' + req.path + ':' + key;
   const hit = await q1('SELECT * FROM idempotency WHERE key=?', k);
   if (hit) return res.status(hit.status).json(JSON.parse(hit.body));
-  const json = res.json.bind(res);
-  res.json = async (b) => { if (res.statusCode < 500) try { await run('INSERT OR IGNORE INTO idempotency(key,status,body,created_at) VALUES(?,?,?,?)', k, res.statusCode, JSON.stringify(b), nowStr()); } catch (_) {} return json(b); };
+  const json = res.json.bind(res); // hanya respons sukses (2xx) yang disimpan: galat validasi dapat dikirim ulang dengan kunci yang sama
+  res.json = async (b) => { if (res.statusCode >= 200 && res.statusCode < 300) try { await run('INSERT OR IGNORE INTO idempotency(key,status,body,created_at) VALUES(?,?,?,?)', k, res.statusCode, JSON.stringify(b), nowStr()); } catch (_) {} return json(b); };
   next();
 }
 onInit(() => run("DELETE FROM idempotency WHERE created_at < ?", addDays(todayStr(), -7)));

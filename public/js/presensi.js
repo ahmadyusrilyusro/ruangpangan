@@ -90,10 +90,10 @@ export async function aktivitas(el) {
   const sub = 'Koordinator menampilkan QR (berganti tiap 8 detik); anggota memilih aktivitas lalu memindai QR dengan kamera.';
   el.innerHTML = head('Presensi – Aktivitas', sub) + '<div class="skeleton">Memuat…</div>';
   const d = await papi('/aktivitas'); const reload = () => aktivitas(el);
-  const card = (a) => `<div class="card pa-card"><div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:200px"><b>${esc(a.title)}</b><div class="small muted">${esc(a.label)} · ${esc(a.code)}</div><div class="small">${tgl(a.date)}${a.hari_ini ? ' · <b style="color:var(--primary)">Hari ini</b>' : ''}</div><div class="small muted">Koordinator: ${esc(a.coordinator)}</div></div><div class="pa-act">
+  const card = (a) => `<div class="card pa-card"><div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:200px"><b>${esc(a.title)}</b><div class="small muted">${esc(a.label)} · ${esc(a.code)}</div><div class="small">${tgl(a.date)}${a.start ? ' · patokan ' + esc(a.start) : ''}${a.hari_ini ? ' · <b style="color:var(--primary)">Hari ini</b>' : ''}</div><div class="small muted">Koordinator: ${esc(a.coordinator)}</div></div><div class="pa-act">
       ${a.mine ? `<span class="badge ${a.mine.status === 'Tepat Waktu' ? 'b-ok' : 'b-warn'}">Hadir ${esc(a.mine.jam)} · ${esc(a.mine.status)}</span>` : ''}
       ${!a.hari_ini ? '<span class="small muted">Presensi dibuka pada hari pelaksanaan</span>' : ''}
-      ${a.hari_ini && a.can_operate ? `<button class="btn" data-op="${a.src}:${a.id}">${icon('eye')} ${a.sesi ? 'Tampilkan QR' : 'Mulai Presensi'}</button>` : ''}
+      ${a.hari_ini && a.can_operate ? `<button class="btn" data-op="${a.src}:${a.id}">${icon('eye')} ${a.sesi && a.mine ? 'Tampilkan QR' : 'Buka QR'}</button>` : ''}
       ${a.hari_ini && !a.mine && !a.can_operate && a.sesi?.status === 'Buka' ? `<button class="btn" data-sc="${a.src}:${a.id}">${icon('camera')} Presensi</button>` : ''}
       ${a.hari_ini && !a.mine && !a.can_operate && !(a.sesi?.status === 'Buka') ? `<span class="small muted">${a.sesi ? 'Presensi sudah ditutup' : 'Menunggu koordinator membuka presensi'}</span>` : ''}
       ${a.sesi ? `<span class="small muted">${a.sesi.hadir} hadir · patokan ${esc(a.sesi.patokan)}</span>` : ''}</div></div></div>`;
@@ -102,29 +102,32 @@ export async function aktivitas(el) {
   el.onclick = (e) => { const b = e.target.closest('[data-op],[data-sc]'); if (!b) return; if (b.dataset.op) operatorScreen(find(b.dataset.op), reload); else scanScreen(find(b.dataset.sc), reload); };
 }
 
-/* ---- layar koordinator: jam patokan → QR berganti 8 detik ---- */
+/* ---- layar koordinator: membuka QR = presensi koordinator; QR berganti 8 detik ---- */
 function operatorScreen(a, onDone) {
   let alive = true, timer = null, tick = null, gen = 0;
   const m = modal(a.title, '<div id="ob"></div>', { size: 'wide', onClose: () => { alive = false; clearTimeout(timer); clearInterval(tick); onDone(); } });
   const ob = m.el.querySelector('#ob'); const base = `/aktivitas/${a.src}/${a.id}`;
-  const setup = (cur) => {
-    ob.innerHTML = `<div class="alert err" id="oe" hidden></div><p class="small muted" style="margin-top:0">${esc(a.label)} · ${esc(a.code)} · ${tgl(a.date)}</p>${field('Pukul berapa yang dihitung tepat waktu?', `<input class="in" type="time" id="op" value="${esc(cur || '')}" required>`, { req: 1, hint: 'Anggota yang memindai sampai jam ini tercatat Tepat Waktu; sesudahnya tercatat Terlambat.' })}<div style="margin-top:16px"><button class="btn" id="og">Mulai dan tampilkan QR</button></div>`;
+  const setup = () => {
+    ob.innerHTML = `<div class="alert err" id="oe" hidden></div><p class="small muted" style="margin-top:0">${esc(a.label)} · ${esc(a.code)} · ${tgl(a.date)}</p>
+      <dl class="kv"><dt>Jam patokan</dt><dd><b>${a.start ? esc(a.start) : '–'}</b> (ditetapkan saat aktivitas dibuat)</dd></dl>
+      ${a.start ? '<div class="alert info small">Dengan membuka QR, kehadiran Anda tercatat <b>sekarang</b>: <b>Tepat Waktu</b> bila sampai jam patokan, <b>Terlambat</b> bila sesudahnya. QR tetap dapat dibuka walau sudah lewat jam patokan, dan peserta yang memindai sesudah jam patokan berstatus Terlambat.</div>' : '<div class="alert warn">Jam patokan aktivitas belum diisi. Minta admin atau pembuat aktivitas mengisinya lewat Ubah aktivitas.</div>'}
+      <div style="margin-top:16px"><button class="btn" id="og" ${a.start ? '' : 'disabled'}>Buka QR dan catat kehadiran saya</button></div>`;
     ob.querySelector('#og').onclick = (e) => busy(e.target, async () => {
       const er = ob.querySelector('#oe'); er.hidden = true;
-      try { await papi(base + '/sesi', { method: 'POST', body: { patokan: ob.querySelector('#op').value }, key: uuid() }); show(); } catch (x) { er.hidden = false; er.textContent = x.message; }
+      try { const r = await papi(base + '/sesi', { method: 'POST', key: uuid() }); if (r.hadir) toast(`Kehadiran Anda tercatat pukul ${r.hadir.jam} (${r.hadir.status})`); show(); } catch (x) { er.hidden = false; er.textContent = x.message; }
     });
   };
   const show = async () => {
     await loadLib('/vendor/qrcode.js');
     ob.innerHTML = `<div class="qr-wrap"><div class="qr-box"><img id="qi" alt="QR presensi" width="300" height="300"><div class="qr-off" id="qo" hidden>Presensi ditutup</div></div><div class="qr-bar"><i id="qb"></i></div><div class="small muted" id="qm" style="text-align:center">Memuat…</div></div>
-      <div class="qr-acts"><button class="btn ghost" id="qs">${icon('user')} Catat kehadiran saya</button><button class="btn ghost" id="qc">Tutup presensi</button><button class="btn ghost" id="qp" hidden>Ubah jam patokan</button></div>
+      <div class="qr-acts"><button class="btn ghost" id="qc">Tutup presensi</button></div>
       <h3 style="font-size:14px;margin:18px 0 8px">Sudah hadir <span id="qn" class="badge b-gray">0</span></h3><div id="ql" class="small"></div>`;
     const $ = (s) => ob.querySelector(s); let st = null;
     const draw = (data) => {
       st = data; const open = data.status === 'Buka';
       if (data.token) { const q = qrcode(0, 'M'); q.addData(data.token); q.make(); $('#qi').src = q.createDataURL(6, 4); }
       $('#qi').style.opacity = open ? 1 : .15; $('#qo').hidden = open; $('#qc').textContent = open ? 'Tutup presensi' : 'Buka kembali';
-      $('#qm').textContent = open ? `Tepat waktu sampai ${data.patokan} · ${data.code}` : `${data.code} · ditutup`; $('#qp').hidden = data.hadir.length > 0; $('#qn').textContent = data.hadir.length;
+      $('#qm').textContent = open ? `Tepat waktu sampai ${data.patokan} · ${data.code}` : `${data.code} · ditutup`; $('#qn').textContent = data.hadir.length;
       $('#ql').innerHTML = data.hadir.length ? data.hadir.map((h) => `<div style="display:flex;gap:8px;padding:4px 0;border-bottom:1px solid var(--border)"><span style="flex:1">${esc(h.name)} <span class="muted">${esc(h.member_no || '')}</span></span><span>${esc(h.jam)}</span><span class="badge ${h.status === 'Tepat Waktu' ? 'b-ok' : 'b-warn'}">${esc(h.status)}</span></div>`).join('') : '<span class="muted">Belum ada yang presensi.</span>';
       clearInterval(tick); const end = Date.now() + data.ms_next; const bar = $('#qb'); tick = setInterval(() => { if (bar) bar.style.width = Math.max(0, ((end - Date.now()) / 8000) * 100) + '%'; }, 120);
     };
@@ -135,11 +138,9 @@ function operatorScreen(a, onDone) {
       if (alive && g === gen) timer = setTimeout(poll, wait);
     };
     poll();
-    $('#qs').onclick = (e) => busy(e.target, async () => { try { const r = await papi(base + '/saya', { method: 'POST' }); toast(`Kehadiran Anda tercatat pukul ${r.jam} (${r.status})`); } catch (x) { toast(x.message, 'error'); } });
     $('#qc').onclick = (e) => busy(e.target, async () => { try { await papi(base + '/tutup', { method: 'POST', body: { buka: st?.status !== 'Buka' } }); clearTimeout(timer); poll(); } catch (x) { toast(x.message, 'error'); } });
-    $('#qp').onclick = () => { gen++; clearTimeout(timer); clearInterval(tick); setup(st?.patokan); };
   };
-  if (a.sesi) show().catch((x) => { ob.innerHTML = `<div class="alert err">${esc(x.message)}</div>`; }); else setup('');
+  if (a.sesi && a.mine) show().catch((x) => { ob.innerHTML = `<div class="alert err">${esc(x.message)}</div>`; }); else setup();
 }
 
 /* ---- layar anggota: kamera otomatis terbuka, pindai QR ---- */

@@ -1,0 +1,13 @@
+'use strict';
+/* Jam patokan aktivitas (JJ:MM, WIB) dan syarat presensi sebelum membuat laporan. Modul kecil tanpa ketergantungan ke modul lain agar tidak melingkar. */
+const { q1 } = require('./db');
+const { HttpError, bad, str } = require('./logic');
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const jam = (v, required = true) => { const s = str(v, 5); if (!s) { if (required) throw bad('Isi jam patokan aktivitas (format JJ:MM)'); return null; } if (!TIME_RE.test(s)) throw bad('Jam patokan tidak valid (format JJ:MM)'); return s; };
+/* pelapor wajib sudah presensi pada aktivitas itu (koordinator: sudah membuka QR). Admin dikecualikan. */
+async function assertPresensi(user, src, actId) {
+  if (user.role === 'admin') return;
+  const r = await q1('SELECT 1 x FROM presensi_sesi s JOIN presensi_aktivitas p ON p.sesi_id=s.id WHERE s.src=? AND s.act_id=? AND p.user_id=?', src, Number(actId), user.id);
+  if (!r) throw new HttpError(400, 'Presensi dulu sebelum membuat laporan. Koordinator membuka QR di Presensi › Aktivitas, anggota lain memindai QR tersebut. Jika koordinator batal hadir, laporan dapat dibuat orang lain setelah presensi dan konfirmasi keikutsertaan.');
+}
+module.exports = { jam, assertPresensi, TIME_RE };

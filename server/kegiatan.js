@@ -8,6 +8,7 @@ const { HttpError, bad, str, req: need, oneOf, dateOnly, FILE_RE } = require('./
 const FR = require('./foodrescue');
 const PNT = require('./panitia');
 const KF = require('./konfirmasi');
+const { jam, assertPresensi } = require('./jam');
 const PUSH = require('./push');
 const ULTAH = require('./ultah');
 const typeOf = (grp) => (grp.startsWith('event_') ? 'event' : grp.startsWith('sust_') ? 'project' : 'partnership'); // Food Rescue/Drive/Sustainability = project; Event = event; Tetamu, Kemitraan, Pendanaan = partnership
@@ -27,6 +28,7 @@ const DDL = [
   'CREATE INDEX IF NOT EXISTS ix_kg_act ON kg_activities(grp, status, act_date)',
   `CREATE TABLE IF NOT EXISTS kg_participants(id SERIAL PRIMARY KEY, activity_id INTEGER NOT NULL REFERENCES kg_activities(id) ON DELETE CASCADE, name TEXT NOT NULL, assigned INTEGER NOT NULL DEFAULT 0, hadir INTEGER NOT NULL DEFAULT 0, UNIQUE(activity_id, name))`,
 ];
+DDL.push('ALTER TABLE kg_activities ADD COLUMN IF NOT EXISTS start_time TEXT');
 DDL.push("ALTER TABLE kg_activities ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'langsung'");
 DDL.push("ALTER TABLE kg_activities ADD COLUMN IF NOT EXISTS panitia TEXT NOT NULL DEFAULT 'Lunik'", "ALTER TABLE kg_activities ADD COLUMN IF NOT EXISTS jobs TEXT NOT NULL DEFAULT '{}'");
 onInit(() => tx(async () => { for (const s of DDL) await run(s); }));
@@ -53,8 +55,8 @@ async function myActivities(user) {
 
 module.exports = function kegiatanRouter({ WRITE, ADMIN, idem }) {
   const r = express.Router();
-  const input = async (b) => ({
-    grp: grpOf(b.grp), mode: oneOf(str(b.mode) || modesOf(grpOf(b.grp))[0], modesOf(grpOf(b.grp)), 'Jenis penugasan'), title: need(b.title, 'Nama kegiatan', 150), date: dateOnly(b.act_date, 'Tanggal', true), location: str(b.location, 150) || '', description: str(b.description, 1000) || '',
+  const input = async (b, strict = true) => ({
+    start: jam(b.start_time, strict), grp: grpOf(b.grp), mode: oneOf(str(b.mode) || modesOf(grpOf(b.grp))[0], modesOf(grpOf(b.grp)), 'Jenis penugasan'), title: need(b.title, 'Nama kegiatan', 150), date: dateOnly(b.act_date, 'Tanggal', true), location: str(b.location, 150) || '', description: str(b.description, 1000) || '',
     coordinator: await (async () => { const c = need(b.coordinator, 'Koordinator', 100); if (!(await people(false)).includes(c)) throw bad('Koordinator harus anggota aktif Struktur Organisasi Ruang Pangan terkini'); return c; })(),
     members: pick(b.members, await people(true), 'Anggota Regu Tugas'),
   });
@@ -81,15 +83,15 @@ module.exports = function kegiatanRouter({ WRITE, ADMIN, idem }) {
     res.json({ month: m, items: [...await ULTAH.inMonth(m, req.user), ...kg.map((x) => ({ type: typeOf(x.grp), date: x.act_date, kind: GROUPS[x.grp][0], name: x.title, loc: x.location, ...co(x.coordinator), tag: x.status, link: '#/' + x.grp })), ...fr.map((x) => ({ type: 'project', date: x.agenda_date, kind: FRK[x.kind][0], name: x.project_name, loc: '', ...co(x.coordinator), tag: x.status, link: FRK[x.kind][1], frId: String(x.id) })), ...done.map((x) => ({ type: 'project', date: x.act_date, kind: FRK[x.kind][0], name: x.project_name || FRK[x.kind][0], loc: '', ...co(x.coordinator), tag: 'Selesai', link: FRK[x.kind][1] }))] });
   });
   r.post('/kg/agendas', ADD, idem, async (req, res) => {
-    const d = withCrew(await input(req.body), req.body); const t = nowStr();
-    const id = await tx(async () => { const nid = (await run('INSERT INTO kg_activities(code,grp,mode,title,act_date,location,description,coordinator,members,panitia,jobs,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', await nextCode(GROUPS[d.grp][1], d.date.slice(0, 4)), d.grp, d.mode, d.title, d.date, d.location, d.description, d.coordinator, JSON.stringify(d.members), d.panitia, d.jobs, req.user.id, t, t)).lastInsertRowid; await syncAssigned(nid, d); return nid; });
+    const d = withCrew(await input(req.body, true), req.body); const t = nowStr();
+    const id = await tx(async () => { const nid = (await run('INSERT INTO kg_activities(code,grp,mode,title,act_date,start_time,location,description,coordinator,members,panitia,jobs,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', await nextCode(GROUPS[d.grp][1], d.date.slice(0, 4)), d.grp, d.mode, d.title, d.date, d.start, d.location, d.description, d.coordinator, JSON.stringify(d.members), d.panitia, d.jobs, req.user.id, t, t)).lastInsertRowid; await syncAssigned(nid, d); return nid; });
     if (d.mode === 'konfirmatif') await PUSH.notifyAksanara({ title: 'Konfirmasi kehadiran', body: `${d.title} · ${tglId(d.date)}. Hadir atau tidak?`, url: '/#/' + d.grp, tag: 'kg-' + id });
     await audit(req.user, 'TAMBAH', 'kegiatan', id, `${GROUPS[d.grp][0]} · ${d.title}`, req.ip); res.status(201).json(parse(await q1('SELECT * FROM kg_activities WHERE id=?', id)));
   });
   r.put('/kg/agendas/:id', MANAGE, async (req, res) => {
     const cur = await q1('SELECT id,status,grp FROM kg_activities WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Aktivitas tidak ditemukan'); if (cur.status !== 'Direncanakan') throw bad('Aktivitas yang sudah dilaporkan tidak dapat diubah');
-    const d = withCrew(await input({ ...req.body, grp: cur.grp }), req.body);
-    await tx(async () => { await run('UPDATE kg_activities SET mode=?,title=?,act_date=?,location=?,description=?,coordinator=?,members=?,panitia=?,jobs=?,updated_at=? WHERE id=?', d.mode, d.title, d.date, d.location, d.description, d.coordinator, JSON.stringify(d.members), d.panitia, d.jobs, nowStr(), cur.id); await syncAssigned(cur.id, d); });
+    const d = withCrew(await input({ ...req.body, grp: cur.grp }, false), req.body);
+    await tx(async () => { await run('UPDATE kg_activities SET mode=?,title=?,act_date=?,start_time=COALESCE(?,start_time),location=?,description=?,coordinator=?,members=?,panitia=?,jobs=?,updated_at=? WHERE id=?', d.mode, d.title, d.date, d.start, d.location, d.description, d.coordinator, JSON.stringify(d.members), d.panitia, d.jobs, nowStr(), cur.id); await syncAssigned(cur.id, d); });
     await audit(req.user, 'UBAH', 'kegiatan', cur.id, d.title, req.ip); res.json(parse(await q1('SELECT * FROM kg_activities WHERE id=?', cur.id)));
   });
   r.delete('/kg/agendas/:id', MANAGE, async (req, res) => {
@@ -99,6 +101,7 @@ module.exports = function kegiatanRouter({ WRITE, ADMIN, idem }) {
   /* laporan: kehadiran sebenarnya (hadir / tidak hadir / tambahan) + catatan + foto */
   r.post('/kg/agendas/:id/report', WRITE, idem, async (req, res) => {
     if (!/^\d+$/.test(req.params.id)) throw new HttpError(404, 'Aktivitas tidak ditemukan');
+    await assertPresensi(req.user, 'kg', req.params.id); // laporan wajib didahului presensi
     const hadir = pick(req.body.hadir, await people(true), 'Peserta hadir', 1); const note = need(req.body.note, 'Catatan kegiatan', 2000);
     const photos = (Array.isArray(req.body.photos) ? req.body.photos : []).map((f) => str(f, 80)).filter(Boolean); if (photos.length > 5 || photos.some((f) => !FILE_RE.test(f))) throw bad('Foto tidak valid (maksimal 5)');
     const al = await FR.aliases(req.user);
