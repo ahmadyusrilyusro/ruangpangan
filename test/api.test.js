@@ -1145,3 +1145,29 @@ test('Bondong: galeri, minimal 2 orang, batas tanggal, verifikasi admin', async 
   cookie = ''; await call('POST', '/api/auth/login', { username: 'alumnibd', password: 'sandi12345' }); assert.equal((await call('GET', '/api/bondong')).status, 403);
   cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
 });
+
+test('Uang Kas: impor Excel, filter, tambah transaksi penuh, akses, hapus, ringkasan', async () => {
+  const DB = require('../server/db');
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const k = (await call('GET', '/api/kas')).body; assert.equal(k.rows.length, 79); assert.equal(k.bulan.length, 9); assert.equal(k.kuartal.length, 3); assert.equal(k.total.terkumpul, 1577000, 'total Excel 1.567.000 + Arum dianggap 20.000');
+  assert.ok(k.rows.every((x) => x.member_no), 'semua nama cocok dengan registri (nama lengkap)'); assert.equal(k.rows.find((x) => x.name.startsWith('Arum')).bayar[2], 20000);
+  assert.equal((await call('GET', '/api/kas?org=Yayasan')).body.rows.length, 19); assert.equal((await call('GET', '/api/kas?org=Ruang%20Pangan')).body.rows.length, 60);
+  assert.equal((await call('GET', '/api/kas?divisi=Social%20Impact')).body.rows.length, 15); assert.equal((await call('GET', '/api/kas?team=Talent%20Quality')).body.rows.length, 5); assert.equal((await call('GET', '/api/kas?q=arum')).body.rows.length, 1);
+  const tegar = await DB.q1("SELECT id FROM users WHERE username='tegarryamizard'"); assert.ok(await DB.q1("SELECT 1 x FROM menu_add WHERE menu='kebendaharaan' AND user_id=?", tegar.id), 'Tegar diberi akses menambah transaksi');
+  const up = async (size) => { const fd = new FormData(); fd.append('kind', 'kas'); fd.append('file', new Blob([size ? Buffer.alloc(size) : PNG], { type: 'image/png' }), 'f.png'); const r = await fetch(base + '/api/upload', { method: 'POST', headers: { cookie }, body: fd }); return { status: r.status, body: await r.json() }; };
+  assert.equal((await up(2.6 * 1024 * 1024)).status, 400, 'bukti maksimal 2,5 MB'); const bukti = (await up()).body.file; assert.ok(bukti);
+  const m0 = k.rows.find((x) => x.total === 0 && x.nominal === 10000); const post = (o) => call('POST', '/api/kas/transaksi', { member_id: m0.id, jumlah_bulan: 2, bukti, ...o });
+  assert.equal((await post({ jumlah_bulan: 0 })).status, 400); assert.equal((await post({ jumlah_bulan: 10 })).status, 400); assert.equal((await post({ bukti: '' })).status, 400); assert.equal((await post({ jumlah_bulan: 1.5 })).status, 400);
+  const ok = await post({}); assert.equal(ok.status, 201); assert.equal(ok.body.bulan, 'Okt, Nov'); assert.equal(ok.body.total, 20000, 'penuh: nominal × bulan');
+  const after = (await call('GET', '/api/kas')).body; const row = after.rows.find((x) => x.id === m0.id); assert.deepEqual(row.bayar.slice(0, 3), [10000, 10000, 0]); assert.equal(after.total.terkumpul, 1597000);
+  assert.equal((await post({ jumlah_bulan: 8 })).status, 400, 'hanya 7 bulan tersisa'); assert.equal((await post({ jumlah_bulan: 7 })).status, 201); assert.match((await post({ jumlah_bulan: 1 })).body.error, /lunas/);
+  const rw = (await call('GET', '/api/kas/riwayat')).body; assert.ok(rw.total >= 3 && rw.rows[0].bukti, 'riwayat memuat transaksi terbaru dengan bukti'); assert.equal((await call('GET', '/api/kas/riwayat?org=Yayasan')).body.total < rw.total, true);
+  assert.equal((await call('PUT', `/api/kas/anggota/${m0.id}/nominal`, { nominal: 12000 })).status, 200); assert.equal((await call('PUT', `/api/kas/anggota/${m0.id}/nominal`, { nominal: -1 })).status, 400);
+  const rs = (await call('GET', '/api/kas/ringkasan')).body; assert.equal(rs.divisi.length, 9); assert.equal(rs.bulan.length, 9); assert.equal(rs.total.anggota, 79);
+  // akses: anggota biasa dapat melihat, tidak dapat menambah; alumni ditolak
+  assert.equal((await call('POST', '/api/users', { name: 'Anggota Uji Kas', username: 'ujikas', password: 'sandi12345', role: 'reguler' })).status, 201);
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'ujikas', password: 'sandi12345' }); assert.equal((await call('GET', '/api/kas')).body.can_add, false);
+  assert.equal((await call('POST', '/api/kas/transaksi', { member_id: m0.id, jumlah_bulan: 1, bukti })).status, 403); assert.equal((await call('DELETE', `/api/kas/transaksi/${ok.body.id}`)).status, 403);
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  assert.equal((await call('DELETE', `/api/kas/transaksi/${ok.body.id}`)).status, 200); assert.deepEqual((await call('GET', '/api/kas')).body.rows.find((x) => x.id === m0.id).bayar.slice(0, 2), [0, 0], 'bulan kembali belum dibayar');
+});

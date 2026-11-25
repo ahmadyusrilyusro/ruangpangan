@@ -6,7 +6,7 @@ const { q, run, tx, onInit, audit } = require('./db');
 const { HttpError, bad } = require('./logic');
 
 const MENUS = { foodrescue: 'Food Rescue', terima: 'Food Drive – Terima', distribusi: 'Food Drive – Distribusi', sustainability: 'Food Sustainability & Campaign', mitra: 'Direktori Mitra', tetamu: 'Tetamu (Delegasi, Pemateri)', kemitraan: 'Kemitraan', pendanaan: 'Pendanaan',
-  event: 'Event (Ruang Pangan Event, Acquisition & Recruitment, Memori dan Perayaan)', dokumen: 'Direktori Dokumen dan Aset', kebendaharaan: 'Direktori Kebendaharaan (halaman segera hadir)', konten: 'Manajemen Konten (halaman segera hadir)' };
+  event: 'Event (Ruang Pangan Event, Acquisition & Recruitment, Memori dan Perayaan)', dokumen: 'Direktori Dokumen dan Aset', kebendaharaan: 'Direktori Kebendaharaan (Uang Kas: tambah transaksi)', konten: 'Manajemen Konten (halaman segera hadir)' };
 const KEYS = Object.keys(MENUS);
 
 onInit(() => tx(async () => { await run('CREATE TABLE IF NOT EXISTS menu_add(id SERIAL PRIMARY KEY, menu TEXT NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, UNIQUE(menu, user_id))'); }));
