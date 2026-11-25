@@ -1,7 +1,7 @@
 import { api, esc, icon, field, empty, modal, toast, busy, uuid, photoPicker, photoUrl, confirmBox, fmtDate } from './core.js';
 import { combo } from './foodrescue.js';
 
-/* Uang Kas (Direktori Kebendaharaan): tabel seperti Excel, filter organisasi/department/tim, Tambah Transaksi, dan riwayat pembayaran di bawahnya. */
+/* Uang Kas (Direktori Kebendaharaan): tabel seperti Excel, filter organisasi/departemen/tim, Tambah Transaksi, dan riwayat pembayaran di bawahnya. */
 const rp = (n) => 'Rp' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const pct = (x) => Math.round(x * 100) + '%';
 
@@ -13,7 +13,7 @@ export default async function (el) {
     const orgs = [...new Set(opsi.map((o) => o.org))]; const divs = [...new Set(opsi.filter((o) => !st.org || o.org === st.org).map((o) => o.divisi))]; const teams = [...new Set(opsi.filter((o) => (!st.org || o.org === st.org) && (!st.divisi || o.divisi === st.divisi) && o.team).map((o) => o.team))];
     const sel = (id, label, list, v) => `<div><select class="in" id="${id}" aria-label="${label}"><option value="">${label}</option>${list.map((x) => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`;
     el.innerHTML = `<div class="toolbar"><div><b>Uang Kas</b><div class="small muted">Iuran per bulan, 9 bulan (Okt 2026 – Juni 2027). Batas bayar tiap bulan tanggal ${d.jatuh_tempo_tgl}. Pembayaran harus penuh sesuai nominal.</div></div><div class="sp"></div>${d.can_add ? `<button class="btn" id="kt">${icon('plus')} Tambah Transaksi</button>` : ''}</div>
-      <div class="toolbar"><div class="search">${icon('search')}<input class="in" id="kq" placeholder="Cari nama…" value="${esc(st.q)}" aria-label="Cari nama"></div>${sel('ko', 'Semua organisasi', orgs, st.org)}${sel('kd', 'Semua department', divs, st.divisi)}${sel('kn', 'Semua tim', teams, st.team)}</div>
+      <div class="toolbar"><div class="search">${icon('search')}<input class="in" id="kq" placeholder="Cari nama…" value="${esc(st.q)}" aria-label="Cari nama"></div>${sel('ko', 'Semua organisasi', orgs, st.org)}${sel('kd', 'Semua departemen', divs, st.divisi)}${sel('kn', 'Semua tim', teams, st.team)}</div>
       <div class="kas-sum"><div class="card"><div class="small muted">Total Uang Yang Diterima</div><b>${rp(d.total.terkumpul)}</b></div><div class="card"><div class="small muted">Total Orang</div><b>${d.rows.length}</b></div><div class="card"><div class="small muted">Progress Penerimaan</div><b>${pct(d.total.nominal ? d.total.terkumpul / (d.total.nominal * 9) : 0)}</b><div class="kas-bar" style="margin-top:6px"><i style="width:${Math.min(100, d.total.nominal ? (d.total.terkumpul / (d.total.nominal * 9)) * 100 : 0)}%"></i></div></div></div>
       <div class="card flush kas-wrap"><div class="table-wrap"><table class="t kas-t"><thead>
         <tr><th rowspan="2">No</th><th rowspan="2" class="kas-nm">Nama</th><th rowspan="2" class="num">Nominal / Bulan</th>${d.kuartal.map((k) => `<th colspan="${k.sampai - k.dari}" class="kas-q">${esc(k.nama)} (${esc(k.label)})</th>`).join('')}<th rowspan="2" class="num">Total</th><th rowspan="2" class="num">Progres</th></tr>
@@ -71,11 +71,11 @@ function nominalForm(x, done) {
   m.el.querySelector('#ns').onclick = (e) => busy(e.target, async () => { try { await api(`/kas/anggota/${x.id}/nominal`, { method: 'PUT', body: { nominal: Number(m.el.querySelector('#nv').value) } }); toast('Nominal tersimpan'); m.close(); done(); } catch (z) { const er = m.el.querySelector('#ne'); er.hidden = false; er.textContent = z.message; } });
 }
 
-/* tab Ringkasan: rekap per divisi dan per bulan (otomatis) */
+/* tab Ringkasan: rekap per departemen dan per bulan (otomatis) */
 export async function ringkasan(el) {
   let d; try { d = await api('/kas/ringkasan'); } catch (e) { el.innerHTML = `<div class="card empty"><b>Gagal memuat</b>${esc(e.message)}</div>`; return; }
-  el.innerHTML = `<h3 style="font-size:15px;margin:0 0 4px">Ringkasan Kas</h3><div class="small muted" style="margin-bottom:10px">Rekapitulasi otomatis dari data Uang Kas (seluruh anggota).</div><h3 style="font-size:13px;margin:0 0 8px">Per divisi</h3>
-    <div class="card flush"><div class="table-wrap"><table class="t"><thead><tr><th>No</th><th>Divisi</th><th class="num">Jumlah Anggota</th><th class="num">Anggota Sudah Bayar</th><th class="num">Iuran Bulanan Divisi</th><th class="num">Total Kas Terkumpul</th><th class="num">Rata-rata Progres</th></tr></thead><tbody>${d.divisi.map((x, i) => `<tr><td>${i + 1}</td><td><b>${esc(x.divisi)}</b></td><td class="num">${x.anggota}</td><td class="num">${x.sudah_bayar}</td><td class="num">${rp(x.iuran)}</td><td class="num">${rp(x.terkumpul)}</td><td class="num">${pct(x.progres)}</td></tr>`).join('')}</tbody>
+  el.innerHTML = `<h3 style="font-size:15px;margin:0 0 4px">Ringkasan Kas</h3><div class="small muted" style="margin-bottom:10px">Rekapitulasi otomatis dari data Uang Kas (seluruh anggota).</div><h3 style="font-size:13px;margin:0 0 8px">Per departemen</h3>
+    <div class="card flush"><div class="table-wrap"><table class="t"><thead><tr><th>No</th><th>Departemen</th><th class="num">Jumlah Anggota</th><th class="num">Anggota Sudah Bayar</th><th class="num">Iuran Bulanan Departemen</th><th class="num">Total Kas Terkumpul</th><th class="num">Rata-rata Progres</th></tr></thead><tbody>${d.divisi.map((x, i) => `<tr><td>${i + 1}</td><td><b>${esc(x.divisi)}</b></td><td class="num">${x.anggota}</td><td class="num">${x.sudah_bayar}</td><td class="num">${rp(x.iuran)}</td><td class="num">${rp(x.terkumpul)}</td><td class="num">${pct(x.progres)}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td colspan="2"><b>Total</b></td><td class="num"><b>${d.total.anggota}</b></td><td></td><td class="num"><b>${rp(d.total.iuran)}</b></td><td class="num"><b>${rp(d.total.terkumpul)}</b></td><td></td></tr></tfoot></table></div></div>
     <h3 style="font-size:13px;margin:18px 0 8px">Per bulan</h3><div class="card flush"><div class="table-wrap"><table class="t"><thead><tr><th>Bulan</th><th>Kuartal</th><th class="num">Pemasukan Terkumpul</th><th class="num">Jumlah Anggota Bayar</th></tr></thead><tbody>${d.bulan.map((x) => `<tr><td>${esc(x.label)}</td><td>${esc(x.kuartal)}</td><td class="num">${rp(x.pemasukan)}</td><td class="num">${x.anggota}</td></tr>`).join('')}</tbody></table></div></div>`;
 }

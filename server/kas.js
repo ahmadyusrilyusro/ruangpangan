@@ -99,7 +99,7 @@ module.exports = function kasRouter({ ADMIN, idem }) {
     const rows = await load(); const divisi = [];
     for (const x of rows) { let d = divisi.find((v) => v.divisi === x.divisi); if (!d) divisi.push(d = { divisi: x.divisi, org: x.org, anggota: 0, sudah_bayar: 0, iuran: 0, terkumpul: 0, progres: 0 }); d.anggota++; if (x.total > 0) d.sudah_bayar++; d.iuran += x.nominal; d.terkumpul += x.total; d.progres += x.progres; }
     for (const d of divisi) d.progres = d.anggota ? d.progres / d.anggota : 0;
-    const bulan = BULAN.map(([key, label], i) => ({ key, label, kuartal: KUARTAL.find((k) => i >= k.dari && i < k.sampai).label, pemasukan: rows.reduce((s, x) => s + x.bayar[i], 0), anggota: rows.filter((x) => x.bayar[i] > 0).length }));
+    const bulan = BULAN.map(([key, label], i) => ({ key, label, kuartal: ((k) => `${k.nama} (${k.label})`)(KUARTAL.find((k) => i >= k.dari && i < k.sampai)), pemasukan: rows.reduce((s, x) => s + x.bayar[i], 0), anggota: rows.filter((x) => x.bayar[i] > 0).length }));
     res.json({ divisi, bulan, total: { anggota: rows.length, terkumpul: rows.reduce((s, x) => s + x.total, 0), iuran: rows.reduce((s, x) => s + x.nominal, 0) } });
   });
   return r;
