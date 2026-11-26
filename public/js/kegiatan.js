@@ -74,9 +74,10 @@ export const aktivitas = (grp, label) => async (el) => {
 function detail(id, reload) {
   const m = modal('Detail Kegiatan', '<div class="skeleton">Memuat dampak…</div>', { size: 'wide' });
   api('/kg/activities/' + id).then((a) => {
-    m.body.innerHTML = `${kv([['Kode', esc(a.code)], ['Kegiatan', esc(a.title)], ['Tanggal', fmtDate(a.act_date)], ['Lokasi', esc(a.location)], ['Keterangan', esc(a.description)], ['Koordinator', esc(a.coordinator)], ['Hadir (sesuai tugas)', esc(a.kehadiran.hadir.join(', '))], ['Tidak hadir', esc(a.kehadiran.tidak_hadir.join(', '))], ['Tambahan', esc(a.kehadiran.tambahan.join(', '))], ['Catatan', esc(a.report_note).replace(/\n/g, '<br>')], ['Dilaporkan oleh', esc(a.reporter || '–')]])}
+    m.body.innerHTML = `${kv([['Kode', esc(a.code)], ['Jam patokan', esc(a.start_time || '–')], ['Kegiatan', esc(a.title)], ['Tanggal', fmtDate(a.act_date)], ['Lokasi', esc(a.location)], ['Keterangan', esc(a.description)], ['Koordinator', esc(a.coordinator)], ['Hadir (sesuai tugas)', esc(a.kehadiran.hadir.join(', '))], ['Tidak hadir', esc(a.kehadiran.tidak_hadir.join(', '))], ['Tambahan', esc(a.kehadiran.tambahan.join(', '))], ['Catatan', esc(a.report_note).replace(/\n/g, '<br>')], ['Dilaporkan oleh', esc(a.reporter || '–')]])}
       <div class="thumbs" style="margin-top:12px">${a.photos.map((f) => `<a class="thumb" style="width:140px;height:105px" href="${photoUrl(f)}" target="_blank" rel="noopener"><img src="${photoUrl(f)}" alt="Foto" loading="lazy"></a>`).join('')}</div>`;
-    if (can('admin')) { m.el.insertAdjacentHTML('beforeend', '<div class="mf"><button class="btn danger" id="dl">Hapus</button></div>');
+    if (can('admin')) { m.el.insertAdjacentHTML('beforeend', '<div class="mf"><button class="btn ghost" id="jp">Ubah jam patokan</button><button class="btn danger" id="dl">Hapus</button></div>');
+      m.el.querySelector('#jp').onclick = () => import('./presensi.js').then((p) => p.ubahPatokan('kg', a.id, a.start_time, () => { m.close(); reload(); }));
       m.el.querySelector('#dl').onclick = async () => { if (!(await confirmBox({ title: 'Hapus kegiatan?', message: `Kegiatan <b>${esc(a.code)}</b> akan dihapus permanen.`, confirmText: 'Hapus', danger: true }))) return; try { await api('/kg/activities/' + id, { method: 'DELETE' }); m.close(); toast('Kegiatan dihapus'); reload(); } catch (x) { toast(x.message, 'error'); } }; }
   }).catch((x) => { m.body.innerHTML = `<div class="alert err">${esc(x.message)}</div>`; });
 }

@@ -264,7 +264,7 @@ module.exports = function presensiRouter({ ADMIN, idem }) {
   r.put('/presensi/admin/koreksi/:src/:id/:rowId', ADMIN, async (req, res) => {
     const act = await actInfo(req.params.src, req.params.id); const s = await sesiOf(act.src, act.id); const status = statusOf(str(req.body.status)); const alasan = alasanOf(req);
     const row = s && await q1('SELECT id,name,status FROM presensi_aktivitas WHERE id=? AND sesi_id=?', req.params.rowId, s.id); if (!row) throw new HttpError(404, 'Presensi tidak ditemukan');
-    await run('UPDATE presensi_aktivitas SET status=? WHERE id=?', status, row.id); await audit(req.user, 'PRESENSI_UBAH_ADMIN', 'presensi', s.code, `${act.title} · ${row.name} · ${row.status} → ${status} · ${alasan}`, req.ip); await require('./poin').sync(true); res.json({ ok: true });
+    await run("UPDATE presensi_aktivitas SET status=?, via='admin' WHERE id=?", status, row.id); await audit(req.user, 'PRESENSI_UBAH_ADMIN', 'presensi', s.code, `${act.title} · ${row.name} · ${row.status} → ${status} · ${alasan}`, req.ip); await require('./poin').sync(true); res.json({ ok: true });
   });
   r.delete('/presensi/admin/koreksi/:src/:id/:rowId', ADMIN, async (req, res) => {
     const act = await actInfo(req.params.src, req.params.id); const s = await sesiOf(act.src, act.id); const alasan = alasanOf(req);
@@ -272,6 +272,17 @@ module.exports = function presensiRouter({ ADMIN, idem }) {
     await run('DELETE FROM presensi_aktivitas WHERE id=?', row.id); await audit(req.user, 'PRESENSI_HAPUS_ADMIN', 'presensi', s.code, `${act.title} · ${row.name} · ${alasan}`, req.ip); await require('./poin').sync(true); res.json({ ok: true });
   });
 
+  /* admin: isi atau ubah jam patokan aktivitas (termasuk yang sudah dilaporkan); sesi presensi ikut diperbarui; status presensi hasil QR dapat dinilai ulang */
+  r.put('/presensi/admin/patokan/:src/:id', ADMIN, async (req, res) => {
+    const act = await actInfo(req.params.src, req.params.id); const hm = str(req.body.start_time, 5); if (!TIME_RE.test(hm)) throw bad('Jam patokan tidak valid (format JJ:MM)'); const alasan = alasanOf(req); let n = 0;
+    await tx(async () => {
+      const t = nowStr(); await run(act.src === 'kg' ? 'UPDATE kg_activities SET start_time=?, updated_at=? WHERE id=?' : 'UPDATE fr_agendas SET start_time=?, updated_at=? WHERE id=?', hm, t, act.id);
+      const s = await sesiOf(act.src, act.id); if (!s) return; const patokan = `${act.date}T${hm}:00`; await run('UPDATE presensi_sesi SET patokan=?, updated_at=? WHERE id=?', patokan, t, s.id);
+      if (req.body.hitung_ulang === true) for (const p of await q("SELECT id,scan_at,status FROM presensi_aktivitas WHERE sesi_id=? AND via<>'admin'", s.id)) { const st = p.scan_at.slice(0, 16) <= patokan.slice(0, 16) ? 'Tepat Waktu' : 'Terlambat'; if (st !== p.status) { await run('UPDATE presensi_aktivitas SET status=? WHERE id=?', st, p.id); n++; } }
+    });
+    await audit(req.user, 'UBAH_JAM_PATOKAN', 'presensi', `${act.src}:${act.id}`, `${act.title} · ${act.start || '–'} → ${hm} · ${alasan}${req.body.hitung_ulang === true ? ` · status dinilai ulang (${n} berubah)` : ''}`, req.ip);
+    await require('./poin').sync(true); res.json({ ok: true, diubah: n });
+  });
   /* ===== Admin: lokasi sekret, pemegang QR tambahan, perangkat ===== */
   r.get('/presensi/config', ADMIN, async (req, res) => res.json(await sekretConfig()));
   r.put('/presensi/config', ADMIN, async (req, res) => {
