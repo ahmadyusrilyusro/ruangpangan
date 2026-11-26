@@ -776,6 +776,7 @@ test('food drive: terima → stok → distribusi (stok tidak boleh negatif)', as
     const sj = (await call('GET', '/api/fd/stok')).body; assert.equal(sj.can_grade, true); assert.equal(sj.changes.length, 1); assert.equal(sj.changes[0].reason, 'Berjamur');
     assert.equal((await call('DELETE', '/api/fr/activities/' + t.body.id)).status, 400); // stok layak tak cukup bila terima dihapus
     const adm = cookie; cookie = ''; await call('POST', '/api/auth/login', { username: 'regulerfr', password: 'sandi12345' }); const no = await call('POST', '/api/fd/kondisi', { variant_id: vid, unit: 'pcs', qty: 1, reason: 'x', deadline: '2099-01-01' }); assert.equal(no.status, 403); assert.equal((await call('GET', '/api/fd/stok')).body.can_grade, false); cookie = adm; // reguler biasa tidak berwenang
+    { const rid = (await call('GET', '/api/users')).body.rows.find((u) => u.username === 'regulerfr').id; assert.equal((await call('PUT', '/api/akses/kondisi', { user_ids: [rid] })).status, 200); const ck = cookie; cookie = ''; await call('POST', '/api/auth/login', { username: 'regulerfr', password: 'sandi12345' }); assert.equal((await call('GET', '/api/fd/stok')).body.can_grade, true); cookie = ck; await call('PUT', '/api/akses/kondisi', { user_ids: [] }); } // diberi akses lewat Otorisasi Menu
     await DBq('DELETE FROM fr_grade_changes'); assert.equal((await stok()).stock, 20); }
   // Terima yang sudah terdistribusi tidak boleh dihapus; urutan pembatalan yang benar berhasil
   assert.equal((await call('DELETE', '/api/fr/activities/' + t.body.id)).status, 400);

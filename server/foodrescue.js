@@ -309,9 +309,9 @@ const PNT = require('./panitia');
 /* Menambah aktivitas: administrator atau nama yang diberi akses pada menu (Pengaturan > Otorisasi Menu). Mengubah/menghapus: administrator saja. */
 const menuOf = (kind) => (kind === 'terima' || kind === 'distribusi' ? kind : 'foodrescue'); // kunci menu otorisasi
 const ADD_AG = AKSES.ADD((req) => menuOf(req.body?.kind));
-/* Perbarui Kondisi: Administrator, VP Social Impact, dan Team Leader Food Rescue and Food Drive (Struktur Organisasi Ruang Pangan Aksanara, tertaut lewat nama/Nomor ID) */
+/* Perbarui Kondisi: Administrator, nama di Otorisasi Menu, VP Social Impact, dan Team Leader Food Rescue and Food Drive (Struktur Organisasi Ruang Pangan Aksanara, tertaut lewat nama/Nomor ID) */
 async function canGrade(user) {
-  if (user.role === 'admin') return true; const al = await aliases(user);
+  if (await AKSES.canAdd(user, 'kondisi')) return true; const al = await aliases(user); // admin atau nama yang diberi akses di Pengaturan › Otorisasi Menu
   return (await q("SELECT name FROM org_members WHERE org='Ruang Pangan' AND period LIKE 'Aksanara%' AND status='Aktif' AND ((position='Vice President' AND division='Social Impact') OR (position='Team Leader' AND team='Food Rescue and Food Drive'))")).some((x) => al.has(x.name));
 }
 const MANAGE = (req, res, next) => (req.user.role === 'admin' ? next() : res.status(403).json({ error: 'Hanya administrator yang dapat mengubah atau menghapus aktivitas' }));
