@@ -37,6 +37,7 @@ async function board(kuartal, user) {
 }
 
 const { GROUPS } = require('./kegiatan');
+const PRES = require('./presensi');
 const TIPE_FR = { rescue: 'Food Rescue', terima: 'Food Drive – Terima dan Pilah', distribusi: 'Food Drive – Distribusi' };
 
 module.exports = function impactsRouter() {
@@ -75,6 +76,7 @@ module.exports = function impactsRouter() {
     for (const g of await q("SELECT g.id,g.code,g.kind,a.id act_id,a.act_date,p.name title FROM fr_agendas g JOIN fr_activities a ON a.id=g.activity_id JOIN fr_projects p ON p.id=g.project_id WHERE g.status='Selesai'")) push('fr', g.id, g.code, g.title, TIPE_FR[g.kind] || 'Food Rescue', 'S', g.act_date, hadirFr.get(g.act_id));
     for (const a of await q("SELECT id,code,title,grp,act_date FROM kg_activities WHERE status='Selesai'")) push('kg', a.id, a.code, a.title, GROUPS[a.grp] ? GROUPS[a.grp][0] : a.grp, PO.aspekOfGrp(a.grp), a.act_date, hadirKg.get(a.id));
     const all = rows.filter((x) => !kq || x.kuartal === kq).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+    for (const x of all) { try { x.belum_presensi = (await PRES.banding(x.src, x.id)).belum; } catch (_) { x.belum_presensi = 0; } } // yang seharusnya presensi tetapi belum tercatat
     res.json({ rows: all, kuartal_list: [...new Set(rows.map((x) => x.kuartal))].sort().reverse() });
   });
   r.put('/impacts/aktivitas/:src/:id', async (req, res) => {

@@ -95,6 +95,25 @@ async function readToken(token) {
   return sesi;
 }
 
+/* perbandingan: yang ditugaskan langsung / menjawab Hadir (konfirmatif) / terlapor hadir, dibandingkan dengan presensi yang tercatat */
+const normN = (n) => String(n || '').toLowerCase().replace(/\s+/g, ' ').trim();
+async function banding(src, id) {
+  const act = await actInfo(src, id); const sesi = await sesiOf(act.src, act.id);
+  const orgs = await q('SELECT name,member_no,org,period,status FROM org_members WHERE member_no IS NOT NULL'); const nameNo = new Map(orgs.map((o) => [normN(o.name), o.member_no])); const noName = new Map();
+  for (const o of orgs) if (o.org === 'Ruang Pangan' && String(o.period || '').startsWith('Aksanara') && o.status === 'Aktif') noName.set(o.member_no, o.name);
+  const accounts = new Set((await q('SELECT member_no FROM users WHERE active=1 AND member_no IS NOT NULL')).map((u) => u.member_no));
+  let mode, coord, assigned = [], reported = null, resp = [];
+  if (act.src === 'kg') { const a = await q1('SELECT mode,coordinator,members,status FROM kg_activities WHERE id=?', act.id); mode = a.mode; coord = a.coordinator; assigned = JSON.parse(a.members || '[]'); if (a.status === 'Selesai') reported = (await q('SELECT name FROM kg_participants WHERE activity_id=? AND hadir=1', act.id)).map((x) => x.name); }
+  else { const a = await q1('SELECT mode,coordinator,heroes,status,activity_id FROM fr_agendas WHERE id=?', act.id); mode = a.mode; coord = a.coordinator; assigned = JSON.parse(a.heroes || '[]'); if (a.status === 'Selesai' && a.activity_id) reported = (await q('SELECT name FROM fr_participants WHERE activity_id=? AND actual_role IS NOT NULL', a.activity_id)).map((x) => x.name); }
+  if (mode === 'konfirmatif') resp = (await q("SELECT name FROM ag_responses WHERE src=? AND agenda_id=? AND answer='Hadir'", act.src, act.id)).map((x) => x.name);
+  const pres = new Map((sesi ? await q('SELECT id,member_no,scan_at,status FROM presensi_aktivitas WHERE sesi_id=?', sesi.id) : []).map((x) => [x.member_no, x]));
+  const out = new Map(); const add = (name, label) => { const no = nameNo.get(normN(name)); if (!no) return; if (!out.has(no)) out.set(no, { member_no: no, name: noName.get(no) || name, sumber: [] }); const e = out.get(no); if (!e.sumber.includes(label)) e.sumber.push(label); };
+  add(coord, 'Koordinator'); if (mode === 'konfirmatif') resp.forEach((n) => add(n, 'Konfirmasi Hadir')); else assigned.forEach((n) => add(n, 'Ditugaskan langsung')); (reported || []).forEach((n) => add(n, 'Terlapor hadir'));
+  const repNos = new Set((reported || []).map((n) => nameNo.get(normN(n))));
+  const rows = [...out.values()].map((e) => { const p = pres.get(e.member_no); return { ...e, laporan: reported ? (repNos.has(e.member_no) ? 'Hadir' : 'Tidak hadir') : null, presensi: p ? { id: p.id, status: p.status, jam: p.scan_at.slice(11, 16) } : null, akun: accounts.has(e.member_no) }; })
+    .sort((a, b) => (a.presensi ? 1 : 0) - (b.presensi ? 1 : 0) || a.name.localeCompare(b.name, 'id'));
+  return { act, mode, rows, belum: rows.filter((x) => !x.presensi).length };
+}
 const hadirRows = (sesiId) => q('SELECT name,member_no,scan_at,status,via FROM presensi_aktivitas WHERE sesi_id=? ORDER BY scan_at,id', sesiId);
 const shape = (r) => ({ name: r.name, member_no: r.member_no, jam: r.scan_at.slice(11, 16), status: r.status, via: r.via });
 
@@ -226,7 +245,8 @@ module.exports = function presensiRouter({ ADMIN, idem }) {
     const rows = s ? await q('SELECT id,name,member_no,scan_at,status,via FROM presensi_aktivitas WHERE sesi_id=? ORDER BY scan_at,id', s.id) : [];
     const done = new Set(rows.map((x) => x.member_no)); const anggota = []; const seen = new Set();
     for (const m of await q("SELECT o.name,o.member_no FROM org_members o JOIN users u ON u.member_no=o.member_no AND u.active=1 WHERE o.org='Ruang Pangan' AND o.period LIKE 'Aksanara%' AND o.status='Aktif' ORDER BY o.sort_no,o.id")) if (!seen.has(m.member_no)) { seen.add(m.member_no); if (!done.has(m.member_no)) anggota.push(m); }
-    res.json({ act, sesi: s ? { patokan: s.patokan.slice(11, 16), status: s.status } : null, rows: rows.map((x) => ({ id: x.id, name: x.name, member_no: x.member_no, jam: x.scan_at.slice(11, 16), status: x.status, via: x.via })), anggota });
+    const bd = await banding(act.src, act.id);
+    res.json({ banding: bd.rows, mode: bd.mode, belum: bd.belum, act, sesi: s ? { patokan: s.patokan.slice(11, 16), status: s.status } : null, rows: rows.map((x) => ({ id: x.id, name: x.name, member_no: x.member_no, jam: x.scan_at.slice(11, 16), status: x.status, via: x.via })), anggota });
   });
   r.post('/presensi/admin/koreksi/:src/:id', ADMIN, async (req, res) => {
     const act = await actInfo(req.params.src, req.params.id); const status = statusOf(str(req.body.status)); const alasan = alasanOf(req);
@@ -277,3 +297,4 @@ module.exports = function presensiRouter({ ADMIN, idem }) {
   });
   return r;
 };
+module.exports.banding = banding;
