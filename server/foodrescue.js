@@ -57,6 +57,7 @@ const DDL = [
   'ALTER TABLE fr_act_lines ADD COLUMN IF NOT EXISTS deadline_layak TEXT',
   'ALTER TABLE fr_act_lines ADD COLUMN IF NOT EXISTS deadline_tidak TEXT',
   "ALTER TABLE fr_act_lines ADD COLUMN IF NOT EXISTS grade TEXT NOT NULL DEFAULT 'layak'",
+  `CREATE TABLE IF NOT EXISTS fr_grade_changes(id SERIAL PRIMARY KEY, variant_id INTEGER NOT NULL REFERENCES fr_variants(id), unit TEXT NOT NULL, qty DOUBLE PRECISION NOT NULL, reason TEXT NOT NULL, deadline TEXT NOT NULL, created_by INTEGER REFERENCES users(id), created_at TEXT NOT NULL)`, // Perbarui Kondisi: Layak → Tidak Layak (satu arah)
   'UPDATE fr_act_lines SET qty_layak=qty, qty_tidak=0 WHERE qty_layak IS NULL', // data lama: semua dianggap Layak Konsumsi, tanpa tenggat (idempoten)
 ];
 onInit(() => tx(async () => {
@@ -98,24 +99,28 @@ const programOf = (kind) => (kind === 'terima' || kind === 'distribusi' ? 'drive
 /* stok Food Drive per varian, satuan, dan kondisi (layak/tidak) = total Terima (hasil Pilah) − total Distribusi.
    Tenggat terdekat: tiap penerimaan punya tenggat sendiri; distribusi dianggap mengambil yang tenggatnya paling dekat (FEFO), sisanya yang tersisa. */
 const GRADES = ['layak', 'tidak'];
+const net = (x) => r3(x.in + x.mv_in - x.out - x.mv_out);
 const GRADE_NAME = { layak: 'Layak Konsumsi', tidak: 'Tidak Layak Konsumsi' };
 const sk = (variantId, unit, grade) => `${variantId}|${unit}|${grade}`;
 async function stockMap() { // kunci: "varianId|satuan|kondisi"
-  const m = new Map(); const get = (k) => { if (!m.has(k)) m.set(k, { in: 0, out: 0, last: null, lots: [] }); return m.get(k); };
+  const m = new Map(); const get = (k) => { if (!m.has(k)) m.set(k, { in: 0, out: 0, mv_in: 0, mv_out: 0, last: null, lots: [] }); return m.get(k); };
   for (const r of await q("SELECT l.variant_id, l.unit, a.act_date, l.qty_layak, l.qty_tidak, l.deadline_layak, l.deadline_tidak FROM fr_act_lines l JOIN fr_act_projects ap ON ap.id=l.act_project_id JOIN fr_activities a ON a.id=ap.activity_id WHERE a.kind='terima' AND l.variant_id IS NOT NULL ORDER BY a.act_date, l.id")) {
     for (const g of GRADES) { const qty = r3(r['qty_' + g] || 0); if (!(qty > 0)) continue; const x = get(sk(r.variant_id, r.unit, g)); x.in = r3(x.in + qty); x.last = r.act_date; x.lots.push({ qty, dl: r['deadline_' + g] || null }); }
   }
   for (const r of await q("SELECT l.variant_id, l.unit, l.grade, SUM(l.qty) qty FROM fr_act_lines l JOIN fr_act_projects ap ON ap.id=l.act_project_id JOIN fr_activities a ON a.id=ap.activity_id WHERE a.kind='distribusi' AND l.variant_id IS NOT NULL GROUP BY l.variant_id, l.unit, l.grade")) get(sk(r.variant_id, r.unit, r.grade)).out = r3(r.qty);
+  for (const r of await q('SELECT variant_id, unit, qty, deadline FROM fr_grade_changes ORDER BY id')) { // Perbarui Kondisi: keluar dari Layak, masuk ke Tidak Layak dengan tenggat baru
+    const a = get(sk(r.variant_id, r.unit, 'layak')); a.mv_out = r3(a.mv_out + r.qty); const b = get(sk(r.variant_id, r.unit, 'tidak')); b.mv_in = r3(b.mv_in + r.qty); b.lots.push({ qty: r.qty, dl: r.deadline });
+  }
   const today = todayStr();
   for (const x of m.values()) { // habiskan tenggat terdekat lebih dulu; tenggat terdekat dari sisa
-    let out = x.out; x.lots.sort((a, b) => (a.dl || '9999').localeCompare(b.dl || '9999'));
+    let out = r3(x.out + x.mv_out); x.lots.sort((a, b) => (a.dl || '9999').localeCompare(b.dl || '9999'));
     const left = []; for (const lot of x.lots) { const use = Math.min(lot.qty, out); out = r3(out - use); if (lot.qty - use > 0.0005) left.push(lot); }
     const dl = left.map((l) => l.dl).filter(Boolean).sort()[0] || null; x.deadline = dl; x.expired = !!dl && dl < today; x.days_left = dl ? Math.round((new Date(dl + 'T00:00:00Z') - new Date(today + 'T00:00:00Z')) / 86400000) : null; delete x.lots;
   }
   return m;
 }
 const stockOf = (m, variantId, unit, grade) => { // tanpa grade = jumlah semua kondisi
-  const f = (g) => { const x = m.get(sk(variantId, unit, g)); return x ? r3(x.in - x.out) : 0; };
+  const f = (g) => { const x = m.get(sk(variantId, unit, g)); return x ? net(x) : 0; };
   return grade ? f(grade) : r3(f('layak') + f('tidak'));
 };
 async function projectsWithVariants(all, program, withStock) {
@@ -128,7 +133,7 @@ async function projectsWithVariants(all, program, withStock) {
 }
 async function assertStock(keys) { // stok tidak boleh negatif setelah perubahan apa pun (dipanggil di dalam tx); keys = ["varianId|satuan", ...]
   const want = [...new Set(keys)]; if (!want.length) return; const m = await stockMap();
-  for (const k of want) { const [id, unit, grade] = k.split('|'); const x = m.get(k); const left = x ? r3(x.in - x.out) : 0; if (left < -0.0005) { const v = await q1('SELECT name FROM fr_variants WHERE id=?', id); throw bad(`Stok ${v.name} (${unit}, ${GRADE_NAME[grade]}) tidak mencukupi (kekurangan ${dec(-left)} ${unit})`); } }
+  for (const k of want) { const [id, unit, grade] = k.split('|'); const x = m.get(k); const left = x ? net(x) : 0; if (left < -0.0005) { const v = await q1('SELECT name FROM fr_variants WHERE id=?', id); throw bad(`Stok ${v.name} (${unit}, ${GRADE_NAME[grade]}) tidak mencukupi (kekurangan ${dec(-left)} ${unit})`); } }
 }
 const variantIdsOf = async (activityId) => (await q('SELECT l.variant_id, l.unit FROM fr_act_lines l JOIN fr_act_projects p ON p.id=l.act_project_id WHERE p.activity_id=? AND l.variant_id IS NOT NULL', activityId)).flatMap((x) => GRADES.map((g) => sk(x.variant_id, x.unit, g)));
 function projectInput(b) {
@@ -304,6 +309,11 @@ const PNT = require('./panitia');
 /* Menambah aktivitas: administrator atau nama yang diberi akses pada menu (Pengaturan > Otorisasi Menu). Mengubah/menghapus: administrator saja. */
 const menuOf = (kind) => (kind === 'terima' || kind === 'distribusi' ? kind : 'foodrescue'); // kunci menu otorisasi
 const ADD_AG = AKSES.ADD((req) => menuOf(req.body?.kind));
+/* Perbarui Kondisi: Administrator, VP Social Impact, dan Team Leader Food Rescue and Food Drive (Struktur Organisasi Ruang Pangan Aksanara, tertaut lewat nama/Nomor ID) */
+async function canGrade(user) {
+  if (user.role === 'admin') return true; const al = await aliases(user);
+  return (await q("SELECT name FROM org_members WHERE org='Ruang Pangan' AND period LIKE 'Aksanara%' AND status='Aktif' AND ((position='Vice President' AND division='Social Impact') OR (position='Team Leader' AND team='Food Rescue and Food Drive'))")).some((x) => al.has(x.name));
+}
 const MANAGE = (req, res, next) => (req.user.role === 'admin' ? next() : res.status(403).json({ error: 'Hanya administrator yang dapat mengubah atau menghapus aktivitas' }));
 /* nama-nama yang menunjuk pengguna ini: nama akun + nama di Struktur Organisasi yang tertaut ke Nomor ID-nya */
 async function aliases(user) { const set = new Set([user.name]); if (user.member_no) for (const r of await q('SELECT name FROM org_members WHERE member_no=?', user.member_no)) set.add(r.name); return set; }
@@ -399,8 +409,22 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
   /* Manajemen Stok Food Drive: donasi diterima (laporan Terima) − didistribusikan (laporan Distribusi), per project dan varian */
   r.get('/fd/stok', async (req, res) => { // dua bagian: Layak dan Tidak Layak Konsumsi; hanya yang benar-benar ada stoknya
     const sm = await stockMap(); const ps = await projectsWithVariants(true, 'drive', true); const out = {};
-    for (const g of GRADES) out[g] = ps.map((p) => ({ id: p.id, name: p.name, donor: p.donor, form: p.form, emoji: p.emoji, variants: p.variants.map((v) => ({ id: v.id, name: v.name, units: v.units.map((u) => { const x = sm.get(sk(v.id, u.unit, g)) || { in: 0, out: 0, last: null }; return { unit: u.unit, in: x.in, out: x.out, stock: r3(x.in - x.out), kg: u.kg_per_unit ? r3((x.in - x.out) * u.kg_per_unit) : null, last_in: x.last, deadline: x.deadline || null, days_left: x.days_left ?? null, expired: !!x.expired }; }).filter((u) => u.stock > 0.0005) })).filter((v) => v.units.length) })).filter((p) => p.variants.length);
+    for (const g of GRADES) out[g] = ps.map((p) => ({ id: p.id, name: p.name, donor: p.donor, form: p.form, emoji: p.emoji, variants: p.variants.map((v) => ({ id: v.id, name: v.name, units: v.units.map((u) => { const x = sm.get(sk(v.id, u.unit, g)) || { in: 0, out: 0, mv_in: 0, mv_out: 0, last: null }; return { unit: u.unit, in: x.in, out: x.out, moved_in: x.mv_in, moved_out: x.mv_out, stock: net(x), kg: u.kg_per_unit ? r3(net(x) * u.kg_per_unit) : null, last_in: x.last, deadline: x.deadline || null, days_left: x.days_left ?? null, expired: !!x.expired }; }).filter((u) => u.stock > 0.0005) })).filter((v) => v.units.length) })).filter((p) => p.variants.length);
+    out.can_grade = await canGrade(req.user);
+    out.changes = await q('SELECT c.id, c.created_at, c.unit, c.qty, c.reason, c.deadline, v.name variant_name, u.name by_name FROM fr_grade_changes c JOIN fr_variants v ON v.id=c.variant_id LEFT JOIN users u ON u.id=c.created_by ORDER BY c.id DESC LIMIT 100');
     res.json(out);
+  });
+  /* Perbarui Kondisi: Layak → Tidak Layak (satu arah, tidak dapat dikembalikan); tenggat baru dan alasan wajib */
+  r.post('/fd/kondisi', idem, async (req, res) => {
+    if (!(await canGrade(req.user))) throw new HttpError(403, 'Hanya Administrator, VP Social Impact, dan Team Leader Food Rescue and Food Drive yang dapat memperbarui kondisi');
+    const b = req.body || {}; const v = await q1('SELECT v.id, v.name FROM fr_variants v JOIN fr_projects p ON p.id=v.project_id WHERE v.id=? AND p.program=?', b.variant_id, 'drive'); if (!v) throw bad('Varian tidak ditemukan');
+    const unit = str(b.unit); if (!(await q1('SELECT 1 x FROM fr_variant_units WHERE variant_id=? AND unit=?', v.id, unit))) throw bad('Satuan tidak valid');
+    const qty = num(b.qty, 'Jumlah', { gt: true }); const reason = need(b.reason, 'Alasan', 500); const deadline = dateOnly(b.deadline, 'Tenggat distribusi baru', true); if (deadline < todayStr()) throw bad('Tenggat distribusi baru tidak boleh sebelum hari ini');
+    await tx(async () => {
+      const left = stockOf(await stockMap(), v.id, unit, 'layak'); if (qty > left + 0.0005) throw bad(`Jumlah melebihi stok Layak Konsumsi (${dec(left)} ${unit})`);
+      await run('INSERT INTO fr_grade_changes(variant_id,unit,qty,reason,deadline,created_by,created_at) VALUES(?,?,?,?,?,?,?)', v.id, unit, qty, reason, deadline, req.user.id, nowStr());
+    });
+    await audit(req.user, 'UBAH', 'kondisi stok food drive', v.id, `${v.name} ${qty} ${unit}: Layak → Tidak Layak · ${reason}`, req.ip); res.status(201).json({ ok: true });
   });
   /* hapus varian / project (admin): disembunyikan, riwayat laporan tetap utuh; ditolak bila stok masih ada */
   r.delete('/fr/variants/:id', ADMIN, async (req, res) => {

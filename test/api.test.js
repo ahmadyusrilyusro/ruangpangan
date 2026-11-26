@@ -742,6 +742,7 @@ test('food rescue: pengaturan donasi, aktivitas, narasi, riwayat, hak akses', as
 });
 
 test('food drive: terima → stok → distribusi (stok tidak boleh negatif)', async () => {
+  const DBq = (sql) => require('../server/db').run(sql);
   const cfgT = (await call('GET', '/api/fr/config?kind=terima')).body; const cfgR = (await call('GET', '/api/fr/config')).body;
   const bread = cfgT.projects.find((p) => p.name === 'Bread Drive x Holland Bakery'); assert.ok(bread && cfgT.projects.every((p) => p.program === 'drive') && cfgR.projects.every((p) => p.program === 'rescue'));
   const up = async () => { const fd = new FormData(); fd.append('kind', 'foodrescue'); fd.append('file', new Blob([PNG], { type: 'image/png' }), 'f.png'); const r = await fetch(base + '/api/upload', { method: 'POST', headers: { cookie }, body: fd }); return (await r.json()).file; };
@@ -768,6 +769,14 @@ test('food drive: terima → stok → distribusi (stok tidak boleh negatif)', as
   const a2 = await ag('distribusi', bread.id); const over = await dist(a2, 60); assert.equal(over.status, 400); assert.match(over.body.error, /Stok .* tidak mencukupi/); assert.equal((await dist(a2, 41)).status, 400); // stok layak hanya 40
   assert.equal((await dist(a2, 11, 'tidak')).status, 400); const dt = await dist(a2, 4, 'tidak'); assert.equal(dt.status, 201); assert.equal((await stok('tidak')).stock, 6); assert.equal((await stok()).stock, 40); assert.equal((await call('DELETE', '/api/fr/activities/' + dt.body.id)).status, 200); const a2b = await ag('distribusi', bread.id); Object.assign(a2, a2b);
   const d = await dist(a2, 20); assert.equal(d.status, 201); assert.match(d.body.narasi, /LAPORAN FOOD DRIVE: DISTRIBUSI/); assert.match(d.body.narasi, /\*Keluasan Dampak:\*/); assert.equal((await stok()).stock, 20);
+  // Perbarui Kondisi: Layak → Tidak Layak (satu arah, tenggat baru, alasan wajib, hanya yang berwenang)
+  { const kd = (o) => call('POST', '/api/fd/kondisi', { variant_id: vid, unit: 'pcs', qty: 5, reason: 'Berjamur', deadline: '2099-01-01', ...o });
+    assert.equal((await kd({ reason: '' })).status, 400); assert.equal((await kd({ deadline: '' })).status, 400); assert.equal((await kd({ deadline: '2020-01-01' })).status, 400); assert.equal((await kd({ qty: 21 })).status, 400); // sisa layak 20
+    assert.equal((await kd({})).status, 201); assert.equal((await stok()).stock, 15); assert.equal((await stok('tidak')).stock, 15); assert.equal((await stok('tidak')).in, 10);
+    const sj = (await call('GET', '/api/fd/stok')).body; assert.equal(sj.can_grade, true); assert.equal(sj.changes.length, 1); assert.equal(sj.changes[0].reason, 'Berjamur');
+    assert.equal((await call('DELETE', '/api/fr/activities/' + t.body.id)).status, 400); // stok layak tak cukup bila terima dihapus
+    const adm = cookie; cookie = ''; await call('POST', '/api/auth/login', { username: 'regulerfr', password: 'sandi12345' }); const no = await call('POST', '/api/fd/kondisi', { variant_id: vid, unit: 'pcs', qty: 1, reason: 'x', deadline: '2099-01-01' }); assert.equal(no.status, 403); assert.equal((await call('GET', '/api/fd/stok')).body.can_grade, false); cookie = adm; // reguler biasa tidak berwenang
+    await DBq('DELETE FROM fr_grade_changes'); assert.equal((await stok()).stock, 20); }
   // Terima yang sudah terdistribusi tidak boleh dihapus; urutan pembatalan yang benar berhasil
   assert.equal((await call('DELETE', '/api/fr/activities/' + t.body.id)).status, 400);
   assert.equal((await call('DELETE', '/api/fr/activities/' + d.body.id)).status, 200); assert.equal((await stok()).stock, 40);
