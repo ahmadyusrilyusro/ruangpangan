@@ -58,5 +58,5 @@ export const event_acq = kg('event_acq', 'Acquisition & Recruitment', 'Kegiatan 
 export const event_memori = composite({ base: 'event_memori', title: 'Memori dan Perayaan', sub: 'Kegiatan kenangan dan perayaan bersama Ruang Pangan, serta galeri Bondong (Bonding, Dong).',
   tabs: [kgTab('aktivitas', 'Aktivitas', 'event_memori'), { id: 'riwayat', label: 'Riwayat', load: () => import('./kegiatan.js').then((m) => ({ default: m.riwayat('event_memori', 'Memori dan Perayaan') })) }, { id: 'bondong', label: 'Bondong', load: () => import('./bondong.js') }] });
 /* Papan IMPACTS: Peringkat (terbuka untuk anggota) dan Penilaian Innovative (I) */
-export const impacts = composite({ base: 'impacts', title: 'Papan IMPACTS', sub: 'Peringkat keaktifan anggota Ruang Pangan berdasarkan nilai IMPACTS.',
-  tabs: [{ id: 'peringkat', label: 'Peringkat', load: () => import('./impacts.js') }, { id: 'penilaian', label: 'Penilaian Innovative', load: () => import('./innovative.js') }] });
+export const impacts = composite({ base: 'impacts', title: 'Papan IMPACTS', sub: 'Peringkat keaktifan anggota Ruang Pangan berdasarkan nilai IMPACTS: individu, departemen, dan tim.',
+  tabs: [{ id: 'individu', label: 'Individu', load: () => import('./impacts.js') }, { id: 'departemen', label: 'Departemen', load: () => import('./impacts.js').then((m) => ({ default: m.departemen })) }, { id: 'tim', label: 'Tim', load: () => import('./impacts.js').then((m) => ({ default: m.tim })) }, { id: 'penilaian', label: 'Penilaian Innovative', load: () => import('./innovative.js') }] });

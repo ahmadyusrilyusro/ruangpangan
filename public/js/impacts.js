@@ -52,3 +52,27 @@ export default async function (el) {
   el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const t = e.target.closest('.imp-card[data-i]'); if (t) detail(data.rows[+t.dataset.i]); } });
   load();
 }
+
+/* Papan Departemen dan Papan Tim: rata-rata skor per anggota. Departemen: VP dihitung di departemennya, President tidak punya departemen.
+   Tim: VP dan President masuk "Tim Executive". Klik satu baris untuk melihat daftar anggotanya. */
+const grupBoard = (kind) => async (el) => {
+  let kuartal = '';
+  const load = async () => {
+    let d; try { d = await api('/impacts' + (kuartal ? '?kuartal=' + kuartal : '')); } catch (e) { el.innerHTML = `<div class="card empty"><b>Gagal memuat</b>${esc(e.message)}</div>`; return; }
+    kuartal = d.kuartal; const key = (r) => (kind === 'departemen' ? (r.posisi === 'P' ? null : r.departemen || null) : (r.posisi === 'VP' || r.posisi === 'P' ? 'Tim Executive' : r.tim || 'Tanpa tim'));
+    const g = new Map(); for (const r of d.rows) { const k = key(r); if (!k) continue; if (!g.has(k)) g.set(k, { nama: k, anggota: [] }); g.get(k).anggota.push(r); }
+    const list = [...g.values()].map((x) => { const n = x.anggota.length; const sum = (c) => x.anggota.reduce((s, r) => s + r[c], 0); const avg = {}; for (const [c] of COLS) avg[c] = sum(c) / n; return { ...x, n, avg, total: sum('total'), rata: sum('total') / n }; }).sort((a, b) => b.rata - a.rata || a.nama.localeCompare(b.nama, 'id'));
+    let rank = 0, prev = null; list.forEach((x, i) => { const v = Math.round(x.rata * 10); if (v !== prev) { rank = i + 1; prev = v; } x.rank = rank; });
+    const judul = kind === 'departemen' ? 'Departemen' : 'Tim';
+    el.innerHTML = `<div class="toolbar"><div><b>Papan ${judul}</b><div class="small muted">Peringkat memakai <b>rata-rata skor per anggota</b>. ${kind === 'departemen' ? 'Vice President dihitung di departemennya; President tidak punya departemen.' : 'Vice President dan President masuk Tim Executive.'} Klik satu baris untuk melihat anggotanya.</div></div><div class="sp"></div>
+      <div><select class="in" id="gk" aria-label="Kuartal">${d.kuartal_list.map((k) => `<option value="${k}" ${k === kuartal ? 'selected' : ''}>Kuartal ${esc(qLabel(k))}</option>`).join('')}</select></div></div>
+      ${list.length ? `<div class="card flush"><div class="table-wrap"><table class="t"><thead><tr><th>Peringkat</th><th>${judul}</th><th class="num">Anggota</th>${COLS.map(([c, n]) => `<th class="num" title="${n}">${c}</th>`).join('')}<th class="num">Rata-rata</th><th class="num">Total</th></tr></thead><tbody>${list.map((x, i) => `<tr data-g="${i}" style="cursor:pointer"><td><span class="imp-rank r${x.rank <= 3 ? x.rank : ''}">${x.rank}</span></td><td><b>${esc(x.nama)}</b></td><td class="num">${x.n}</td>${COLS.map(([c]) => `<td class="num">${f1(x.avg[c])}</td>`).join('')}<td class="num"><b>${f1(x.rata)}</b></td><td class="num">${f1(x.total)}</td></tr>`).join('')}</tbody></table></div></div>
+      <p class="small muted" style="margin-top:10px">Kolom I M P A C T S menampilkan rata-rata per anggota. Total adalah jumlah skor seluruh anggota.</p>` : `<div class="card">${empty('Belum ada data', 'Skor akan tampil setelah ada aktivitas yang dihitung.')}</div>`}`;
+    el.querySelector('#gk').onchange = (e) => { kuartal = e.target.value; load(); };
+    el.querySelector('tbody')?.addEventListener('click', (e) => { const tr = e.target.closest('[data-g]'); if (!tr) return; const x = list[+tr.dataset.g]; const an = [...x.anggota].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'id'));
+      modal(`${x.nama} · #${x.rank}`, `<div class="small muted" style="margin-bottom:8px">${x.n} anggota · rata-rata ${f1(x.rata)} · total ${f1(x.total)} · Kuartal ${esc(qLabel(d.kuartal))}</div><div class="table-wrap"><table class="t"><thead><tr><th>#</th><th>Nama</th><th>Posisi</th>${COLS.map(([c, n]) => `<th class="num" title="${n}">${c}</th>`).join('')}<th class="num">Total</th></tr></thead><tbody>${an.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.name)}</b>${r.me ? ' <span class="badge b-ok">Anda</span>' : ''}</td><td>${esc(r.posisi)}</td>${COLS.map(([c]) => `<td class="num">${f1(r[c])}</td>`).join('')}<td class="num"><b>${f1(r.total)}</b></td></tr>`).join('')}</tbody></table></div>`, { size: 'wide', footer: '<button class="btn" data-close>Tutup</button>' }); });
+  };
+  el.innerHTML = '<div class="skeleton">Memuat…</div>'; await load();
+};
+export const departemen = grupBoard('departemen');
+export const tim = grupBoard('tim');
