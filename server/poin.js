@@ -10,6 +10,8 @@ const FIB = [0, 1, 2, 3, 5, 8, 13, 21, 34, 55];
 const FIB_ALL = [...new Set(FIB.flatMap((n) => [n, -n]))].sort((a, b) => a - b);
 const FIRST = '2026-Q4'; // penilaian Aksanara dimulai Kuartal 4 2026
 const ASPEK = { I: 'Innovative', M: 'Memory', P: 'Passionate', A: 'Active', C: 'Collaborative', T: 'Thriving', S: 'Social Oriented' };
+/* perspective menurut kategori kegiatan: project (Food Sustainability & Campaign) = S, partnership (Tetamu, Kemitraan, Pendanaan) = C, event = M */
+const aspekOfGrp = (grp) => (/^sust_/.test(grp) ? 'S' : /^event_/.test(grp) ? 'M' : 'C');
 const TYPE_ASPEK = (key) => ({ S: 'Project', C: 'Partnership', M: 'Event' }[key]);
 
 /* Parameter (admin: Pengaturan › Papan IMPACTS). tipe: fib = bilangan Fibonacci (boleh negatif), pct = persen, rate = angka desimal, int = bilangan bulat */
@@ -113,7 +115,7 @@ async function desired(Pm) {
   const kgPart = await q('SELECT activity_id,name,assigned,hadir FROM kg_participants');
   for (const a of await q("SELECT a.id,a.grp,a.mode,a.act_date,a.panitia,a.jobs,a.coordinator,a.reported_by,u.member_no rep_no FROM kg_activities a LEFT JOIN users u ON u.id=a.reported_by WHERE a.status='Selesai'")) {
     const ps = kgPart.filter((p) => p.activity_id === a.id); const hadir = ps.filter((p) => p.hadir).map((p) => p.name); const cNo = no(a.coordinator); const hadirNos = new Set(hadir.map(no));
-    process({ src: 'kg', id: a.id, aspek: /^event_/.test(a.grp) ? 'M' : 'C', date: a.act_date, panitia: a.panitia, jobs: safeJson(a.jobs, {}), attended: hadir, assigned: new Set(ps.filter((p) => p.assigned).map((p) => norm(p.name))), coordNo: cNo && hadirNos.has(cNo) ? cNo : (a.rep_no && hadirNos.has(a.rep_no) ? a.rep_no : null), rupiah: 0, projek: false, mode: a.mode });
+    process({ src: 'kg', id: a.id, aspek: aspekOfGrp(a.grp), date: a.act_date, panitia: a.panitia, jobs: safeJson(a.jobs, {}), attended: hadir, assigned: new Set(ps.filter((p) => p.assigned).map((p) => norm(p.name))), coordNo: cNo && hadirNos.has(cNo) ? cNo : (a.rep_no && hadirNos.has(a.rep_no) ? a.rep_no : null), rupiah: 0, projek: false, mode: a.mode });
   }
 
   /* --- kecepatan konfirmasi (perspective P): dihitung setelah jam patokan aktivitas konfirmatif --- */
@@ -145,12 +147,12 @@ let lastSync = 0;
 async function sync(force = false) {
   if (!force && Date.now() - lastSync < 10000) return; const Pm = await params(); const want = await desired(Pm); const t = nowStr();
   await tx(async () => {
-    const have = await q("SELECT id,sumber,ref,member_no,variabel,jumlah FROM impacts_poin WHERE sumber<>'manual'"); const hk = new Map(have.map((h) => [`${h.sumber}|${h.ref}|${h.member_no}|${h.variabel}`, h]));
+    const have = await q("SELECT id,sumber,ref,member_no,variabel,jumlah,aspek FROM impacts_poin WHERE sumber<>'manual'"); const hk = new Map(have.map((h) => [`${h.sumber}|${h.ref}|${h.member_no}|${h.variabel}`, h]));
     for (const [k, h] of hk) if (!want.has(k)) await run('DELETE FROM impacts_poin WHERE id=?', h.id);
     for (const [k, w] of want) {
       const h = hk.get(k); const poin = calc(w.variabel, w.aspek, w.jumlah, Pm); const satuan = w.jumlah ? round1(poin / w.jumlah) : 0;
       if (!h) await run('INSERT INTO impacts_poin(kuartal,member_no,name,aspek,variabel,sumber,ref,jumlah,poin_satuan,poin,catatan,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING', w.kuartal, w.member_no, w.name, w.aspek, w.variabel, w.sumber, w.ref, w.jumlah, satuan, poin, w.catatan, t);
-      else if (Math.abs(h.jumlah - w.jumlah) > 1e-9) await run('UPDATE impacts_poin SET jumlah=?, poin_satuan=?, poin=? WHERE id=?', w.jumlah, satuan, poin, h.id);
+      else if (Math.abs(h.jumlah - w.jumlah) > 1e-9 || h.aspek !== w.aspek) await run('UPDATE impacts_poin SET jumlah=?, aspek=?, poin_satuan=?, poin=? WHERE id=?', w.jumlah, w.aspek, satuan, poin, h.id); // jumlah atau perspective berubah (mis. koreksi pemetaan)
     }
     await setSetting('impacts_updated_at', t);
   });
@@ -159,4 +161,4 @@ async function sync(force = false) {
 /* hitung ulang: hapus baris otomatis (satu kuartal atau semua) lalu bangun lagi dengan parameter terbaru; baris manual tetap */
 async function recompute(kuartal) { await tx(async () => { await run(kuartal ? "DELETE FROM impacts_poin WHERE sumber<>'manual' AND kuartal=?" : "DELETE FROM impacts_poin WHERE sumber<>'manual'", ...(kuartal ? [kuartal] : [])); }); await sync(true); }
 
-module.exports = { PARAMS, FIB_ALL, ASPEK, params, validate, sync, recompute, label, calc, KUARTAL_ID, FIRST, round1 };
+module.exports = { aspekOfGrp, PARAMS, FIB_ALL, ASPEK, params, validate, sync, recompute, label, calc, KUARTAL_ID, FIRST, round1 };

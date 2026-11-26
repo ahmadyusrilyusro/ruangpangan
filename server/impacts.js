@@ -73,7 +73,7 @@ module.exports = function impactsRouter() {
     const poin = new Map((await q("SELECT ref, SUM(poin) p FROM impacts_poin WHERE sumber='aktivitas' AND dibatalkan=0 GROUP BY ref")).map((x) => [x.ref, x.p])); const ex = new Set((await q('SELECT src,act_id FROM impacts_exclude')).map((x) => `${x.src}:${x.act_id}`));
     const push = (src, id, code, title, jenis, aspek, date, hadir) => { const k = `${src}:${id}`; const kuartal = PO.KUARTAL_ID(date); rows.push({ src, id, code, title, jenis, aspek, date, kuartal, hadir: hadir || 0, presensi: pres.has(k) ? pres.get(k) : null, poin: round1(poin.get(k) || 0), dihitung: !ex.has(k), periode: kuartal >= PO.FIRST }); };
     for (const g of await q("SELECT g.id,g.code,g.kind,a.id act_id,a.act_date,p.name title FROM fr_agendas g JOIN fr_activities a ON a.id=g.activity_id JOIN fr_projects p ON p.id=g.project_id WHERE g.status='Selesai'")) push('fr', g.id, g.code, g.title, TIPE_FR[g.kind] || 'Food Rescue', 'S', g.act_date, hadirFr.get(g.act_id));
-    for (const a of await q("SELECT id,code,title,grp,act_date FROM kg_activities WHERE status='Selesai'")) push('kg', a.id, a.code, a.title, GROUPS[a.grp] ? GROUPS[a.grp][0] : a.grp, /^event_/.test(a.grp) ? 'M' : 'C', a.act_date, hadirKg.get(a.id));
+    for (const a of await q("SELECT id,code,title,grp,act_date FROM kg_activities WHERE status='Selesai'")) push('kg', a.id, a.code, a.title, GROUPS[a.grp] ? GROUPS[a.grp][0] : a.grp, PO.aspekOfGrp(a.grp), a.act_date, hadirKg.get(a.id));
     const all = rows.filter((x) => !kq || x.kuartal === kq).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
     res.json({ rows: all, kuartal_list: [...new Set(rows.map((x) => x.kuartal))].sort().reverse() });
   });
