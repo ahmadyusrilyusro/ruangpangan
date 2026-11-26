@@ -47,6 +47,10 @@ const MODS = {
       T('condition', 'Kondisi', 'enum', { opts: ['Baik', 'Perlu Perbaikan', 'Rusak', 'Hilang'], def: 'Baik', req: 1 }), T('qty', 'Jumlah', 'int'), T('location', 'Lokasi penyimpanan', 'text', { max: 200 }), T('pic', 'Penanggung jawab', 'text', { max: 100 }),
       T('acquired_date', 'Tanggal perolehan', 'date'), T('source', 'Sumber perolehan', 'text', { max: 150, hint: 'mis. hibah, pembelian, pinjaman' }), T('doc_url', 'Tautan foto / dokumen (Drive)', 'url', { max: 300 }), T('notes', 'Keterangan', 'longtext', { full: 1 })],
     list: ['code', 'name', 'category', 'qty', 'condition', 'location', 'pic'], filters: [] },
+  lokasi: { table: 'locations', code: 'LOK', label: 'Mitra Lokasi', singular: 'Lokasi', write: OPS, search: ['name', 'address', 'city'], order: 'name',
+    fields: [T('name', 'Nama lokasi', 'text', { req: 1, max: 150, full: 1 }), T('city', 'Kota', 'text', { max: 80 }), T('address', 'Alamat', 'text', { max: 250, full: 1 }), T('maps_url', 'Tautan Google Maps', 'url', { max: 500, full: 1, hint: 'mis. https://maps.app.goo.gl/… Terisi otomatis di form Distribusi saat lokasi ini dipilih.' }),
+      T('status', 'Status', 'enum', { opts: ['Aktif', 'Nonaktif'], def: 'Aktif', req: 1 }), T('notes', 'Catatan', 'longtext', { full: 1 })],
+    list: ['code', 'name', 'city', 'address', 'maps_url', 'status'], filters: [{ k: 'status' }] },
   alumni: { table: 'alumni', code: 'ALM', label: 'Direktori Alumni', singular: 'Alumni', write: ['admin'], search: ['name', 'division', 'current_job', 'city', 'batch'], order: 'batch DESC, name',
     fields: [T('name', 'Nama', 'text', { req: 1, max: 120 }), T('batch', 'Angkatan', 'text', { max: 30, hint: 'mis. 2022' }), T('division', 'Divisi terakhir', 'text', { max: 100 }), T('last_position', 'Jabatan terakhir', 'text', { max: 120 }),
       T('start_year', 'Tahun bergabung', 'int'), T('end_year', 'Tahun selesai', 'int'), T('current_job', 'Pekerjaan / instansi saat ini', 'text', { max: 200 }), T('city', 'Kota', 'text', { max: 80 }),
@@ -143,6 +147,11 @@ async function seedSaivara() {
 }
 onInit(async () => {
   await initTables();
+  await tx(async () => { // lokasi awal Mitra Lokasi (idempoten; penanda dicek di dalam tx)
+    if ((await getSettings()).seed_lokasi === '1') return; const ts = nowStr();
+    await run('INSERT INTO locations(code,name,city,maps_url,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?)', await nextCode('LOK'), 'Kesekretariatan Ruang Pangan', 'Bandar Lampung', 'https://maps.app.goo.gl/if1Qu97JmKmfK1JD9', 'Aktif', ts, ts);
+    await setSetting('seed_lokasi', '1');
+  });
   /* dua agenda contoh (sekali): satu project dan satu event, agar halaman Agenda dan Homepage langsung terisi */
   if (process.env.SEED_SAMPLE_AGENDA !== '0' && (await getSettings()).seed_agenda !== '1') {
     const ts = nowStr();
