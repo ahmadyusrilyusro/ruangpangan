@@ -11,13 +11,15 @@ const FIB_ALL = [...new Set(FIB.flatMap((n) => [n, -n]))].sort((a, b) => a - b);
 const FIRST = '2026-Q4'; // penilaian Aksanara dimulai Kuartal 4 2026
 const ASPEK = { I: 'Innovative', M: 'Memory', P: 'Passionate', A: 'Active', C: 'Collaborative', T: 'Thriving', S: 'Social Oriented' };
 /* perspective menurut kategori kegiatan: project (Food Sustainability & Campaign) = S, partnership (Tetamu, Kemitraan, Pendanaan) = C, event = M */
+const TYPE_VARS = ['hadir', 'tidak_hadir', 'tidak_hadir_tanpa_konf', 'tidak_hadir_konf', 'konf_tidak_datang'];
 const aspekOfGrp = (grp) => (/^sust_/.test(grp) ? 'S' : /^event_/.test(grp) ? 'M' : 'C');
 const TYPE_ASPEK = (key) => ({ S: 'Project', C: 'Partnership', M: 'Event' }[key]);
 
 /* Parameter (admin: Pengaturan › Papan IMPACTS). tipe: fib = bilangan Fibonacci (boleh negatif), pct = persen, rate = angka desimal, int = bilangan bulat */
 const P = (key, aspek, label, unit, def, tipe = 'fib') => ({ key, aspek, label, unit, def, tipe });
 const PARAMS = [
-  ...['S', 'C', 'M'].flatMap((a) => [P(`hadir_${a}`, a, `Hadir di aktivitas ${TYPE_ASPEK(a).toLowerCase()} (menurut laporan)`, 'per aktivitas', 8), P(`tidak_hadir_${a}`, a, `Tidak hadir: ditugaskan langsung, atau seluruh anggota pada penugasan konfirmatif (${TYPE_ASPEK(a).toLowerCase()})`, 'per kejadian', -5), P(`konf_tidak_datang_${a}`, a, `Konfirmasi hadir tapi tidak datang (${TYPE_ASPEK(a).toLowerCase()})`, 'per kejadian', -5)]),
+  ...['S', 'C', 'M'].flatMap((a) => { const j = TYPE_ASPEK(a).toLowerCase(); return [P(`hadir_${a}`, a, `Hadir di aktivitas ${j} (menurut laporan)`, 'per aktivitas', 8), P(`tidak_hadir_${a}`, a, `Penugasan langsung: ditugaskan tapi tidak hadir (${j})`, 'per kejadian', -5),
+    P(`tidak_hadir_tanpa_konf_${a}`, a, `Penugasan konfirmatif: tidak hadir tanpa konfirmasi (${j})`, 'per kejadian', -5), P(`tidak_hadir_konf_${a}`, a, `Penugasan konfirmatif: tidak hadir dengan konfirmasi di Rangkulan (${j})`, 'per kejadian', -3), P(`konf_tidak_datang_${a}`, a, `Konfirmasi hadir tapi tidak datang (${j}), tambahan`, 'per kejadian', -5)]; }),
   P('dampak_per_100rb', 'S', 'Dampak rupiah dari project yang diikuti', 'poin per Rp100.000', 1, 'rate'), P('dampak_maks', 'S', 'Batas poin dampak rupiah', 'maksimal per aktivitas', 13),
   P('bondong', 'M', 'Hadir Bondong (terverifikasi)', 'per Bondong', 3), P('ucapan', 'M', 'Ucapan ulang tahun atau perayaan', 'per ucapan', 1),
   P('koordinator_lunik', 'T', 'Koordinator kepanitiaan Lunik', 'per aktivitas', 3), P('koordinator_balak', 'T', 'Koordinator kepanitiaan Balak', 'per aktivitas', 13),
@@ -61,13 +63,13 @@ const inScope = (k) => k >= FIRST;
 const round1 = (x) => Math.round(x * 10) / 10;
 function calc(variabel, aspek, jumlah, Pm) {
   if (variabel === 'dampak') return round1(Math.min(jumlah * Pm.dampak_per_100rb, Pm.dampak_maks));
-  const key = ['hadir', 'tidak_hadir', 'konf_tidak_datang'].includes(variabel) ? `${variabel}_${aspek}` : variabel;
+  const key = TYPE_VARS.includes(variabel) ? `${variabel}_${aspek}` : variabel;
   return round1((Pm[key] ?? 0) * jumlah);
 }
 const label = (variabel, aspek) => {
   if (variabel === 'dampak') return PKEY.get('dampak_per_100rb').label;
   if (variabel === 'koreksi') return 'Koreksi admin';
-  const p = PKEY.get(['hadir', 'tidak_hadir', 'konf_tidak_datang'].includes(variabel) ? `${variabel}_${aspek}` : variabel); return p ? p.label : variabel;
+  const p = PKEY.get(TYPE_VARS.includes(variabel) ? `${variabel}_${aspek}` : variabel); return p ? p.label : variabel;
 };
 const norm = (n) => String(n || '').toLowerCase().replace(/\s+/g, ' ').trim();
 const JOB_VAR = { 'Sekretaris dan Bendahara': 'tugas_sekretaris_bendahara', 'Moderator dan Acara': 'tugas_moderator_acara', 'Relasi dan Kerjasama': 'tugas_relasi_kerjasama', Perlengkapan: 'tugas_perlengkapan', 'Desain dan Dokumentasi': 'tugas_desain_dokumentasi' };
@@ -88,6 +90,7 @@ async function desired(Pm) {
 
   /* --- aktivitas yang sudah dilaporkan dan punya sesi presensi --- */
   const sesi = await q('SELECT id,src,act_id FROM presensi_sesi'); const presRows = await q('SELECT sesi_id,user_id,status FROM presensi_aktivitas');
+  const legacy = new Set((await q("SELECT ref,member_no FROM impacts_poin WHERE sumber='aktivitas' AND variabel='tidak_hadir'")).map((x) => `${x.ref}|${x.member_no}`)); // baris tidak_hadir yang sudah tercatat tetap dipertahankan
   const excl = new Set((await q('SELECT src,act_id FROM impacts_exclude')).map((x) => `${x.src}:${x.act_id}`)); const presOf = new Map(); for (const s of sesi) { const m = new Map(); for (const p of presRows) if (p.sesi_id === s.id && userNo.get(p.user_id)) m.set(userNo.get(p.user_id), p.status); presOf.set(`${s.src}:${s.act_id}`, m); }
   const confs = await q('SELECT src,agenda_id,name,answer FROM ag_responses ORDER BY COALESCE(first_answered_at, answered_at), id'); const confOf = new Map();
   for (const c of confs) { const k = `${c.src}:${c.agenda_id}`; if (!confOf.has(k)) confOf.set(k, []); confOf.get(k).push(c); }
@@ -100,8 +103,11 @@ async function desired(Pm) {
       if (projek && rupiah > 0) add({ kuartal, member_no: m, aspek: 'S', variabel: 'dampak', sumber: 'aktivitas', ref, jumlah: rupiah / 100000, name: n });
       if (pres) { if (pres.has(m)) add({ kuartal, member_no: m, aspek: 'P', variabel: pres.get(m) === 'Tepat Waktu' ? 'tepat_waktu' : 'terlambat', sumber: 'aktivitas', ref, name: n }); else add({ kuartal, member_no: m, aspek: 'P', variabel: 'tidak_presensi', sumber: 'aktivitas', ref, name: n }); } // skor presensi hanya bila aktivitas punya sesi presensi
     }
-    if (mode === 'konfirmatif') for (const m of aksanara) if (!attNos.has(m.member_no)) add({ kuartal, member_no: m.member_no, aspek, variabel: 'tidak_hadir', sumber: 'aktivitas', ref, name: m.name }); // penugasan konfirmatif: seluruh anggota diharapkan hadir
-    for (const n of assigned) { const m = no(n) ; if (m && !attNos.has(m)) add({ kuartal, member_no: m, aspek, variabel: 'tidak_hadir', sumber: 'aktivitas', ref, name: n }); }
+    const resp = new Map(); for (const c of confOf.get(ref) || []) { const m = no(c.name); if (m) resp.set(m, c.answer); }
+    if (mode === 'konfirmatif') for (const m of aksanara) if (!attNos.has(m.member_no)) { // penugasan konfirmatif: seluruh anggota diharapkan hadir
+      const lama = legacy.has(`${ref}|${m.member_no}`); const v = lama ? 'tidak_hadir' : resp.has(m.member_no) ? 'tidak_hadir_konf' : 'tidak_hadir_tanpa_konf'; // baris lama tetap (poin dikunci)
+      add({ kuartal, member_no: m.member_no, aspek, variabel: v, sumber: 'aktivitas', ref, name: m.name }); }
+    if (mode !== 'konfirmatif') for (const n of assigned) { const m = no(n) ; if (m && !attNos.has(m)) add({ kuartal, member_no: m, aspek, variabel: 'tidak_hadir', sumber: 'aktivitas', ref, name: n }); }
     for (const c of confOf.get(ref) || []) if (c.answer === 'Hadir') { const m = no(c.name); if (m && !attNos.has(m)) add({ kuartal, member_no: m, aspek, variabel: 'konf_tidak_datang', sumber: 'aktivitas', ref, name: c.name }); }
     /* kepanitiaan (perspective T): menurut laporan */
     if (coordNo) add({ kuartal, member_no: coordNo, aspek: 'T', variabel: panitia === 'Balak' ? 'koordinator_balak' : 'koordinator_lunik', sumber: 'aktivitas', ref });

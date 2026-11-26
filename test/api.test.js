@@ -843,7 +843,7 @@ test('Papan IMPACTS: buku poin dari laporan dan presensi, parameter Fibonacci, h
   const ra = row(b0, a), rb = row(b0, b), rc = row(b0, c), rd = row(b0, d);
   assert.equal(rin(ra, /Hadir di aktivitas partnership/).subtotal, 8); assert.equal(rin(ra, /Presensi tepat waktu/).subtotal, 3); assert.equal(rin(ra, /Koordinator kepanitiaan Lunik/).subtotal, 3); assert.equal(ra.T, 3);
   assert.equal(rin(rb, /Hadir di aktivitas partnership/).subtotal, 8); assert.equal(rin(rb, /Presensi terlambat/).subtotal, -2);
-  assert.equal(rin(rc, /Tidak hadir: ditugaskan/).subtotal, -5); assert.ok(!rin(rc, /Hadir di aktivitas/));
+  assert.equal(rin(rc, /ditugaskan tapi tidak hadir/i).subtotal, -5); assert.ok(!rin(rc, /Hadir di aktivitas/));
   assert.equal(rin(rd, /Terlapor hadir tetapi tidak presensi/).subtotal, -5); assert.equal(rin(rd, /Hadir di aktivitas partnership/).subtotal, 8, 'dinilai menurut laporan walau tidak presensi'); assert.equal(ra.A, 0, 'Task belum ada: skor A = 0');
   assert.equal(ra.I, 15, 'belum dinilai: 3 per variabel × 5');
   // aktivitas tanpa sesi presensi tetap dinilai menurut laporan; presensi hanya memengaruhi skor presensi
@@ -861,8 +861,14 @@ test('Papan IMPACTS: buku poin dari laporan dan presensi, parameter Fibonacci, h
   // penugasan konfirmatif: seluruh anggota diharapkan hadir; yang tidak hadir kena minus (yang menjawab Hadir tetapi tidak datang: minus tambahan)
   const e = org[4]; const mk3 = await call('POST', '/api/kg/agendas', { grp: 'event_internal', mode: 'konfirmatif', title: 'Event Konfirmatif Uji', act_date: '2026-11-22', start_time: '09:00', coordinator: a.name, members: [] }); assert.equal(mk3.status, 201);
   await DB.run("INSERT INTO ag_responses(src,agenda_id,name,answer,note,answered_at,first_answered_at) VALUES('kg',?,?,'Hadir','','2026-11-20T08:00:00','2026-11-20T08:00:00')", mk3.body.id, c.name);
+  await DB.run("INSERT INTO ag_responses(src,agenda_id,name,answer,note,answered_at,first_answered_at) VALUES('kg',?,?,'Tidak hadir','sakit','2026-11-20T08:30:00','2026-11-20T08:30:00')", mk3.body.id, org[5].name);
   assert.equal((await call('POST', `/api/kg/agendas/${mk3.body.id}/report`, { hadir: [a.name, b.name], note: 'Uji', photos: [], confirm_joined: true })).status, 201); await force();
-  const r3 = await board(); assert.equal(rin(row(r3, e), /Tidak hadir: ditugaskan/).subtotal, -5, 'tidak konfirmasi dan tidak hadir: minus (seluruh anggota diharapkan hadir)'); assert.equal(rin(row(r3, c), /Konfirmasi hadir tapi tidak datang/).subtotal, -5); assert.ok(rin(row(r3, c), /Tidak hadir: ditugaskan/).subtotal <= -5);
+  const r3 = await board(); assert.equal(rin(row(r3, e), /tidak hadir tanpa konfirmasi/i).subtotal, -5, 'tidak konfirmasi dan tidak hadir');
+  assert.equal(rin(row(r3, c), /tidak hadir dengan konfirmasi/i).subtotal, -3, 'sudah konfirmasi di Rangkulan'); assert.equal(rin(row(r3, c), /Konfirmasi hadir tapi tidak datang/).subtotal, -5, 'menjawab Hadir tetapi tidak datang: -3 + -5');
+  assert.equal(rin(row(r3, org[5]), /tidak hadir dengan konfirmasi/i).subtotal, -3, 'menjawab Tidak hadir lalu tidak hadir'); assert.ok(!rin(row(r3, b), /tidak hadir (tanpa|dengan) konfirmasi/i), 'yang hadir tidak kena minus');
+  // baris lama (variabel tidak_hadir) tetap dipertahankan (poin dikunci)
+  await DB.run("UPDATE impacts_poin SET variabel='tidak_hadir', poin=-5 WHERE ref=? AND member_no=? AND variabel='tidak_hadir_tanpa_konf'", 'kg:' + mk3.body.id, e.member_no); await require('../server/poin').sync(true);
+  assert.equal((await DB.q("SELECT variabel FROM impacts_poin WHERE ref=? AND member_no=? AND aspek='M'", 'kg:' + mk3.body.id, e.member_no)).map((x) => x.variabel).join(), 'tidak_hadir', 'baris lama tidak diubah menjadi variabel baru');
   // pemetaan perspective: Food Creative Campaign (Food Sustainability & Campaign) = project = S; Kemitraan = partnership = C; Event = M
   const mk4 = await call('POST', '/api/kg/agendas', { grp: 'sust_creative', title: 'Goes to School Uji', act_date: '2026-11-23', start_time: '09:00', coordinator: a.name, members: [] }); assert.equal(mk4.status, 201);
   assert.equal((await call('POST', `/api/kg/agendas/${mk4.body.id}/report`, { hadir: [a.name], note: 'Uji', photos: [], confirm_joined: true })).status, 201); await force();
