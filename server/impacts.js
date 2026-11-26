@@ -37,7 +37,7 @@ async function board(kuartal, user) {
 }
 
 const { GROUPS } = require('./kegiatan');
-const TIPE_FR = { rescue: 'Food Rescue', terima: 'Food Drive – Terima', distribusi: 'Food Drive – Distribusi' };
+const TIPE_FR = { rescue: 'Food Rescue', terima: 'Food Drive – Terima dan Pilah', distribusi: 'Food Drive – Distribusi' };
 
 module.exports = function impactsRouter() {
   const r = express.Router();

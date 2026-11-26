@@ -66,7 +66,7 @@ async function actInfo(src, id) {
     ? await q1('SELECT id,code,grp,title,act_date,start_time,coordinator,status FROM kg_activities WHERE id=?', id)
     : await q1('SELECT g.id,g.code,g.kind,g.agenda_date act_date,g.start_time,g.coordinator,g.status,p.name title FROM fr_agendas g JOIN fr_projects p ON p.id=g.project_id WHERE g.id=?', id);
   if (!a) throw new HttpError(404, 'Aktivitas tidak ditemukan');
-  const KIND = { rescue: 'Food Rescue', terima: 'Food Drive – Terima', distribusi: 'Food Drive – Distribusi' };
+  const KIND = { rescue: 'Food Rescue', terima: 'Food Drive – Terima dan Pilah', distribusi: 'Food Drive – Distribusi' };
   return { src, id: a.id, code: a.code, title: a.title, date: a.act_date, start: a.start_time || null, coordinator: a.coordinator, status: a.status, label: src === 'kg' ? GROUPS[a.grp]?.[0] || 'Kegiatan' : KIND[a.kind] || 'Food Rescue' };
 }
 /* pemegang QR: koordinator, Vice President department koordinator (cadangan), admin, dan nama tambahan yang ditetapkan admin per aktivitas */
