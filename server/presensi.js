@@ -141,8 +141,8 @@ module.exports = function presensiRouter({ ADMIN, idem }) {
     const ok = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || ''); const from = ok(req.query.from) ? req.query.from : addDays(todayStr(), -30), to = ok(req.query.to) ? req.query.to : todayStr();
     const like = req.query.q ? '%' + String(req.query.q).replace(/[\\%_]/g, (m) => '\\' + m) + '%' : null;
     const sk = await q(`SELECT code,tgl,jam,name,member_no,tujuan FROM presensi_sekret WHERE tgl>=? AND tgl<=? ${like ? "AND (name LIKE ? ESCAPE '\\' OR tujuan LIKE ? ESCAPE '\\')" : ''} ORDER BY tgl DESC, jam DESC LIMIT 500`, from, to, ...(like ? [like, like] : []));
-    const ak = await q(`SELECT a.name,a.member_no,a.scan_at,a.status,s.title,s.act_date,s.act_code FROM presensi_aktivitas a JOIN presensi_sesi s ON s.id=a.sesi_id WHERE s.act_date>=? AND s.act_date<=? ${like ? "AND (a.name LIKE ? ESCAPE '\\' OR s.title LIKE ? ESCAPE '\\')" : ''} ORDER BY s.act_date DESC, a.scan_at DESC LIMIT 500`, from, to, ...(like ? [like, like] : []));
-    const grp = new Map(); for (const x of ak) { const k = x.act_code + '|' + x.act_date + '|' + x.title; if (!grp.has(k)) grp.set(k, { title: x.title, act_date: x.act_date, act_code: x.act_code, orang: [] }); grp.get(k).orang.push({ name: x.name, member_no: x.member_no, scan_at: x.scan_at, status: x.status }); } // satu baris per aktivitas
+    const ak = await q(`SELECT a.name,a.member_no,a.scan_at,a.status,a.via,s.src,s.act_id,s.title,s.act_date,s.act_code FROM presensi_aktivitas a JOIN presensi_sesi s ON s.id=a.sesi_id WHERE s.act_date>=? AND s.act_date<=? ${like ? "AND (a.name LIKE ? ESCAPE '\\' OR s.title LIKE ? ESCAPE '\\')" : ''} ORDER BY s.act_date DESC, a.scan_at DESC LIMIT 500`, from, to, ...(like ? [like, like] : []));
+    const grp = new Map(); for (const x of ak) { const k = x.act_code + '|' + x.act_date + '|' + x.title; if (!grp.has(k)) grp.set(k, { src: x.src, act_id: x.act_id, title: x.title, act_date: x.act_date, act_code: x.act_code, orang: [] }); grp.get(k).orang.push({ name: x.name, member_no: x.member_no, scan_at: x.scan_at, status: x.status, via: x.via }); } // satu baris per aktivitas
     res.json({ from, to, sekret: sk, aktivitas: [...grp.values()].map((g) => ({ ...g, hadir: g.orang.length })) });
   });
 
@@ -216,6 +216,40 @@ module.exports = function presensiRouter({ ADMIN, idem }) {
   r.post('/presensi/scan', async (req, res) => {
     const s = await readToken(req.body.token); if (s.status !== 'Buka') throw bad('Presensi untuk aktivitas ini sudah ditutup');
     res.json(await record(req, res, s, 'qr'));
+  });
+
+  /* ===== Admin: koreksi presensi aktivitas (ubah status, tambah, hapus). Alasan wajib dan tercatat di jejak audit; poin IMPACTS ikut berubah. ===== */
+  const alasanOf = (req) => { const a = str(req.body.alasan, 300); if (!a) throw bad('Alasan koreksi wajib diisi'); return a; };
+  const statusOf = (v) => { if (!['Tepat Waktu', 'Terlambat'].includes(v)) throw bad('Status harus Tepat Waktu atau Terlambat'); return v; };
+  r.get('/presensi/admin/koreksi/:src/:id', ADMIN, async (req, res) => {
+    const act = await actInfo(req.params.src, req.params.id); const s = await sesiOf(act.src, act.id);
+    const rows = s ? await q('SELECT id,name,member_no,scan_at,status,via FROM presensi_aktivitas WHERE sesi_id=? ORDER BY scan_at,id', s.id) : [];
+    const done = new Set(rows.map((x) => x.member_no)); const anggota = []; const seen = new Set();
+    for (const m of await q("SELECT o.name,o.member_no FROM org_members o JOIN users u ON u.member_no=o.member_no AND u.active=1 WHERE o.org='Ruang Pangan' AND o.period LIKE 'Aksanara%' AND o.status='Aktif' ORDER BY o.sort_no,o.id")) if (!seen.has(m.member_no)) { seen.add(m.member_no); if (!done.has(m.member_no)) anggota.push(m); }
+    res.json({ act, sesi: s ? { patokan: s.patokan.slice(11, 16), status: s.status } : null, rows: rows.map((x) => ({ id: x.id, name: x.name, member_no: x.member_no, jam: x.scan_at.slice(11, 16), status: x.status, via: x.via })), anggota });
+  });
+  r.post('/presensi/admin/koreksi/:src/:id', ADMIN, async (req, res) => {
+    const act = await actInfo(req.params.src, req.params.id); const status = statusOf(str(req.body.status)); const alasan = alasanOf(req);
+    if (!act.start || !TIME_RE.test(act.start)) throw bad('Jam patokan aktivitas belum diisi (Ubah aktivitas dulu)');
+    const u = await q1("SELECT u.id,o.name FROM users u JOIN org_members o ON o.member_no=u.member_no WHERE u.active=1 AND u.member_no=? AND o.org='Ruang Pangan' AND o.period LIKE 'Aksanara%' LIMIT 1", str(req.body.member_no)); if (!u) throw bad('Pilih anggota Ruang Pangan yang memiliki akun');
+    const patokan = `${act.date}T${act.start}:00`; const [h, m] = act.start.split(':').map(Number); const plus = h * 60 + m + 1 > 1439 ? 1439 : h * 60 + m + 1; const scan = status === 'Tepat Waktu' ? patokan : `${act.date}T${String(Math.floor(plus / 60)).padStart(2, '0')}:${String(plus % 60).padStart(2, '0')}:00`;
+    const out = await tx(async () => {
+      let s = await sesiOf(act.src, act.id); const t = nowStr();
+      if (!s) { await run('INSERT INTO presensi_sesi(code,src,act_id,act_code,title,act_date,patokan,secret,status,opened_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', await nextCode('PSA', act.date.slice(0, 4)), act.src, act.id, act.code, act.title, act.date, patokan, crypto.randomBytes(24).toString('hex'), 'Tutup', req.user.id, t, t); s = await sesiOf(act.src, act.id); }
+      if (await q1('SELECT 1 x FROM presensi_aktivitas WHERE sesi_id=? AND user_id=?', s.id, u.id)) throw bad('Anggota ini sudah tercatat presensi pada aktivitas ini');
+      await run("INSERT INTO presensi_aktivitas(sesi_id,user_id,member_no,name,scan_at,status,via) VALUES(?,?,?,?,?,?,'admin')", s.id, u.id, str(req.body.member_no), u.name, scan, status); return s;
+    });
+    await audit(req.user, 'PRESENSI_TAMBAH_ADMIN', 'presensi', out.code, `${act.title} · ${u.name} · ${status} · ${alasan}`, req.ip); await require('./poin').sync(true); res.status(201).json({ ok: true });
+  });
+  r.put('/presensi/admin/koreksi/:src/:id/:rowId', ADMIN, async (req, res) => {
+    const act = await actInfo(req.params.src, req.params.id); const s = await sesiOf(act.src, act.id); const status = statusOf(str(req.body.status)); const alasan = alasanOf(req);
+    const row = s && await q1('SELECT id,name,status FROM presensi_aktivitas WHERE id=? AND sesi_id=?', req.params.rowId, s.id); if (!row) throw new HttpError(404, 'Presensi tidak ditemukan');
+    await run('UPDATE presensi_aktivitas SET status=? WHERE id=?', status, row.id); await audit(req.user, 'PRESENSI_UBAH_ADMIN', 'presensi', s.code, `${act.title} · ${row.name} · ${row.status} → ${status} · ${alasan}`, req.ip); await require('./poin').sync(true); res.json({ ok: true });
+  });
+  r.delete('/presensi/admin/koreksi/:src/:id/:rowId', ADMIN, async (req, res) => {
+    const act = await actInfo(req.params.src, req.params.id); const s = await sesiOf(act.src, act.id); const alasan = alasanOf(req);
+    const row = s && await q1('SELECT id,name FROM presensi_aktivitas WHERE id=? AND sesi_id=?', req.params.rowId, s.id); if (!row) throw new HttpError(404, 'Presensi tidak ditemukan');
+    await run('DELETE FROM presensi_aktivitas WHERE id=?', row.id); await audit(req.user, 'PRESENSI_HAPUS_ADMIN', 'presensi', s.code, `${act.title} · ${row.name} · ${alasan}`, req.ip); await require('./poin').sync(true); res.json({ ok: true });
   });
 
   /* ===== Admin: lokasi sekret, pemegang QR tambahan, perangkat ===== */

@@ -1,4 +1,4 @@
-import { esc, icon, fmtDate, empty, field, modal, toast, busy, can, uuid, state } from './core.js';
+import { esc, icon, fmtDate, empty, field, modal, toast, busy, can, uuid, state, confirmBox, opts } from './core.js';
 import { multiPick } from './foodrescue.js';
 
 /* Presensi: Kesekretariatan (GPS + geser-tahan) dan Aktivitas (QR berganti 8 detik, pindai dengan kamera).
@@ -217,6 +217,25 @@ export async function riwayat(el) {
   let tm; el.querySelector('#rq').oninput = (e) => { st.q = e.target.value.trim(); clearTimeout(tm); tm = setTimeout(load, 300); };
   el.querySelector('#rf').onchange = (e) => { st.from = e.target.value; load(); }; el.querySelector('#rt').onchange = (e) => { st.to = e.target.value; load(); };
   el.querySelector('#rb').addEventListener('click', (e) => { const r = e.target.closest('[data-i]'); const x = r && acts[+r.dataset.i]; if (!x) return;
-    modal(x.title, `<p class="small muted" style="margin:0 0 10px">${fmtDate(x.act_date)} · ${esc(x.act_code || '')} · ${x.hadir} orang hadir</p><div class="table-wrap"><table class="t"><thead><tr><th>Nama</th><th>Jam</th><th>Status</th></tr></thead><tbody>${x.orang.map((o) => `<tr><td>${esc(o.name)}</td><td>${t(o.scan_at)}</td><td>${esc(o.status || '')}</td></tr>`).join('')}</tbody></table></div>`, { size: 'wide', footer: '<button class="btn" data-close>Tutup</button>' }); });
+    modal(x.title, `<p class="small muted" style="margin:0 0 10px">${fmtDate(x.act_date)} · ${esc(x.act_code || '')} · ${x.hadir} orang hadir</p><div class="table-wrap"><table class="t"><thead><tr><th>Nama</th><th>Jam</th><th>Status</th></tr></thead><tbody>${x.orang.map((o) => `<tr><td>${esc(o.name)}</td><td>${t(o.scan_at)}</td><td>${esc(o.status || '')}</td></tr>`).join('')}</tbody></table></div>`, { size: 'wide', footer: `${can('admin') && x.src ? '<button class="btn ghost" id="rk">Kelola presensi</button>' : ''}<span style="flex:1"></span><button class="btn" data-close>Tutup</button>` }).el.querySelector('#rk')?.addEventListener('click', () => kelolaPresensi(x.src, x.act_id, load)); });
   await load();
+}
+
+/* Admin: koreksi presensi aktivitas (ubah status, tambah anggota, hapus). Alasan wajib; jam tercatat otomatis (Tepat Waktu = jam patokan, Terlambat = jam patokan + 1 menit). */
+export async function kelolaPresensi(src, id, onDone) {
+  const m = modal('Kelola Presensi Aktivitas', '<div class="skeleton">Memuat…</div>', { size: 'wide', onClose: () => onDone?.() });
+  const draw = async () => {
+    let d; try { d = await papi(`/admin/koreksi/${src}/${id}`); } catch (e) { m.body.innerHTML = `<div class="alert err">${esc(e.message)}</div>`; return; }
+    const ST = ['Tepat Waktu', 'Terlambat'];
+    m.body.innerHTML = `<div class="small muted" style="margin-bottom:8px"><b>${esc(d.act.title)}</b> · ${esc(d.act.code)} · ${fmtDate(d.act.date)} · jam patokan ${esc(d.act.start || '–')}${d.sesi ? '' : ' · belum ada sesi presensi (dibuat otomatis saat menambah)'}</div>
+      ${d.rows.length ? `<div class="table-wrap"><table class="t"><thead><tr><th>Nama</th><th>Jam</th><th>Status</th><th></th></tr></thead><tbody>${d.rows.map((x) => `<tr><td>${esc(x.name)}${x.via === 'admin' ? ' <span class="badge b-gray">oleh admin</span>' : ''}</td><td>${esc(x.jam)}</td><td><select class="in" data-st="${x.id}" style="width:auto">${opts(ST, x.status)}</select></td><td><button class="ib" data-del="${x.id}" aria-label="Hapus presensi" title="Hapus presensi">${icon('x')}</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Belum ada presensi tercatat.</p>'}
+      <h3 style="font-size:14px;margin:16px 0 8px">Tambah presensi</h3><div class="alert err" id="ke" hidden></div>
+      <div class="fgrid">${field('Anggota', `<select class="in" id="ka"><option value="">Pilih anggota…</option>${d.anggota.map((a) => `<option value="${esc(a.member_no)}">${esc(a.name)}</option>`).join('')}</select>`)}${field('Status', `<select class="in" id="ks">${opts(ST, 'Tepat Waktu')}</select>`)}${field('Alasan', '<input class="in" id="kr" maxlength="300" placeholder="mis. aktivitas dicatat backdate, tidak sempat scan">', { cls: 'full', req: 1 })}</div>
+      <div style="margin-top:10px"><button class="btn" id="kb" ${d.act.start ? '' : 'disabled'}>Tambah Presensi</button>${d.act.start ? '' : ' <span class="small muted">Jam patokan aktivitas belum diisi.</span>'}</div>`;
+    const reload = () => { toast('Presensi dikoreksi'); draw(); };
+    m.body.querySelectorAll('[data-st]').forEach((sel) => { const old = sel.value; sel.onchange = async () => { const why = await confirmBox({ title: 'Ubah status presensi?', message: `Status menjadi <b>${esc(sel.value)}</b>.`, confirmText: 'Ubah', reasonLabel: 'Alasan koreksi' }); if (!why) { sel.value = old; return; } try { await papi(`/admin/koreksi/${src}/${id}/${sel.dataset.st}`, { method: 'PUT', body: { status: sel.value, alasan: why } }); reload(); } catch (e) { toast(e.message, 'error'); sel.value = old; } }; });
+    m.body.querySelectorAll('[data-del]').forEach((b) => { b.onclick = async () => { const why = await confirmBox({ title: 'Hapus presensi?', message: 'Presensi anggota ini dihapus dari aktivitas.', confirmText: 'Hapus', danger: true, reasonLabel: 'Alasan koreksi' }); if (!why) return; try { await papi(`/admin/koreksi/${src}/${id}/${b.dataset.del}`, { method: 'DELETE', body: { alasan: why } }); reload(); } catch (e) { toast(e.message, 'error'); } }; });
+    m.body.querySelector('#kb').onclick = (e) => busy(e.target, async () => { const er = m.body.querySelector('#ke'); er.hidden = true; try { await papi(`/admin/koreksi/${src}/${id}`, { method: 'POST', body: { member_no: m.body.querySelector('#ka').value, status: m.body.querySelector('#ks').value, alasan: m.body.querySelector('#kr').value } }); reload(); } catch (x) { er.hidden = false; er.textContent = x.message; } });
+  };
+  draw();
 }
