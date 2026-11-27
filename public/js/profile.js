@@ -45,7 +45,7 @@ const SECTIONS_DONE = (v) => [
   ['Nama panggilan', !!v.i.nama_panggilan], ['Jenis kelamin', !!v.i.jenis_kelamin], ['Agama', !!v.i.agama], ['Tempat lahir', !!v.i.tempat_lahir], ['Tanggal lahir', !!v.i.tanggal_lahir], ['WhatsApp', !!v.i.whatsapp], ['Kepengurusan awal', !!v.i.kepengurusan_awal], ['Kepengurusan aktif', !!v.i.kepengurusan_aktif],
   ['Organisasi lain', v.orgAda === 'tidak' || (v.orgAda === 'ya' && v.orgs.length > 0 && v.orgs.every((o) => !!(o.nama && o.posisi && o.mulai && (o.masih || o.selesai))))],
   ['Peran di setiap kepengurusan', v.kneed.length > 0 && v.kneed.every((n) => { const e = v.k.find((x) => x.nama === n) || {}; const lama = ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara'].includes(n); const needTeam = e.organisasi === 'Ruang Pangan' && !!e.department && !!e.posisi && !(lama ? ['Department Head', 'Vice Department Head'].includes(e.posisi) : e.posisi === 'Vice President') && e.department !== 'Executive'; return !!(e.organisasi && e.department && e.posisi && (e.team || !needTeam)); })],
-  ['Pendidikan', v.e.length > 0 && v.e.every((x) => !!(x.mulai && (x.saat_ini || x.selesai)) && (x.jenjang === 'SMA' ? !!(x.nama_sma && x.kec) : !!(x.jenjang && x.universitas && x.fakultas && x.jurusan && x.prodi)))],
+  ['Pendidikan', v.e.length > 0 && v.e.every((x) => !!(x.mulai && (x.saat_ini || x.selesai)) && (x.jenjang === 'SMA' ? !!(x.nama_sma && x.kec) : !!(x.jenjang && x.universitas && x.fakultas && (x.fakultas !== 'Lainnya' || x.fakultas_lain) && x.jurusan && x.prodi)))],
   ['Alamat KTP', !!(v.ktp.kel && v.ktp.alamat)], ['Alamat domisili', !!(v.same ? v.ktp.kel && v.ktp.alamat : v.dom.kel && v.dom.alamat)],
   ['Email', !!v.s.email], ['LinkedIn', !!v.s.linkedin], ['Instagram', !!v.s.instagram],
   ['Kontak darurat', !!(v.em.nama && v.em.hubungan && v.em.whatsapp)], ['Hobi', v.hobi.length > 0], ['Kendaraan pribadi', !!v.it.kendaraan],['Karir impian', !!v.it.karir], ['Kalimat motivasi', !!v.it.motivasi],
@@ -147,11 +147,13 @@ export default async function (el, { tab } = {}) {
   const ymSel = (cls, v, list = YEARS) => { const [y, m] = (v || '').split('-'); return `<div class="ymrow"><select class="in" data-f="${cls}-m">${monthOpts(m)}</select><select class="in" data-f="${cls}-y">${yearOpts(y, list)}</select></div>`; };
   /* riwayat pendidikan: daftar entri, tombol + untuk menambah */
   const eduBox = form.querySelector('#pf-edus');
+  /* daftar fakultas mengikuti kampus; isian tersimpan selalu tetap muncul; "Lainnya" selalu tersedia */
+  const facOf = (u, cur) => { const l = (O.fakultas_univ && O.fakultas_univ[u]) || O.fakultas || []; return [...new Set([...l, ...(cur && cur !== 'Lainnya' && (O.fakultas || []).includes(cur) ? [cur] : []), 'Lainnya'])]; };
   const eduHtml = (e) => `<div class="edu" data-edu><div class="edu-h"><b data-n></b><button type="button" class="btn ghost sm" data-edel>Hapus</button></div><div class="fgrid">
     ${f('Jenjang Pendidikan *', `<select class="in" data-f="jenjang">${opts(O.jenjang, e.jenjang, 'Pilih jenjang…')}</select>`, 'full')}
     <div class="full fgrid" data-kuliah>${f('Universitas *', `<select class="in" data-f="universitas">${opts(O.universitas, e.universitas, 'Pilih universitas…')}</select>`, 'full')}
       <div class="full" data-lain ${e.universitas === 'Lainnya' ? '' : 'hidden'}>${f('Nama Universitas (Lainnya) *', `<input class="in" data-f="universitas_lain" value="${esc(e.universitas_lain || '')}" maxlength="120" autocomplete="off">`)}</div>
-      ${f('Fakultas *', `<input class="in" data-f="fakultas" value="${esc(e.fakultas || '')}" maxlength="100" autocomplete="off">`)}${f('Jurusan *', `<input class="in" data-f="jurusan" value="${esc(e.jurusan || '')}" maxlength="100" autocomplete="off">`)}${f('Program Studi *', `<input class="in" data-f="prodi" value="${esc(e.prodi || '')}" maxlength="100" autocomplete="off">`, 'full')}</div>
+      ${f('Fakultas *', `<select class="in" data-f="fakultas">${opts(facOf(e.universitas, e.fakultas), e.fakultas, 'Pilih fakultas…')}</select>`)}<div data-flain ${e.fakultas === 'Lainnya' ? '' : 'hidden'}>${f('Nama Fakultas (Lainnya) *', `<input class="in" data-f="fakultas_lain" value="${esc(e.fakultas_lain || '')}" maxlength="100" autocomplete="off">`)}</div>${f('Jurusan *', `<input class="in" data-f="jurusan" value="${esc(e.jurusan || '')}" maxlength="100" autocomplete="off">`)}${f('Program Studi *', `<input class="in" data-f="prodi" value="${esc(e.prodi || '')}" maxlength="100" autocomplete="off">`, 'full')}</div>
     <div class="full fgrid" data-sma>${f('Nama SMA *', `<input class="in" data-f="nama_sma" value="${esc(e.nama_sma || '')}" maxlength="150" autocomplete="off">`, 'full')}
       ${['prov', 'kab', 'kec'].map((lv) => f(LBL[lv] + ' *', `<select class="in" data-lv="${lv}"><option value="">Pilih ${LBL[lv].toLowerCase()}…</option></select>`)).join('')}</div>
     ${f('Tanggal Mulai *', ymSel('mulai', e.mulai))}<div data-eselesai ${e.saat_ini ? 'hidden' : ''}>${f('Tanggal Selesai *', ymSel('selesai', e.selesai, YEARS_F))}</div>
@@ -163,7 +165,9 @@ export default async function (el, { tab } = {}) {
     const sma = box.querySelector('[data-sma]'); wireAddr(sma, 2); eduView(box); eduNum();
     box.querySelector('[data-f=jenjang]').addEventListener('change', () => { eduView(box); progress(); });
     box.querySelector('[data-f=saat_ini]').addEventListener('change', (ev) => { box.querySelector('[data-eselesai]').hidden = ev.target.checked; if (ev.target.checked) box.querySelectorAll('[data-eselesai] select').forEach((x) => (x.value = '')); progress(); });
-    box.querySelector('[data-f=universitas]').addEventListener('change', (ev) => { box.querySelector('[data-lain]').hidden = ev.target.value !== 'Lainnya'; });
+    const fSel = box.querySelector('[data-f=fakultas]');
+    box.querySelector('[data-f=universitas]').addEventListener('change', (ev) => { box.querySelector('[data-lain]').hidden = ev.target.value !== 'Lainnya'; const cur = fSel.value; fSel.innerHTML = opts(facOf(ev.target.value, ''), '', 'Pilih fakultas…'); fSel.value = [...fSel.options].some((o) => o.value === cur) ? cur : ''; box.querySelector('[data-flain]').hidden = fSel.value !== 'Lainnya'; progress(); });
+    fSel.addEventListener('change', () => { box.querySelector('[data-flain]').hidden = fSel.value !== 'Lainnya'; progress(); });
     box.querySelector('[data-edel]').addEventListener('click', () => { box.remove(); eduNum(); progress(); });
     await setLoc(sma, e.jenjang === 'SMA' ? e : null);
   }
@@ -238,7 +242,7 @@ export default async function (el, { tab } = {}) {
       achievements: readAch(),
       education: [...eduBox.querySelectorAll('[data-edu]')].map((b) => { const v = (k) => b.querySelector(`[data-f=${k}]`)?.value.trim() ?? ''; const lv = (k) => { const x = b.querySelector(`[data-sma] [data-lv=${k}]`)?.value; return x ? { kode: x } : null; };
         const dt = (c) => (v(c + '-y') && v(c + '-m') ? `${v(c + '-y')}-${v(c + '-m')}` : ''); const saat = b.querySelector('[data-f=saat_ini]').checked; const per = { mulai: dt('mulai'), saat_ini: saat, selesai: saat ? '' : dt('selesai') };
-        return v('jenjang') === 'SMA' ? { jenjang: 'SMA', nama_sma: v('nama_sma'), prov: lv('prov'), kab: lv('kab'), kec: lv('kec'), ...per } : { jenjang: v('jenjang'), universitas: v('universitas'), universitas_lain: v('universitas_lain'), fakultas: v('fakultas'), jurusan: v('jurusan'), prodi: v('prodi'), ...per }; }),
+        return v('jenjang') === 'SMA' ? { jenjang: 'SMA', nama_sma: v('nama_sma'), prov: lv('prov'), kab: lv('kab'), kec: lv('kec'), ...per } : { jenjang: v('jenjang'), universitas: v('universitas'), universitas_lain: v('universitas_lain'), fakultas: v('fakultas'), fakultas_lain: v('fakultas_lain'), jurusan: v('jurusan'), prodi: v('prodi'), ...per }; }),
       address: { ktp: getAddr(ktp), same_as_ktp: same.checked, domisili: same.checked ? null : getAddr(dom) },
       social: { email: g('social.email'), linkedin: g('social.linkedin'), instagram: g('social.instagram'), tiktok: g('social.tiktok') }, emergency: { nama: g('emergency.nama'), hubungan: g('emergency.hubungan'), whatsapp: g('emergency.whatsapp') },
       interests: { hobi: [...form.querySelectorAll('.pf-hobi input:checked')].map((x) => x.value), hobi_lain: g('interests.hobi_lain'), kendaraan: form.querySelector('[name="interests.kendaraan"]:checked')?.value || '', karir_impian: g('interests.karir_impian'), motivasi: g('interests.motivasi') } };

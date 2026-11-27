@@ -72,7 +72,7 @@ function ringkasan(people) {
     { key: 'minat', title: 'Minat', items: tally(people, (d) => (d.interests && d.interests.hobi) || []) },
     { key: 'kota', title: 'Kota Alamat Asal', items: tally(people, (d) => [d.address && d.address.ktp && d.address.ktp.kab && d.address.ktp.kab.nama]) },
     { key: 'univ', title: 'Universitas', items: tally(people, edu((e) => (e.universitas === 'Lainnya' ? e.universitas_lain : e.universitas))) },
-    { key: 'fakultas', title: 'Fakultas', items: tally(people, edu((e) => e.fakultas)) },
+    { key: 'fakultas', title: 'Fakultas', items: tally(people, edu((e) => (e.fakultas === 'Lainnya' ? e.fakultas_lain : e.fakultas))) },
     { key: 'jurusan', title: 'Jurusan', items: tally(people, edu((e) => e.jurusan)) },
   ];
 }

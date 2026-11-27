@@ -122,6 +122,13 @@ test('kewenangan: alumni hanya menu terbatas, reguler tanpa tambah mitra/agenda,
   const self = (await call('GET', '/api/users')).body.rows.find((u) => u.username === 'admin'); assert.equal((await call('PUT', '/api/users/' + self.id, { name: 'Administrator', role: 'reguler', active: true, email: '' })).status, 400, 'tidak boleh menurunkan kewenangan sendiri');
 });
 
+test('fakultas baku: pemetaan data lama dan dropdown', async () => {
+  const { upgrade, OPT } = require('../server/profile');
+  const fk = (v) => upgrade({ education: [{ jenjang: 'S1', universitas: 'Universitas Lampung', fakultas: v }] }).education[0];
+  for (const [raw, baku] of [['pertanian', 'Pertanian'], ['Fakultas Ekonomi dan Bisnis', 'Ekonomi dan Bisnis'], ['FEB', 'Ekonomi dan Bisnis'], ['EKONOMI DAN BISNIS ISLAM', 'Ekonomi dan Bisnis Islam'], ['Ilmu Sosial & Ilmu Politik', 'Ilmu Sosial dan Ilmu Politik'], ['FMIPA', 'Matematika dan Ilmu Pengetahuan Alam'], ['KIP', 'Keguruan dan Ilmu Pendidikan'], ['Teknologi Informasi', 'Teknologi Informasi dan Ilmu Komputer'], ['BUDIDAYA TANAMAN PANGAN', 'Pertanian'], ['teknik', 'Teknik']]) assert.equal(fk(raw).fakultas, baku, raw);
+  assert.deepEqual([fk('Kedokteran Hewan').fakultas, fk('Kedokteran Hewan').fakultas_lain], ['Lainnya', 'Kedokteran Hewan']); assert.equal(fk('Lainnya').fakultas, 'Lainnya');
+  assert.ok(OPT.fakultas.length === 12 && OPT.fakultas_univ['Institut Teknologi Sumatera'].includes('Teknologi Industri'));
+});
 test('ringkasan food heroes: agregat, filter kepengurusan, alumni boleh melihat', async () => {
   await call('POST', '/api/auth/login', { username: 'alumni1', password: 'password1' });
   const all = await call('GET', '/api/alumni-ringkasan'); assert.equal(all.status, 200);

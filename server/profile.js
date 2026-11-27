@@ -30,7 +30,28 @@ const kpLama = (nama) => { const k = OPT.kepengurusan; return k.indexOf(nama) >=
 const posisiFor = (org, dept, nama) => (org === 'Ruang Pangan' ? (kpLama(nama) ? POSISI_RP_LAMA : POSISI_RP)[dept === 'Executive' ? 'Executive' : 'Lainnya'] : POSISI[org] || []);
 const POSISI = { 'Ruang Pangan': ['Team Member', 'Team Leader', 'Vice President', 'President'],
   Yayasan: ['Ketua', 'Sekretaris', 'Bendahara', 'Wakil Ketua', 'Wakil Sekretaris', 'Wakil Bendahara', 'Anggota'] };
+/* Fakultas baku (dropdown). Data lama berupa teks bebas dipetakan ke nama baku saat dibaca; yang tidak dikenali menjadi "Lainnya" + teks aslinya. */
+const FAKULTAS = ['Pertanian', 'Ekonomi dan Bisnis', 'Ekonomi dan Bisnis Islam', 'Ilmu Sosial dan Ilmu Politik', 'Matematika dan Ilmu Pengetahuan Alam', 'Teknologi Industri', 'Teknologi Infrastruktur dan Kewilayahan', 'Teknologi Informasi dan Ilmu Komputer', 'Keguruan dan Ilmu Pendidikan', 'Hukum', 'Ilmu Kesehatan', 'Teknik'];
+const F = (n) => FAKULTAS.find((x) => x === n);
+/* pilihan per kampus (hanya tampilan; server menerima seluruh daftar baku + Lainnya) */
+const FAKULTAS_UNIV = { 'Universitas Lampung': ['Pertanian', 'Ekonomi dan Bisnis', 'Ilmu Sosial dan Ilmu Politik', 'Matematika dan Ilmu Pengetahuan Alam', 'Keguruan dan Ilmu Pendidikan', 'Hukum', 'Teknik'], 'Institut Teknologi Sumatera': ['Teknologi Industri', 'Teknologi Infrastruktur dan Kewilayahan'],
+  'Universitas Islam Negeri Raden Intan Lampung': ['Ekonomi dan Bisnis Islam', 'Keguruan dan Ilmu Pendidikan', 'Hukum'], 'Politeknik Negeri Lampung': ['Pertanian'], 'IIB Darmajaya': ['Ekonomi dan Bisnis', 'Teknologi Informasi dan Ilmu Komputer'],
+  'Universitas Teknokrat Indonesia': ['Ekonomi dan Bisnis', 'Teknik', 'Teknologi Informasi dan Ilmu Komputer'], 'Universitas Malahayati': ['Ilmu Kesehatan', 'Ekonomi dan Bisnis', 'Hukum'], 'Universitas Bandar Lampung': ['Ekonomi dan Bisnis', 'Hukum', 'Teknik', 'Keguruan dan Ilmu Pendidikan', 'Ilmu Sosial dan Ilmu Politik', 'Teknologi Informasi dan Ilmu Komputer'],
+  'Politeknik Kesehatan Tanjung Karang': ['Ilmu Kesehatan'], 'Universitas Saburai': ['Ekonomi dan Bisnis', 'Keguruan dan Ilmu Pendidikan', 'Hukum', 'Pertanian', 'Teknik'] };
+const FAK_ALIAS = { 'budidaya tanaman pangan': 'Pertanian', 'ekonomi': 'Ekonomi dan Bisnis', 'ekonomi dan manajemen': 'Ekonomi dan Bisnis', feb: 'Ekonomi dan Bisnis', febi: 'Ekonomi dan Bisnis Islam', fisip: 'Ilmu Sosial dan Ilmu Politik', 'ilmu sosial dan politik': 'Ilmu Sosial dan Ilmu Politik', mipa: 'Matematika dan Ilmu Pengetahuan Alam', fmipa: 'Matematika dan Ilmu Pengetahuan Alam', 'matematika dan ilmu pengetahuan': 'Matematika dan Ilmu Pengetahuan Alam',
+  fti: 'Teknologi Industri', ftik: 'Teknologi Infrastruktur dan Kewilayahan', 'teknologi informasi': 'Teknologi Informasi dan Ilmu Komputer', 'ilmu komputer': 'Teknologi Informasi dan Ilmu Komputer', kip: 'Keguruan dan Ilmu Pendidikan', fkip: 'Keguruan dan Ilmu Pendidikan', 'pendidikan dan keguruan': 'Keguruan dan Ilmu Pendidikan' };
+function fakultasBaku(raw) {
+  const t = String(raw || '').replace(/&/g, ' dan ').replace(/[^a-zA-Z ]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase(); if (!t) return '';
+  const k = t.replace(/^fakultas /, ''); return FAKULTAS.find((x) => x.toLowerCase() === k) || FAK_ALIAS[k] || '';
+}
+/* { fakultas, fakultas_lain } dari isian lama/baru */
+function fakultasOf(e) {
+  const v = String(e.fakultas || '').trim(); if (!v) return { fakultas: '', fakultas_lain: '' };
+  if (v === 'Lainnya') return { fakultas: 'Lainnya', fakultas_lain: String(e.fakultas_lain || '').trim() };
+  const b = fakultasBaku(v); return b ? { fakultas: b, fakultas_lain: '' } : { fakultas: 'Lainnya', fakultas_lain: v };
+}
 const OPT = {
+  fakultas: FAKULTAS, fakultas_univ: FAKULTAS_UNIV,
   organisasi: ORGS, teams: RP_TEAMS, posisi: POSISI, posisi_rp: POSISI_RP, posisi_rp_lama: POSISI_RP_LAMA, kepengurusan_lama_sd: 'Saivara',
   departments: { 'Ruang Pangan': Object.keys(RP_TEAMS), Yayasan: YAYASAN_DEPTS },
   kepengurusan: ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara', 'Aksanara'], // urut dari yang paling awal
@@ -74,8 +95,9 @@ function eduEntry(e, n) {
     return { jenjang, nama_sma: str(e.nama_sma, 150), prov, kab, kec, ...eduDates(e, n) };
   }
   const univ = optEnum(e.universitas, OPT.universitas, `Universitas #${n}`);
+  const fk = fakultasOf({ fakultas: str(e.fakultas, 100), fakultas_lain: str(e.fakultas_lain, 100) });
   if (!jenjang && !univ && !str(e.fakultas, 100) && !str(e.jurusan, 100) && !str(e.prodi, 100) && !str(e.mulai, 7)) return null;
-  return { jenjang, universitas: univ, universitas_lain: univ === 'Lainnya' ? str(e.universitas_lain, 120) : '', fakultas: str(e.fakultas, 100), jurusan: str(e.jurusan, 100), prodi: str(e.prodi, 100), ...eduDates(e, n) };
+  return { jenjang, universitas: univ, universitas_lain: univ === 'Lainnya' ? str(e.universitas_lain, 120) : '', ...fk, jurusan: str(e.jurusan, 100), prodi: str(e.prodi, 100), ...eduDates(e, n) };
 }
 /* periode pendidikan: bulan-tahun mulai & selesai; bila "pendidikan saat ini" dicentang, tanggal selesai dikosongkan */
 function eduDates(e, n) {
@@ -186,7 +208,8 @@ function upgrade(d) {
   d = d || {}; const id = { ...(d.identity || {}) };
   id.kepengurusan_awal = id.kepengurusan_awal || id.angkatan_awal || ''; id.kepengurusan_aktif = id.kepengurusan_aktif || id.angkatan_aktif || ''; delete id.angkatan_awal; delete id.angkatan_aktif;
   const kep = Array.isArray(d.kepengurusan) ? d.kepengurusan : (d.peran && d.peran.posisi && id.kepengurusan_aktif ? [{ nama: id.kepengurusan_aktif, ...d.peran }] : []);
-  return { ...d, identity: id, kepengurusan: kep, orgs_ada: d.orgs_ada || (Array.isArray(d.orgs) && d.orgs.length ? 'ya' : '') };
+  const fkEdu = (e) => (e && e.jenjang && e.jenjang !== 'SMA' ? { ...e, ...fakultasOf(e) } : e);
+  return { ...d, identity: id, kepengurusan: kep, ...(Array.isArray(d.education) ? { education: d.education.map(fkEdu) } : {}), orgs_ada: d.orgs_ada || (Array.isArray(d.orgs) && d.orgs.length ? 'ya' : '') };
 }
 /* semua isian wajib kecuali: seluruh section Pekerjaan dan TikTok. Mengembalikan daftar isian yang masih kosong. */
 function missing(d, name, hasPhoto, hasCeremony) {
@@ -200,7 +223,7 @@ function missing(d, name, hasPhoto, hasCeremony) {
   if (!d.education.length) m.push('Pendidikan');
   d.education.forEach((e, k) => { const x = (l) => `Pendidikan ${k + 1}: ${l}`; need(e.jenjang, x('Jenjang'));
     if (e.jenjang === 'SMA') { need(e.nama_sma, x('Nama SMA')); need(e.prov, x('Provinsi')); need(e.kab, x('Kota/Kabupaten')); need(e.kec, x('Kecamatan')); }
-    else if (e.jenjang) { need(e.universitas, x('Universitas')); if (e.universitas === 'Lainnya') need(e.universitas_lain, x('Nama universitas')); need(e.fakultas, x('Fakultas')); need(e.jurusan, x('Jurusan')); need(e.prodi, x('Program studi')); }
+    else if (e.jenjang) { need(e.universitas, x('Universitas')); if (e.universitas === 'Lainnya') need(e.universitas_lain, x('Nama universitas')); need(e.fakultas, x('Fakultas')); if (e.fakultas === 'Lainnya') need(e.fakultas_lain, x('Nama fakultas')); need(e.jurusan, x('Jurusan')); need(e.prodi, x('Program studi')); }
     if (e.jenjang) { need(e.mulai, x('Tanggal mulai')); if (!e.saat_ini) need(e.selesai, x('Tanggal selesai')); } });
   /* Organisasi lain: pertanyaan Ya/Tidak wajib dijawab; bila Ya, minimal satu organisasi dengan isian lengkap */
   if (!d.orgs_ada) m.push('Organisasi lain: pilih Ya atau Tidak');
@@ -279,7 +302,7 @@ const normData = (raw) => {
   let d = {}; try { d = raw ? JSON.parse(raw) : {}; } catch (_) { d = {}; } d = upgrade(d);
   const edu = Array.isArray(d.education) ? d.education : d.education && typeof d.education === 'object' && d.education.jenjang ? [d.education] : [];
   const it = d.interests || {};
-  return { identity: d.identity || {}, peran: d.peran || {}, kepengurusan: d.kepengurusan, education: edu, jobs: Array.isArray(d.jobs) ? d.jobs : [], orgs_ada: d.orgs_ada || (Array.isArray(d.orgs) && d.orgs.length ? 'ya' : ''), orgs: Array.isArray(d.orgs) ? d.orgs : [], achievements: Array.isArray(d.achievements) ? d.achievements : [], address: d.address || {}, social: d.social || {}, emergency: d.emergency || {}, interests: { ...it, hobi: Array.isArray(it.hobi) ? it.hobi : [] } };
+  return { identity: d.identity || {}, peran: d.peran || {}, kepengurusan: d.kepengurusan, education: edu.map((e) => (e && e.jenjang && e.jenjang !== 'SMA' ? { ...e, ...fakultasOf(e) } : e)), jobs: Array.isArray(d.jobs) ? d.jobs : [], orgs_ada: d.orgs_ada || (Array.isArray(d.orgs) && d.orgs.length ? 'ya' : ''), orgs: Array.isArray(d.orgs) ? d.orgs : [], achievements: Array.isArray(d.achievements) ? d.achievements : [], address: d.address || {}, social: d.social || {}, emergency: d.emergency || {}, interests: { ...it, hobi: Array.isArray(it.hobi) ? it.hobi : [] } };
 };
 async function progressRows() {
   const us = await q("SELECT u.id,u.username,u.name,u.role,u.member_no,p.data,p.photo_formal,p.photo_ceremony,p.updated_at FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.active=1 AND u.username<>'admin' ORDER BY u.name");
