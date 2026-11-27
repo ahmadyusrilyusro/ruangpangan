@@ -1,7 +1,7 @@
 import { api, esc } from './core.js';
 
 /* Ringkasan Food Heroes: tiga bagian (Identitas, Pendidikan, Pekerjaan). Daftar ke bawah; lebar batang latar menyesuaikan jumlah orang. */
-const UNIV = { 'Universitas Lampung': ['unila', 'UNILA'], 'Institut Teknologi Sumatera': ['itera', 'ITERA'], 'Universitas Islam Negeri Raden Intan Lampung': ['uin-ril', 'UIN RIL'], 'Politeknik Negeri Lampung': ['polinela', 'POLINELA'], 'IIB Darmajaya': ['darmajaya', 'IIB DJ'], 'Universitas Teknokrat Indonesia': ['teknokrat', 'UTI'], 'Universitas Malahayati': ['malahayati', 'UNMAL'], 'Universitas Bandar Lampung': ['ubl', 'UBL'], 'Politeknik Kesehatan Tanjung Karang': ['poltekkes', 'POLTEKKES'], 'Universitas Saburai': ['saburai', 'SABURAI'] };
+const UNIV = { 'Universitas Lampung': ['unila', 'UNILA'], 'Institut Teknologi Sumatera': ['itera', 'ITERA'], 'Universitas Islam Negeri Raden Intan Lampung': ['uin-ril', 'UIN RIL'], 'Politeknik Negeri Lampung': ['polinela', 'POLINELA'], 'IIB Darmajaya': ['darmajaya', 'IIB DJ'], 'Universitas Teknokrat Indonesia': ['teknokrat', 'UTI'], 'Universitas Malahayati': ['malahayati', 'UNMAL'], 'Universitas Bandar Lampung': ['ubl', 'UBL'], 'Politeknik Kesehatan Tanjung Karang': ['poltekkes', 'POLTEKKES'], 'Universitas Saburai': ['saburai', 'SABURAI'], 'Institut Pertanian Bogor': ['ipb', 'IPB'] };
 const ini = (s) => s.split(/\s+/).filter((w) => /^[A-Za-z]/.test(w)).slice(0, 3).map((w) => w[0]).join('').toUpperCase() || '?';
 /* Logo: berkas /img/univ/<kode>.png; bila belum ada, tampil lencana singkatan (kotak putih yang sama) */
 const logo = (label) => { const u = UNIV[label] || (/pertanian bogor|^ipb$/i.test(label) ? ['ipb', 'IPB'] : [null, ini(label)]); const b = `<span class="rk-badge">${esc(u[1])}</span>`; return `<span class="rk-logo">${u[0] ? `<img src="/img/univ/${u[0]}.png" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'rk-badge',textContent:'${esc(u[1])}'}))">` : b}</span>`; };
@@ -28,18 +28,17 @@ function gender(items) {
   const L = items.find((i) => i.label === 'Laki-Laki') || { n: 0 }, P = items.find((i) => i.label === 'Perempuan') || { n: 0 }, B = items.find((i) => i.label === 'Belum diisi'); const t = Math.max(1, L.n + P.n);
   return `<div class="rk-gen"><div class="rk-gl" style="flex:${L.n || 0.0001}">${ic('gender', 'Laki-Laki')}<b>${L.n}</b> Laki-Laki</div><div class="rk-gp" style="flex:${P.n || 0.0001}"><b>${P.n}</b> Perempuan${ic('gender', 'Perempuan')}</div></div>${B ? `<div class="small muted">${B.n} orang belum mengisi</div>` : ''}<div class="small muted">${Math.round((L.n / t) * 100)}% : ${Math.round((P.n / t) * 100)}%</div>`;
 }
-const GROUPS = { identitas: ['gender', 'agama', 'minat', 'kota'], pendidikan: ['univ', 'fakultas', 'jurusan'], pekerjaan: ['perusahaan', 'posisi'] };
+const SECTIONS = [['identitas', 'Identitas', ['gender', 'agama', 'minat', 'kota']], ['pendidikan', 'Pendidikan', ['univ', 'fakultas', 'jurusan']], ['pekerjaan', 'Pekerjaan', ['perusahaan', 'posisi']]];
 
 export default async function (el) {
-  const st = { period: '', jenjang: 'sarjana', tab: 'identitas' };
-  el.innerHTML = `<div class="tabs" id="rk-t"><button data-t="identitas">Identitas</button><button data-t="pendidikan">Pendidikan</button><button data-t="pekerjaan">Pekerjaan</button></div>
-    <div class="toolbar"><div><label class="f">Kepengurusan</label><select class="in" id="rk-p"><option value="">Semua Kepengurusan</option></select></div><div id="rk-jw"><label class="f">Pendidikan</label><select class="in" id="rk-j"><option value="sarjana">Diploma dan Sarjana</option><option value="magister">Magister</option></select></div><div class="sp"></div><div class="small muted" id="rk-n"></div></div><div class="rk-grid" id="rk-g"></div>`;
-  const sel = el.querySelector('#rk-p'), g = el.querySelector('#rk-g'); let data = null;
+  const st = { period: '', jenjang: 'sarjana' };
+  el.innerHTML = '<div class="toolbar"><div><label class="f">Kepengurusan</label><select class="in" id="rk-p"><option value="">Semua Kepengurusan</option></select></div><div class="sp"></div><div class="small muted" id="rk-n"></div></div><div id="rk-b"></div>';
+  const sel = el.querySelector('#rk-p'), body = el.querySelector('#rk-b'); let data = null;
+  const sec = (s) => `<section class="card rk-card${s.key === 'gender' ? ' rk-full' : ''}"><h3>${esc(s.title)}</h3>${s.key === 'gender' ? gender(s.items) : `<div class="rk-list">${rows(s.key, s.items)}</div>`}</section>`;
   const draw = () => {
-    el.querySelectorAll('#rk-t button').forEach((b) => b.classList.toggle('on', b.dataset.t === st.tab)); el.querySelector('#rk-jw').hidden = st.tab !== 'pendidikan';
-    if (!data) return; el.querySelector('#rk-n').textContent = `${data.total} Food Heroes`;
-    const sec = (s) => `<section class="card rk-card${s.key === 'gender' ? ' rk-full' : ''}"><h3>${esc(s.title)}</h3>${s.key === 'gender' ? gender(s.items) : `<div class="rk-list">${rows(s.key, s.items)}</div>`}</section>`;
-    g.innerHTML = data.total ? GROUPS[st.tab].map((k) => data.sections.find((s) => s.key === k)).filter(Boolean).map(sec).join('') : '<div class="card empty"><b>Belum ada data</b></div>';
+    el.querySelector('#rk-n').textContent = `${data.total} Food Heroes`;
+    body.innerHTML = data.total ? SECTIONS.map(([id, title, keys]) => `<div class="rk-sh"><h2>${title}</h2>${id === 'pendidikan' ? `<select class="in" id="rk-j" aria-label="Jenjang pendidikan"><option value="sarjana"${st.jenjang === 'sarjana' ? ' selected' : ''}>Diploma dan Sarjana</option><option value="magister"${st.jenjang === 'magister' ? ' selected' : ''}>Magister</option></select>` : ''}</div><div class="rk-grid">${keys.map((k) => data.sections.find((x) => x.key === k)).filter(Boolean).map(sec).join('')}</div>`).join('') : '<div class="card empty"><b>Belum ada data</b></div>';
+    const j = body.querySelector('#rk-j'); if (j) j.onchange = (e) => { st.jenjang = e.target.value; load().catch(() => {}); };
   };
   const load = async () => {
     data = await api('/alumni-ringkasan?jenjang=' + st.jenjang + (st.period ? '&period=' + encodeURIComponent(st.period) : ''));
@@ -47,7 +46,5 @@ export default async function (el) {
     draw();
   };
   sel.onchange = () => { st.period = sel.value; load().catch(() => {}); };
-  el.querySelector('#rk-j').onchange = (e) => { st.jenjang = e.target.value; load().catch(() => {}); };
-  el.querySelector('#rk-t').onclick = (e) => { const b = e.target.closest('button'); if (b) { st.tab = b.dataset.t; draw(); } };
   await load();
 }

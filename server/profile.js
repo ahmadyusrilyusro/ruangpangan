@@ -37,7 +37,7 @@ const F = (n) => FAKULTAS.find((x) => x === n);
 const FAKULTAS_UNIV = { 'Universitas Lampung': ['Pertanian', 'Ekonomi dan Bisnis', 'Ilmu Sosial dan Ilmu Politik', 'Matematika dan Ilmu Pengetahuan Alam', 'Keguruan dan Ilmu Pendidikan', 'Hukum', 'Teknik'], 'Institut Teknologi Sumatera': ['Teknologi Industri', 'Teknologi Infrastruktur dan Kewilayahan'],
   'Universitas Islam Negeri Raden Intan Lampung': ['Ekonomi dan Bisnis Islam', 'Keguruan dan Ilmu Pendidikan', 'Hukum'], 'Politeknik Negeri Lampung': ['Pertanian'], 'IIB Darmajaya': ['Ekonomi dan Bisnis', 'Teknologi Informasi dan Ilmu Komputer'],
   'Universitas Teknokrat Indonesia': ['Ekonomi dan Bisnis', 'Teknik', 'Teknologi Informasi dan Ilmu Komputer'], 'Universitas Malahayati': ['Ilmu Kesehatan', 'Ekonomi dan Bisnis', 'Hukum'], 'Universitas Bandar Lampung': ['Ekonomi dan Bisnis', 'Hukum', 'Teknik', 'Keguruan dan Ilmu Pendidikan', 'Ilmu Sosial dan Ilmu Politik', 'Teknologi Informasi dan Ilmu Komputer'],
-  'Politeknik Kesehatan Tanjung Karang': ['Ilmu Kesehatan'], 'Universitas Saburai': ['Ekonomi dan Bisnis', 'Keguruan dan Ilmu Pendidikan', 'Hukum', 'Pertanian', 'Teknik'] };
+  'Politeknik Kesehatan Tanjung Karang': ['Ilmu Kesehatan'], 'Institut Pertanian Bogor': ['Pertanian'], 'Universitas Saburai': ['Ekonomi dan Bisnis', 'Keguruan dan Ilmu Pendidikan', 'Hukum', 'Pertanian', 'Teknik'] };
 const FAK_ALIAS = { 'budidaya tanaman pangan': 'Pertanian', 'ekonomi': 'Ekonomi dan Bisnis', 'ekonomi dan manajemen': 'Ekonomi dan Bisnis', feb: 'Ekonomi dan Bisnis', febi: 'Ekonomi dan Bisnis Islam', fisip: 'Ilmu Sosial dan Ilmu Politik', 'ilmu sosial dan politik': 'Ilmu Sosial dan Ilmu Politik', mipa: 'Matematika dan Ilmu Pengetahuan Alam', fmipa: 'Matematika dan Ilmu Pengetahuan Alam', 'matematika dan ilmu pengetahuan': 'Matematika dan Ilmu Pengetahuan Alam',
   fti: 'Teknologi Industri', ftik: 'Teknologi Infrastruktur dan Kewilayahan', 'teknologi informasi': 'Teknologi Informasi dan Ilmu Komputer', 'ilmu komputer': 'Teknologi Informasi dan Ilmu Komputer', kip: 'Keguruan dan Ilmu Pendidikan', fkip: 'Keguruan dan Ilmu Pendidikan', 'pendidikan dan keguruan': 'Keguruan dan Ilmu Pendidikan' };
 function fakultasBaku(raw) {
@@ -67,7 +67,7 @@ const OPT = {
   departments: { 'Ruang Pangan': Object.keys(RP_TEAMS), Yayasan: YAYASAN_DEPTS },
   kepengurusan: ['Perdana', 'Bhavana', 'Naladhipa', 'Mahavira', 'Ghamakarta', 'Saivara', 'Aksanara'], // urut dari yang paling awal
   jenjang: ['SMA', 'D3', 'D4', 'S1', 'S2'],
-  universitas: ['Universitas Lampung', 'Institut Teknologi Sumatera', 'Universitas Islam Negeri Raden Intan Lampung', 'Politeknik Negeri Lampung', 'IIB Darmajaya', 'Universitas Teknokrat Indonesia', 'Universitas Malahayati', 'Universitas Bandar Lampung', 'Politeknik Kesehatan Tanjung Karang', 'Universitas Saburai', 'Lainnya'],
+  universitas: ['Universitas Lampung', 'Institut Teknologi Sumatera', 'Universitas Islam Negeri Raden Intan Lampung', 'Politeknik Negeri Lampung', 'IIB Darmajaya', 'Universitas Teknokrat Indonesia', 'Universitas Malahayati', 'Universitas Bandar Lampung', 'Politeknik Kesehatan Tanjung Karang', 'Universitas Saburai', 'Institut Pertanian Bogor', 'Lainnya'],
   hubungan: ['Ayah', 'Ibu', 'Saudara Kandung', 'Teman'],
   hobi: ['Membaca', 'Menulis', 'Memasak', 'Fotografi', 'Videografi', 'Desain Grafis', 'Musik', 'Menyanyi', 'Olahraga', 'Traveling', 'Berkebun', 'Menonton Film', 'Bermain Game', 'Berbicara di Depan Umum', 'Kegiatan Sosial', 'Kerajinan Tangan', 'Lainnya'],
   kendaraan: ['Ya', 'Tidak'],
