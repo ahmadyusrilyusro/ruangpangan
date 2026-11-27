@@ -4,9 +4,9 @@ const HF = [['rupiah_idr', 'Estimasi rupiah diselamatkan (Rp, angka penuh)'], ['
 
 export default async function (el) {
   if (!can('admin')) { el.innerHTML = '<div class="card empty"><b>Akses terbatas</b>Pengaturan hanya untuk administrator.</div>'; return; }
-  const tabs = [['users', 'Pengguna'], ['akses', 'Otorisasi Menu'], ['profil', 'Kelengkapan Profil'], ['donasi', 'Pengaturan Donasi'], ['impacts', 'Papan IMPACTS'], ['impakt', 'Aktivitas IMPACTS'], ['presensi', 'Presensi'], ['app', 'Aplikasi'], ['audit', 'Jejak Audit']];
+  const tabs = [['users', 'Pengguna'], ['akses', 'Otorisasi Menu'], ['profil', 'Kelengkapan Profil'], ['donasi', 'Pengaturan Donasi'], ['impacts', 'Papan IMPACTS'], ['impakt', 'Aktivitas IMPACTS'], ['presensi', 'Presensi'], ['fakultas', 'Fakultas per Universitas'], ['app', 'Aplikasi'], ['audit', 'Jejak Audit']];
   el.innerHTML = `<div class="pagehead"><div><h2>Pengaturan</h2><p>Pengguna, kelengkapan profil, pengaturan donasi, konfigurasi aplikasi, dan jejak audit.</p></div></div><div class="tabs" id="tabs">${tabs.map(([v, l], i) => `<button data-t="${v}" class="${i ? '' : 'on'}">${l}</button>`).join('')}</div><div id="tab"></div>`;
-  const tab = el.querySelector('#tab'); const show = (t) => { el.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); tab.innerHTML = ''; ({ users, akses, profil, donasi, impacts, impakt: aktivitasImpacts, presensi: (e) => import('./presensi.js').then((m) => m.adminPanel(e)), app, audit })[t](tab); };
+  const tab = el.querySelector('#tab'); const show = (t) => { el.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); tab.innerHTML = ''; ({ users, akses, profil, donasi, impacts, impakt: aktivitasImpacts, presensi: (e) => import('./presensi.js').then((m) => m.adminPanel(e)), fakultas, app, audit })[t](tab); };
   el.querySelector('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
   show('users');
 }
@@ -65,6 +65,15 @@ function users(el) {
   el.querySelector('#au').onclick = () => form(null, lp.reload);
 }
 
+/* Fakultas apa saja yang tersedia pada tiap universitas (menjadi pilihan dropdown Fakultas di Profil) */
+async function fakultas(el) {
+  const d = await api('/fakultas-univ');
+  el.innerHTML = `<div class="card" style="max-width:900px"><h3>Fakultas per Universitas</h3><p class="small muted" style="margin:0 0 12px">Centang fakultas yang ada di tiap universitas. Pilihan ini muncul di dropdown Fakultas pada Profil. Opsi "Lainnya" selalu tersedia.</p><div class="alert err" id="fe" hidden></div>
+    ${d.universitas.map((u) => `<div style="margin-bottom:14px" data-u="${esc(u)}"><b>${esc(u)}</b><div style="display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px">${d.fakultas.map((f) => `<label class="chk" style="margin:0"><input type="checkbox" value="${esc(f)}" ${(d.map[u] || []).includes(f) ? 'checked' : ''}> ${esc(f)}</label>`).join('')}</div></div>`).join('')}
+    <button class="btn" id="fs">Simpan</button></div>`;
+  el.querySelector('#fs').onclick = async (ev) => { const map = {}; el.querySelectorAll('[data-u]').forEach((b) => { map[b.dataset.u] = [...b.querySelectorAll('input:checked')].map((i) => i.value); }); const er = el.querySelector('#fe'); er.hidden = true;
+    try { await busy(ev.target, () => api('/fakultas-univ', { method: 'PUT', body: { map } })); toast('Pengaturan fakultas tersimpan'); } catch (z) { er.hidden = false; er.textContent = z.message; } };
+}
 async function app(el) {
   const s = await api('/settings');
   el.innerHTML = `<div class="card" style="max-width:720px"><h3>Konfigurasi Aplikasi</h3><div class="alert err" id="se" hidden></div><div class="fgrid">${field('Nama organisasi', `<input class="in" id="s1" maxlength="80" value="${esc(s.org_name)}">`, { req: 1 })}${field('Lokasi organisasi', `<input class="in" id="s2" maxlength="80" value="${esc(s.org_city)}">`)}

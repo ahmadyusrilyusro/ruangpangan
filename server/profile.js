@@ -5,7 +5,7 @@ const path = require('path');
 const crypto = require('crypto');
 const express = require('express');
 const multer = require('multer');
-const { q, q1, run, nowStr, todayStr, audit, UPLOAD_DIR } = require('./db');
+const { q, q1, run, nowStr, todayStr, audit, UPLOAD_DIR, getSettings, setSetting } = require('./db');
 const { HttpError, bad, str } = require('./logic');
 const storage = require('./storage');
 const { sendDoc } = require('./export');
@@ -301,10 +301,12 @@ async function titleFor(user, row) {
   const sd = row ? upgrade(JSON.parse(row.data)) : null; const saved = sd ? (sd.kepengurusan.find((e) => e.nama === sd.identity.kepengurusan_aktif) || sd.peran) : null;
   return titleOf(saved && saved.posisi ? saved : await defaultsFor(user));
 }
+/* fakultas per universitas: pengaturan admin (settings.fakultas_univ); bila belum diatur memakai bawaan */
+const fakultasUniv = async () => { try { const v = JSON.parse((await getSettings()).fakultas_univ || ''); if (v && typeof v === 'object') return { ...FAKULTAS_UNIV, ...v }; } catch (_) { /* bawaan */ } return FAKULTAS_UNIV; };
 const view = async (user) => {
   const row = await q1('SELECT * FROM user_profiles WHERE user_id=?', user.id);
   return { account: { id: user.id, username: user.username, name: user.name, role: user.role, member_no: user.member_no || null }, profile: row ? upgrade(JSON.parse(row.data)) : null, photos: { formal: row?.photo_formal || null, ceremony: row?.photo_ceremony || null },
-    title: await titleFor(user, row), updated_at: row?.updated_at || null, defaults: await defaultsFor(user), options: OPT };
+    title: await titleFor(user, row), updated_at: row?.updated_at || null, defaults: await defaultsFor(user), options: { ...OPT, fakultas_univ: await fakultasUniv() } };
 };
 
 /* ---------- pemantauan kelengkapan profil (admin) ---------- */
@@ -335,6 +337,12 @@ const ORDER = { 'Belum mulai': 0, 'Belum lengkap': 1, Lengkap: 2 };
 module.exports = function profileRouter() {
   const r = express.Router();
   const adminOnly = (req, res, next) => (req.user.role === 'admin' ? next() : next(new HttpError(403, 'Hanya untuk administrator')));
+  r.get('/fakultas-univ', adminOnly, async (req, res) => res.json({ universitas: OPT.universitas.filter((u) => u !== 'Lainnya'), fakultas: FAKULTAS, map: await fakultasUniv() }));
+  r.put('/fakultas-univ', adminOnly, async (req, res) => {
+    const m = (req.body && req.body.map) || {}; const out = {};
+    for (const u of OPT.universitas.filter((x) => x !== 'Lainnya')) { const l = Array.isArray(m[u]) ? m[u] : []; if (l.some((f) => !FAKULTAS.includes(f))) throw bad(`Fakultas tidak valid untuk ${u}`); out[u] = FAKULTAS.filter((f) => l.includes(f)); }
+    await setSetting('fakultas_univ', JSON.stringify(out)); await audit(req.user, 'UBAH', 'pengaturan', 'fakultas_univ', null, req.ip); res.json({ ok: true, map: out });
+  });
   r.get('/profile-progress', adminOnly, async (req, res) => {
     const rows = bySo(await progressRows(), req.query.so).sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.kosong - a.kosong || a.name.localeCompare(b.name, 'id'));
     const n = (s) => rows.filter((x) => x.status === s).length;

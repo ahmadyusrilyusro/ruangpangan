@@ -1275,3 +1275,12 @@ test('Uang Kas: impor Excel, filter, tambah transaksi penuh, akses, hapus, ringk
   cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
   assert.equal((await call('DELETE', `/api/kas/transaksi/${ok.body.id}`)).status, 200); assert.deepEqual((await call('GET', '/api/kas')).body.rows.find((x) => x.id === m0.id).bayar.slice(0, 2), [0, 0], 'bulan kembali belum dibayar');
 });
+
+test('pengaturan admin: fakultas per universitas dipakai dropdown profil', async () => {
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const g = await call('GET', '/api/fakultas-univ'); assert.equal(g.status, 200);
+  const map = { ...g.body.map, 'Institut Teknologi Sumatera': ['Teknologi Industri'] };
+  assert.equal((await call('PUT', '/api/fakultas-univ', { map })).status, 200);
+  assert.deepEqual((await call('GET', '/api/profile')).body.options.fakultas_univ['Institut Teknologi Sumatera'], ['Teknologi Industri']);
+  assert.equal((await call('PUT', '/api/fakultas-univ', { map: { 'Universitas Lampung': ['Ngawur'] } })).status, 400);
+});
