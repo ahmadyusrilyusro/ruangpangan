@@ -18,7 +18,7 @@ function composite({ base, title, sub, tabs }) {
 }
 const soon = (title, sub) => async (el) => { el.innerHTML = `<div class="pagehead"><div><h2>${esc(title)}</h2><p>${esc(sub)}</p></div></div><div class="card empty"><b>Segera hadir</b>Halaman ini sedang disiapkan.</div>`; };
 export const struktur = composite({ base: 'struktur', title: 'Struktur Organisasi & Alumni', sub: 'Struktur Yayasan Harmoni Dampak Lestari Indonesia, struktur Ruang Pangan per kepengurusan, dan direktori alumni.',
-  tabs: [{ id: 'yayasan', label: 'Yayasan Harmoni Dampak Lestari Indonesia', load: () => import('./struktur.js').then((m) => ({ default: m.yayasan })) }, { id: 'ruangpangan', label: 'Ruang Pangan', load: () => import('./struktur.js').then((m) => ({ default: m.ruangPangan })) }, { id: 'alumni', label: 'Direktori Alumni', load: () => import('./alumni.js') }] });
+  tabs: [{ id: 'yayasan', label: 'Yayasan Harmoni Dampak Lestari Indonesia', load: () => import('./struktur.js').then((m) => ({ default: m.yayasan })) }, { id: 'ruangpangan', label: 'Ruang Pangan', load: () => import('./struktur.js').then((m) => ({ default: m.ruangPangan })) }, { id: 'alumni', label: 'Direktori Alumni', load: () => import('./alumni.js') }, { id: 'ringkasan', label: 'Ringkasan', load: () => import('./ringkasan.js') }] });
 /* Direktori Mitra: 8 jenis mitra, masing-masing satu sub-halaman (hanya kotak pencarian, tanpa filter) */
 const mitraTab = (id, label, type) => ({ id, label, load: () => import('./master.js').then((m) => ({ default: m.partnersOf(type) })) });
 export const mitra = composite({ base: 'mitra', title: 'Direktori Mitra', sub: 'Mitra Ruang Pangan berdasarkan jenisnya: pemerintah, jejaring, perusahaan, donatur pangan, komunitas, media, akademik, dan penerima manfaat.',

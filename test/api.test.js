@@ -122,6 +122,14 @@ test('kewenangan: alumni hanya menu terbatas, reguler tanpa tambah mitra/agenda,
   const self = (await call('GET', '/api/users')).body.rows.find((u) => u.username === 'admin'); assert.equal((await call('PUT', '/api/users/' + self.id, { name: 'Administrator', role: 'reguler', active: true, email: '' })).status, 400, 'tidak boleh menurunkan kewenangan sendiri');
 });
 
+test('ringkasan food heroes: agregat, filter kepengurusan, alumni boleh melihat', async () => {
+  await call('POST', '/api/auth/login', { username: 'alumni1', password: 'password1' });
+  const all = await call('GET', '/api/alumni-ringkasan'); assert.equal(all.status, 200);
+  assert.deepEqual(all.body.sections.map((x) => x.key), ['gender', 'agama', 'minat', 'kota', 'univ', 'fakultas', 'jurusan']);
+  for (const x of all.body.sections.filter((z) => ['gender', 'agama', 'kota'].includes(z.key))) assert.equal(x.items.reduce((a, i) => a + i.n, 0), all.body.total, x.key + ' dihitung sekali per orang');
+  const per = await call('GET', '/api/alumni-ringkasan?period=Aksanara'); assert.equal(per.status, 200); assert.ok(per.body.total <= all.body.total);
+  assert.equal((await call('GET', '/api/alumni-ringkasan?period=Ngawur')).status, 400);
+});
 test('login Google: hanya email terdaftar, state/nonce/PKCE divalidasi', async () => {
   process.env.GOOGLE_CLIENT_ID = 'cid.apps.googleusercontent.com'; process.env.GOOGLE_CLIENT_SECRET = 'sec';
   await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });

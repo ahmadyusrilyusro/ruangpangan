@@ -131,7 +131,7 @@ async function route() {
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === def[0]));
   document.querySelectorAll('.nav-kids a.active').forEach((a) => { const b = a.closest('.nav-kids').previousElementSibling; b.setAttribute('aria-expanded', 'true'); a.closest('.nav-kids').hidden = false; });
   const pageTitle = def[4] || def[1]; document.getElementById('title').textContent = pageTitle; document.title = `${pageTitle} – Rangkulan`; setFavicon('/favicon-32x32.png');
-  const view = document.getElementById('view'); view.classList.toggle('wide', id === 'struktur' && (tab || 'yayasan') !== 'alumni'); const tok = ++navToken; destroyCharts();
+  const view = document.getElementById('view'); view.classList.toggle('wide', id === 'struktur' && !['alumni', 'ringkasan'].includes(tab || 'yayasan')); const tok = ++navToken; destroyCharts();
   view.innerHTML = '<div class="skeleton">Memuat dampak…</div>';
   try { if (!state.lock) await lookups(true); const mod = await PAGES[def[0]](); if (tok !== navToken) return; view.innerHTML = ''; await mod.default(view, { tab }); if (state.lock) view.insertAdjacentHTML('afterbegin', lockBanner()); }
   catch (e) { if (tok === navToken) view.innerHTML = `<div class="card empty"><b>Terjadi kesalahan</b>${esc(e.message)}</div>`; }

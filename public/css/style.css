@@ -515,3 +515,9 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 
 .kas-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}.kas-sum .card{padding:14px 16px}.kas-sum b{font-size:22px;display:block;margin-top:2px}@media(max-width:700px){.kas-sum{grid-template-columns:1fr}}
 .kas-pg{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;flex-wrap:wrap}
+/* Ringkasan Food Heroes */
+.rk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start}.rk-full{grid-column:1/-1}.rk-card h3{margin:0 0 10px;font-size:15px}
+.rk-list{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto}.rk-row{position:relative;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;background:var(--primary-l);overflow:hidden;min-height:34px}
+.rk-bar{position:absolute;left:0;top:0;bottom:0;background:var(--secondary);opacity:.35}.rk-row>*:not(.rk-bar){position:relative}.rk-l{flex:1;min-width:0}.rk-n{white-space:nowrap}.rk-none{background:#f1f1f1}.rk-none .rk-bar{background:#bbb}
+.rk-logo{width:30px;height:30px;flex:none;display:grid;place-items:center}.rk-logo img{max-width:30px;max-height:30px;object-fit:contain}.rk-badge{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--primary);color:#fff;font-size:8px;font-weight:700;text-align:center;line-height:1;overflow:hidden}
+.rk-gen{display:flex;gap:4px;height:44px}.rk-gl,.rk-gp{display:flex;align-items:center;gap:6px;padding:0 12px;color:#fff;min-width:0;white-space:nowrap;overflow:hidden}.rk-gl{background:var(--primary);border-radius:8px 0 0 8px;justify-content:flex-start}.rk-gp{background:var(--accent);color:#333;border-radius:0 8px 8px 0;justify-content:flex-end}
