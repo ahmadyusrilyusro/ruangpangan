@@ -4,7 +4,7 @@
 const express = require('express');
 const { q, q1 } = require('./db');
 const { HttpError } = require('./logic');
-const { upgrade } = require('./profile');
+const { upgrade, jurusanBaku } = require('./profile');
 const { KP, FORMAT } = require('./members');
 
 /* Angkatan bergabung selalu mengikuti rentang nomor anggota (pembagian resmi), bukan isian profil. */
@@ -63,9 +63,10 @@ function tally(people, pick) {
   }
   return [...m.values()].sort((a, b) => (a.label === BELUM) - (b.label === BELUM) || b.n - a.n || a.label.localeCompare(b.label, 'id'));
 }
-const kampus = (d) => (d.education || []).filter((e) => e.jenjang && e.jenjang !== 'SMA');
-function ringkasan(people) {
-  const edu = (f) => (d) => kampus(d).map(f);
+/* grup pendidikan: sarjana = Diploma (D3/D4) dan Sarjana (S1); magister = S2 */
+const kampus = (d, grp) => (d.education || []).filter((e) => (grp === 'magister' ? e.jenjang === 'S2' : ['D3', 'D4', 'S1'].includes(e.jenjang)));
+function ringkasan(people, grp) {
+  const edu = (f) => (d) => kampus(d, grp).map(f);
   return [
     { key: 'gender', title: 'Jenis Kelamin', items: tally(people, (d) => [d.identity && d.identity.jenis_kelamin]) },
     { key: 'agama', title: 'Agama', items: tally(people, (d) => [d.identity && d.identity.agama]) },
@@ -73,7 +74,7 @@ function ringkasan(people) {
     { key: 'kota', title: 'Kota Alamat Asal', items: tally(people, (d) => [d.address && d.address.ktp && d.address.ktp.kab && d.address.ktp.kab.nama]) },
     { key: 'univ', title: 'Universitas', items: tally(people, edu((e) => (e.universitas === 'Lainnya' ? e.universitas_lain : e.universitas))) },
     { key: 'fakultas', title: 'Fakultas', items: tally(people, edu((e) => (e.fakultas === 'Lainnya' ? e.fakultas_lain : e.fakultas))) },
-    { key: 'jurusan', title: 'Jurusan', items: tally(people, edu((e) => e.jurusan)) },
+    { key: 'jurusan', title: 'Jurusan', items: tally(people, edu((e) => jurusanBaku(e.jurusan))) },
   ];
 }
 
@@ -83,7 +84,7 @@ module.exports = function alumniRouter() {
     const per = String(req.query.period || ''); if (per && !KP.includes(per)) throw new HttpError(400, 'Kepengurusan tidak dikenal');
     let rows = await q(SQL + ' ORDER BY r.member_no');
     if (per) { const ok = new Set((await q("SELECT DISTINCT member_no FROM org_members WHERE org='Ruang Pangan' AND member_no IS NOT NULL AND period LIKE ?", per + '%')).map((x) => x.member_no)); rows = rows.filter((x) => ok.has(x.member_no)); }
-    res.json({ total: rows.length, periods: KP, sections: ringkasan(rows.map((x) => (x.data && x.data !== '{}' ? parse(x.data) : null))) });
+    res.json({ total: rows.length, periods: KP, sections: ringkasan(rows.map((x) => (x.data && x.data !== '{}' ? parse(x.data) : null)), req.query.jenjang === 'magister' ? 'magister' : 'sarjana') });
   });
   r.get('/alumni', async (req, res) => {
     const rows = (await q(SQL + ' ORDER BY r.member_no')).map((x) => base(x).row);

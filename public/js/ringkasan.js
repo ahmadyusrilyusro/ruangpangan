@@ -12,16 +12,17 @@ function gender(items) {
 }
 
 export default async function (el) {
-  const st = { period: '' };
-  el.innerHTML = '<div class="toolbar"><div><label class="f">Kepengurusan</label><select class="in" id="rk-p"><option value="">Semua Kepengurusan</option></select></div><div class="sp"></div><div class="small muted" id="rk-n"></div></div><div class="rk-grid" id="rk-g"></div>';
+  const st = { period: '', jenjang: 'sarjana' };
+  el.innerHTML = '<div class="toolbar"><div><label class="f">Kepengurusan</label><select class="in" id="rk-p"><option value="">Semua Kepengurusan</option></select></div><div><label class="f">Pendidikan</label><select class="in" id="rk-j"><option value="sarjana">Diploma dan Sarjana</option><option value="magister">Magister</option></select></div><div class="sp"></div><div class="small muted" id="rk-n"></div></div><div class="rk-grid" id="rk-g"></div>';
   const sel = el.querySelector('#rk-p'), g = el.querySelector('#rk-g');
   const load = async () => {
-    const d = await api('/alumni-ringkasan' + (st.period ? '?period=' + encodeURIComponent(st.period) : ''));
+    const d = await api('/alumni-ringkasan?jenjang=' + st.jenjang + (st.period ? '&period=' + encodeURIComponent(st.period) : ''));
     if (sel.options.length === 1) sel.insertAdjacentHTML('beforeend', d.periods.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join(''));
     el.querySelector('#rk-n').textContent = `${d.total} Food Heroes`;
     const sec = (s) => `<section class="card rk-card${s.key === 'gender' ? ' rk-full' : ''}"><h3>${esc(s.title)}</h3>${s.key === 'gender' ? gender(s.items) : `<div class="rk-list">${rows(s.items, s.key === 'univ')}</div>`}</section>`;
     g.innerHTML = d.total ? d.sections.map(sec).join('') : '<div class="card empty"><b>Belum ada data</b></div>';
   };
   sel.onchange = () => { st.period = sel.value; load().catch(() => {}); };
+  el.querySelector('#rk-j').onchange = (e) => { st.jenjang = e.target.value; load().catch(() => {}); };
   await load();
 }

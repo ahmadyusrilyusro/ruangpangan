@@ -50,7 +50,18 @@ function fakultasOf(e) {
   if (v === 'Lainnya') return { fakultas: 'Lainnya', fakultas_lain: String(e.fakultas_lain || '').trim() };
   const b = fakultasBaku(v); return b ? { fakultas: b, fakultas_lain: '' } : { fakultas: 'Lainnya', fakultas_lain: v };
 }
+/* Jurusan: isian bebas, dirapikan saat dibaca (spasi/kapital, awalan Jurusan/S1, salah ketik). Nama fakultas atau "-" di kolom jurusan dianggap salah isi (''). */
+const JURUSAN = ['Agribisnis', 'Akuntansi', 'Manajemen', 'Biologi', 'Teknologi Hasil Pertanian', 'Ilmu Komunikasi', 'Sosiologi', 'Teknologi Pangan', 'Ekonomi Pembangunan', 'Fisika', 'Ilmu Administrasi Bisnis', 'Kimia', 'Administrasi Publik', 'Budidaya Tanaman Pangan', 'Ekonomi Syariah', 'Farmasi', 'Ilmu Hukum', 'Matematika', 'Pendidikan Bahasa Inggris', 'Pendidikan Bahasa dan Sastra Indonesia', 'Teknik Elektro', 'Teknik Lingkungan', 'Teknik Mesin'];
+const JUR_ALIAS = { 'budidaya tanaman panga': 'Budidaya Tanaman Pangan', hukum: 'Ilmu Hukum' };
+function jurusanBaku(raw) {
+  let t = String(raw || '').replace(/\s+/g, ' ').trim().replace(/^(jurusan|s1|s2|d3|d4|prodi|program studi)\s+/i, '').trim(); if (!t || /^[-–.]+$/.test(t)) return '';
+  if (t === t.toLowerCase() || t === t.toUpperCase()) t = t.toLowerCase().replace(/(^|\s)(\S)/g, (m, a, c) => a + c.toUpperCase()).replace(/\bDan\b/g, 'dan');
+  const k = t.toLowerCase(); if (JUR_ALIAS[k]) return JUR_ALIAS[k];
+  if (k === 'ilmu pengetahuan sosial' || fakultasBaku(t)) return ''; // nama fakultas, bukan jurusan
+  return JURUSAN.find((x) => x.toLowerCase() === k) || t;
+}
 const OPT = {
+  jurusan: JURUSAN,
   fakultas: FAKULTAS, fakultas_univ: FAKULTAS_UNIV,
   organisasi: ORGS, teams: RP_TEAMS, posisi: POSISI, posisi_rp: POSISI_RP, posisi_rp_lama: POSISI_RP_LAMA, kepengurusan_lama_sd: 'Saivara',
   departments: { 'Ruang Pangan': Object.keys(RP_TEAMS), Yayasan: YAYASAN_DEPTS },
@@ -375,6 +386,7 @@ module.exports = function profileRouter() {
 module.exports.OPT = OPT;
 module.exports.progressRows = progressRows;
 module.exports.upgrade = upgrade;
+module.exports.jurusanBaku = jurusanBaku;
 /* kelengkapan profil 100% (seluruh isian wajib terisi) — dipakai untuk membuka Direktori Alumni */
 module.exports.completeness = async (user) => {
   const row = await q1('SELECT data, photo_formal, photo_ceremony FROM user_profiles WHERE user_id=?', user.id);

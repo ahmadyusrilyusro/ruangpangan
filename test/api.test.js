@@ -129,13 +129,17 @@ test('fakultas baku: pemetaan data lama dan dropdown', async () => {
   assert.deepEqual([fk('Kedokteran Hewan').fakultas, fk('Kedokteran Hewan').fakultas_lain], ['Lainnya', 'Kedokteran Hewan']); assert.equal(fk('Lainnya').fakultas, 'Lainnya');
   assert.ok(OPT.fakultas.length === 12 && OPT.fakultas_univ['Institut Teknologi Sumatera'].includes('Teknologi Industri'));
 });
+test('jurusan: perapian nama dan salah isi', async () => {
+  const { jurusanBaku: j } = require('../server/profile');
+  for (const [a, b] of [['S1 Manajemen', 'Manajemen'], ['Jurusan Teknologi Hasil Pertanian', 'Teknologi Hasil Pertanian'], ['ILMU HUKUM', 'Ilmu Hukum'], ['Hukum', 'Ilmu Hukum'], ['BUDIDAYA TANAMAN PANGA', 'Budidaya Tanaman Pangan'], ['teknik mesin', 'Teknik Mesin'], ['administrasi publik', 'Administrasi Publik'], ['Magister Pendidikan Bahasa Inggris', 'Magister Pendidikan Bahasa Inggris'], ['-', ''], ['MIPA', ''], ['Teknik', ''], ['Ekonomi', ''], ['Ilmu pengetahuan sosial', ''], ['Teknologi Informasi', ''], ['Agribisnis', 'Agribisnis']]) assert.equal(j(a), b, a);
+});
 test('ringkasan food heroes: agregat, filter kepengurusan, alumni boleh melihat', async () => {
   await call('POST', '/api/auth/login', { username: 'alumni1', password: 'password1' });
   const all = await call('GET', '/api/alumni-ringkasan'); assert.equal(all.status, 200);
   assert.deepEqual(all.body.sections.map((x) => x.key), ['gender', 'agama', 'minat', 'kota', 'univ', 'fakultas', 'jurusan']);
   for (const x of all.body.sections.filter((z) => ['gender', 'agama', 'kota'].includes(z.key))) assert.equal(x.items.reduce((a, i) => a + i.n, 0), all.body.total, x.key + ' dihitung sekali per orang');
   const per = await call('GET', '/api/alumni-ringkasan?period=Aksanara'); assert.equal(per.status, 200); assert.ok(per.body.total <= all.body.total);
-  assert.equal((await call('GET', '/api/alumni-ringkasan?period=Ngawur')).status, 400);
+  assert.equal((await call('GET', '/api/alumni-ringkasan?period=Ngawur')).status, 400); assert.equal((await call('GET', '/api/alumni-ringkasan?jenjang=magister')).status, 200);
 });
 test('login Google: hanya email terdaftar, state/nonce/PKCE divalidasi', async () => {
   process.env.GOOGLE_CLIENT_ID = 'cid.apps.googleusercontent.com'; process.env.GOOGLE_CLIENT_SECRET = 'sec';
