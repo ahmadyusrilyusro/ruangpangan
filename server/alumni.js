@@ -72,6 +72,8 @@ function ringkasan(people, grp) {
     { key: 'agama', title: 'Agama', items: tally(people, (d) => [d.identity && d.identity.agama]) },
     { key: 'minat', title: 'Minat', items: tally(people, (d) => (d.interests && d.interests.hobi) || []) },
     { key: 'kota', title: 'Kota Alamat Asal', items: tally(people, (d) => [d.address && d.address.ktp && d.address.ktp.kab && d.address.ktp.kab.nama]) },
+    { key: 'perusahaan', title: 'Perusahaan', items: tally(people, (d) => (d.jobs || []).map((j) => j.perusahaan)) },
+    { key: 'posisi', title: 'Posisi', items: tally(people, (d) => (d.jobs || []).map((j) => j.jabatan)) },
     { key: 'univ', title: 'Universitas', items: tally(people, edu((e) => (e.universitas === 'Lainnya' ? e.universitas_lain : e.universitas))) },
     { key: 'fakultas', title: 'Fakultas', items: tally(people, edu((e) => (e.fakultas === 'Lainnya' ? e.fakultas_lain : e.fakultas))) },
     { key: 'jurusan', title: 'Jurusan', items: tally(people, edu((e) => jurusanBaku(e.jurusan))) },

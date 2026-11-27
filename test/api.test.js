@@ -136,7 +136,7 @@ test('jurusan: perapian nama dan salah isi', async () => {
 test('ringkasan food heroes: agregat, filter kepengurusan, alumni boleh melihat', async () => {
   await call('POST', '/api/auth/login', { username: 'alumni1', password: 'password1' });
   const all = await call('GET', '/api/alumni-ringkasan'); assert.equal(all.status, 200);
-  assert.deepEqual(all.body.sections.map((x) => x.key), ['gender', 'agama', 'minat', 'kota', 'univ', 'fakultas', 'jurusan']);
+  assert.deepEqual(all.body.sections.map((x) => x.key), ['gender', 'agama', 'minat', 'kota', 'perusahaan', 'posisi', 'univ', 'fakultas', 'jurusan']);
   for (const x of all.body.sections.filter((z) => ['gender', 'agama', 'kota'].includes(z.key))) assert.equal(x.items.reduce((a, i) => a + i.n, 0), all.body.total, x.key + ' dihitung sekali per orang');
   const per = await call('GET', '/api/alumni-ringkasan?period=Aksanara'); assert.equal(per.status, 200); assert.ok(per.body.total <= all.body.total);
   assert.equal((await call('GET', '/api/alumni-ringkasan?period=Ngawur')).status, 400); assert.equal((await call('GET', '/api/alumni-ringkasan?jenjang=magister')).status, 200);
