@@ -4,7 +4,7 @@ import { api, esc } from './core.js';
 const UNIV = { 'Universitas Lampung': ['unila', 'UNILA'], 'Institut Teknologi Sumatera': ['itera', 'ITERA'], 'Universitas Islam Negeri Raden Intan Lampung': ['uin-ril', 'UIN RIL'], 'Politeknik Negeri Lampung': ['polinela', 'POLINELA'], 'IIB Darmajaya': ['darmajaya', 'IIB DJ'], 'Universitas Teknokrat Indonesia': ['teknokrat', 'UTI'], 'Universitas Malahayati': ['malahayati', 'UNMAL'], 'Universitas Bandar Lampung': ['ubl', 'UBL'], 'Politeknik Kesehatan Tanjung Karang': ['poltekkes', 'POLTEKKES'], 'Universitas Saburai': ['saburai', 'SABURAI'] };
 const ini = (s) => s.split(/\s+/).filter((w) => /^[A-Za-z]/.test(w)).slice(0, 3).map((w) => w[0]).join('').toUpperCase() || '?';
 /* Logo: berkas /img/univ/<kode>.png; bila belum ada, tampil lencana singkatan (kotak putih yang sama) */
-const logo = (label) => { const u = UNIV[label] || [null, ini(label)]; const b = `<span class="rk-badge">${esc(u[1])}</span>`; return `<span class="rk-logo">${u[0] ? `<img src="/img/univ/${u[0]}.png" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'rk-badge',textContent:'${esc(u[1])}'}))">` : b}</span>`; };
+const logo = (label) => { const u = UNIV[label] || (/pertanian bogor|^ipb$/i.test(label) ? ['ipb', 'IPB'] : [null, ini(label)]); const b = `<span class="rk-badge">${esc(u[1])}</span>`; return `<span class="rk-logo">${u[0] ? `<img src="/img/univ/${u[0]}.png" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'rk-badge',textContent:'${esc(u[1])}'}))">` : b}</span>`; };
 
 /* Ikon garis putih (24x24) di dalam lingkaran berwarna */
 const C = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
