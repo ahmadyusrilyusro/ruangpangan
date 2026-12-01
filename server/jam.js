@@ -5,10 +5,10 @@ const { HttpError, bad, str } = require('./logic');
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const jam = (v, required = true) => { const s = str(v, 5); if (!s) { if (required) throw bad('Isi jam patokan aktivitas (format JJ:MM)'); return null; } if (!TIME_RE.test(s)) throw bad('Jam patokan tidak valid (format JJ:MM)'); return s; };
 /* pelapor wajib sudah presensi pada aktivitas itu (koordinator: sudah membuka QR). Admin dikecualikan. */
-async function reportOk(user, src, actId) { // true bila boleh melapor: admin, aktivitas lama/backdate, atau pelapor sudah presensi
-  if (user.role === 'admin') return true;
+async function reportOk(user, src, actId) { // true bila boleh melapor: QR sudah dibuka (admin) / pelapor sudah presensi; aktivitas lama atau backdate dikecualikan
   const a = src === 'kg' ? await q1('SELECT start_time, act_date, created_at FROM kg_activities WHERE id=?', Number(actId)) : await q1('SELECT start_time, agenda_date act_date, created_at FROM fr_agendas WHERE id=?', Number(actId));
   if (!a || !a.start_time || String(a.created_at).slice(0, 10) > a.act_date) return true; // aktivitas lama (tanpa jam patokan) atau dibuat backdate: laporan tanpa syarat presensi
+  if (user.role === 'admin') return !!(await q1('SELECT 1 x FROM presensi_sesi WHERE src=? AND act_id=?', src, Number(actId))); // admin: cukup QR sudah dibuka
   return !!(await q1('SELECT 1 x FROM presensi_sesi s JOIN presensi_aktivitas p ON p.sesi_id=s.id WHERE s.src=? AND s.act_id=? AND p.user_id=?', src, Number(actId), user.id));
 }
 async function assertPresensi(user, src, actId) {

@@ -1292,7 +1292,7 @@ test('presensi: Buka QR Presensi hanya 30 menit sebelum jam patokan; status tomb
   try {
     const nm = (await call('GET', '/api/auth/me')).body; assert.ok(nm.user);
     const fut = (await call('POST', '/api/kg/agendas', { grp: 'event_internal', title: 'Uji Jendela QR', act_date: '2099-01-05', start_time: '09:00', coordinator: kc.koordinator[0], members: [] })).body;
-    const st = (await call('GET', `/api/presensi/aktivitas/kg/${fut.id}/status`)).body; assert.equal(st.opens_at, '08:30'); assert.equal(st.can_open, false); assert.equal(st.can_operate, true); assert.equal(st.opened, false); assert.equal(st.lapor_ok, true, 'admin dikecualikan');
+    const st = (await call('GET', `/api/presensi/aktivitas/kg/${fut.id}/status`)).body; assert.equal(st.opens_at, '08:30'); assert.equal(st.can_open, false); assert.equal(st.can_operate, true); assert.equal(st.opened, false); assert.equal(st.lapor_ok, false, 'admin pun harus membuka QR dulu');
     const t = (await call('POST', '/api/kg/agendas', { grp: 'event_internal', title: 'Uji QR Hari Ini', act_date: today, start_time: '23:59', coordinator: kc.koordinator[0], members: [] })).body;
     const jkt = new Date(Date.now() + 7 * 36e5).toISOString().slice(11, 16);
     if (jkt < '23:29') { assert.equal((await call('POST', `/api/presensi/aktivitas/kg/${t.id}/sesi`)).status, 400, 'sebelum 23:29 belum boleh'); assert.equal((await call('GET', `/api/presensi/aktivitas/kg/${t.id}/status`)).body.can_open, false); }
