@@ -257,3 +257,18 @@ export function ubahPatokan(src, id, awal, onDone) {
   m.el.querySelector('#js').onclick = (e) => busy(e.target, async () => { const er = m.el.querySelector('#je'); er.hidden = true;
     try { const r = await papi(`/admin/patokan/${src}/${id}`, { method: 'PUT', body: { start_time: m.el.querySelector('#jt').value, alasan: m.el.querySelector('#ja').value, hitung_ulang: m.el.querySelector('#jh').checked } }); toast(`Jam patokan tersimpan${m.el.querySelector('#jh').checked ? ` (${r.diubah} status presensi berubah)` : ''}`); m.close(); onDone?.(); } catch (x) { er.hidden = false; er.textContent = x.message; } });
 }
+
+/* Tombol di jendela detail aktivitas: Buka QR Presensi (hijau; hanya koordinator, VP, admin; dibuka 30 menit sebelum jam patokan) dan Lapor Aktivitas (abu-abu sampai presensi) */
+export async function attachPresensi(host, { src, id, showLapor, onReport }) {
+  const G = 'background:#2B6B5C;color:#fff;font-weight:600', GR = 'background:#c9cfcc;color:#fff;cursor:not-allowed';
+  const draw = async () => {
+    let s = null; try { s = await papi(`/aktivitas/${src}/${id}/status`); } catch { /* tampil abu-abu */ }
+    const qr = s?.can_operate ? `<button class="btn ${s.opened && s.can_open ? 'ghost' : ''}" id="pq" ${s.can_open ? '' : 'disabled'} style="${s.can_open && !s.opened ? G : s.can_open ? '' : GR}">${icon('eye')} ${s.opened ? 'Tampilkan QR Presensi' : 'Buka QR Presensi'}</button>` : '';
+    const note = !s ? '' : s.can_operate && !s.start ? 'Jam patokan belum diisi. Hubungi admin yang berhak mengubah jam patokan.' : s.can_operate && !s.can_open && !s.opened ? `QR dibuka pukul ${s.opens_at} (30 menit sebelum jam patokan ${s.start}).` : '';
+    const ok = !!s?.lapor_ok;
+    host.innerHTML = `${note ? `<span class="small muted" style="flex:1;min-width:160px">${esc(note)}</span>` : ''}${qr}${showLapor ? `<button class="btn" id="lp" ${ok ? '' : 'disabled'} style="${ok ? G : GR}" ${ok ? '' : 'title="Presensi dulu sebelum melapor"'}>Lapor Aktivitas</button>` : ''}`;
+    host.querySelector('#pq')?.addEventListener('click', () => operatorScreen({ ...s }, draw));
+    host.querySelector('#lp')?.addEventListener('click', () => { if (ok) onReport(); });
+  };
+  await draw();
+}

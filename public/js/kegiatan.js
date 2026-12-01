@@ -42,9 +42,9 @@ function reportForm(el, g, confirmed, cfg, onSaved) {
 function agendaDetail(g, { reload, report }) {
   const m = modal('Detail Aktivitas', `${kv([['Kegiatan', `<b>${esc(g.title)}</b>`], ['Tanggal', tgl(g.act_date)], ['Jam patokan', esc(g.start_time || '–')], ['Lokasi', esc(g.location)], ['Keterangan', esc(g.description)], ['Jenis penugasan', modeBadge(g)], ['Koordinator', esc(g.coordinator)], ['Bentuk kepanitiaan', esc(g.panitia || 'Lunik')], ['Anggota', esc(crewText(g, g.members))]])}
     ${g.mode === 'konfirmatif' && g.resp ? `<div style="margin:14px 0 6px"><b>Konfirmasi kehadiran</b></div>${progress(g.resp)}${respButtons(g)}<div style="margin-top:12px">${respLists(g.resp)}</div>` : ''}`,
-    { size: 'wide', footer: `${g.act_date <= jakartaNow().date ? '<button class="btn" id="lp" style="background:#2B6B5C;color:#fff;font-weight:600">Lapor Aktivitas</button>' : ''}<button class="btn ghost" data-close>Tutup</button>` });
+    { size: 'wide', footer: '<span id="pf" style="display:contents"></span><button class="btn ghost" data-close>Tutup</button>' });
   m.el.addEventListener('click', async (e) => { if (await handleRespond(e, 'kg', () => { m.close(); reload(); })) return; });
-  m.el.querySelector('#lp')?.addEventListener('click', () => { m.close(); report(g); });
+  import('./presensi.js').then((P) => P.attachPresensi(m.el.querySelector('#pf'), { src: 'kg', id: g.id, showLapor: g.act_date <= jakartaNow().date, onReport: () => { m.close(); report(g); } })).catch(() => {});
 }
 
 export const aktivitas = (grp, label) => async (el) => {

@@ -137,3 +137,6 @@ Server menolak (`403`) endpoint di luar daftar untuk kewenangan Alumni. Migrasi 
 
 ## Bentuk kepanitiaan (kartu aktivitas)
 Setiap aktivitas punya isian **Bentuk Kepanitiaan**: **Lunik** (koordinator dan anggota, tanpa jobdesc) atau **Balak** (setiap anggota wajib punya Spesifik Tugas). Spesifik Tugas: Sekretaris dan Bendahara (maks 1), Moderator dan Acara (maks 3), Relasi dan Kerjasama (maks 2), Perlengkapan (maks 3), Desain dan Dokumentasi (maks 1). Daftar tugas ada di `server/panitia.js` dan `JOBS` di `public/js/foodrescue.js`. "Food Heroes" di agenda diganti menjadi **Anggota**.
+
+## Buka QR Presensi dan Lapor (detail aktivitas)
+Di jendela detail semua aktivitas ada tombol **Buka QR Presensi** (hanya koordinator, Vice President-nya, dan admin) di samping **Lapor Aktivitas**. QR baru dapat dibuka **30 menit sebelum jam patokan** (sebelum itu tombol abu-abu dengan keterangan jamnya; server menolak). Selama pelapor belum presensi, Lapor abu-abu dan server menolak; admin dikecualikan. Jam patokan wajib saat membuat aktivitas; bila kosong (aktivitas lama), koordinator menghubungi admin untuk mengisinya. Tes memakai `QR_OPEN_MENIT` untuk menggeser jendela.

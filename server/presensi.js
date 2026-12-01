@@ -9,7 +9,7 @@ const { q, q1, run, tx, onInit, nextCode, nowStr, todayStr, addDays, getSettings
 const { HttpError, bad, str } = require('./logic');
 const FR = require('./foodrescue');
 const { GROUPS } = require('./kegiatan');
-const { TIME_RE } = require('./jam');
+const { TIME_RE, reportOk, opensAt } = require('./jam');
 
 const DDL = [
   `CREATE TABLE IF NOT EXISTS presensi_sekret(id SERIAL PRIMARY KEY, code TEXT UNIQUE NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id), member_no TEXT, name TEXT NOT NULL, tgl TEXT NOT NULL, jam TEXT NOT NULL, tujuan TEXT NOT NULL,
@@ -189,6 +189,7 @@ module.exports = function presensiRouter({ ADMIN, idem }) {
     if (act.status !== 'Direncanakan') throw bad('Aktivitas ini sudah dilaporkan');
     if (act.date !== todayStr()) throw bad('Presensi hanya dapat dibuka pada hari pelaksanaan aktivitas');
     if (!act.start || !TIME_RE.test(act.start)) throw bad('Jam patokan aktivitas belum diisi. Minta admin atau pembuat aktivitas mengisinya lewat Ubah aktivitas.');
+    if (nowStr().slice(0, 16) < `${act.date}T${opensAt(act.start)}`) throw bad(`QR presensi baru dapat dibuka mulai pukul ${opensAt(act.start)} (30 menit sebelum jam patokan ${act.start})`);
     const patokan = `${act.date}T${act.start}:00`;
     const out = await tx(async () => {
       let s = await sesiOf(act.src, act.id); const t = nowStr();
@@ -200,6 +201,12 @@ module.exports = function presensiRouter({ ADMIN, idem }) {
     if (req.user.role !== 'admin' && !(await q1('SELECT 1 x FROM presensi_aktivitas WHERE sesi_id=? AND user_id=?', out.id, req.user.id))) hadir = await record(req, res, out, 'buka');
     await audit(req.user, 'PRESENSI_BUKA', 'presensi', out.code, `${act.code} · ${act.title} · patokan ${act.start}`, req.ip);
     res.json({ code: out.code, patokan: act.start, status: out.status, hadir });
+  });
+  /* status tombol di detail aktivitas: Buka QR Presensi (30 menit sebelum jam patokan) dan syarat Lapor */
+  r.get('/presensi/aktivitas/:src/:id/status', async (req, res) => {
+    const act = await actInfo(req.params.src, req.params.id); const s = await sesiOf(act.src, act.id);
+    const mine = s ? !!(await q1('SELECT 1 x FROM presensi_aktivitas WHERE sesi_id=? AND user_id=?', s.id, req.user.id)) : false; const ok = !!act.start && TIME_RE.test(act.start); const oa = ok ? opensAt(act.start) : null;
+    res.json({ src: act.src, id: act.id, title: act.title, label: act.label, code: act.code, date: act.date, start: ok ? act.start : null, can_operate: await canOperate(req.user, act), opens_at: oa, can_open: ok && act.status === 'Direncanakan' && act.date === todayStr() && nowStr().slice(0, 16) >= `${act.date}T${oa}`, opened: !!s, mine, lapor_ok: await reportOk(req.user, act.src, act.id) });
   });
   /* operator: QR terkini + daftar hadir (dipanggil klien tiap 8 detik) */
   r.get('/presensi/aktivitas/:src/:id/qr', async (req, res) => {
