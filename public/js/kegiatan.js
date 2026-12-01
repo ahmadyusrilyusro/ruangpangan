@@ -60,7 +60,7 @@ async function editReported(a, done) {
 function agendaDetail(g, { reload, report }) {
   const m = modal('Detail Aktivitas', `${kv([['Kegiatan', `<b>${esc(g.title)}</b>`], ['Tanggal', tgl(g.act_date)], ['Jam patokan', esc(g.start_time || '–')], ['Lokasi', esc(g.location)], ['Keterangan', esc(g.description)], ['Jenis penugasan', modeBadge(g)], ['Koordinator', esc(g.coordinator)], ['Bentuk kepanitiaan', esc(g.panitia || 'Lunik')], ['Anggota', esc(crewText(g, g.members))]])}
     ${g.mode === 'konfirmatif' && g.resp ? `<div style="margin:14px 0 6px"><b>Konfirmasi kehadiran</b></div>${progress(g.resp)}${respButtons(g)}<div style="margin-top:12px">${respLists(g.resp)}</div>` : ''}`,
-    { size: 'wide', footer: '<span id="pf" style="display:contents"></span><button class="btn ghost" data-close>Tutup</button>' });
+    { size: 'wide', footer: '<span id="pf" style="display:contents"></span>' });
   m.el.addEventListener('click', async (e) => { if (await handleRespond(e, 'kg', () => { m.close(); reload(); })) return; });
   import('./presensi.js').then((P) => P.attachPresensi(m.el.querySelector('#pf'), { src: 'kg', id: g.id, showLapor: g.act_date <= jakartaNow().date, onReport: () => { m.close(); report(g); } })).catch(() => {});
 }

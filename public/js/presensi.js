@@ -93,9 +93,9 @@ export async function aktivitas(el) {
   const card = (a) => `<div class="card pa-card"><div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:200px"><b>${esc(a.title)}</b><div class="small muted">${esc(a.label)} · ${esc(a.code)}</div><div class="small">${tgl(a.date)}${a.start ? ' · patokan ' + esc(a.start) : ''}${a.hari_ini ? ' · <b style="color:var(--primary)">Hari ini</b>' : ''}</div><div class="small muted">Koordinator: ${esc(a.coordinator)}</div></div><div class="pa-act">
       ${a.mine ? `<span class="badge ${a.mine.status === 'Tepat Waktu' ? 'b-ok' : 'b-warn'}">Hadir ${esc(a.mine.jam)} · ${esc(a.mine.status)}</span>` : ''}
       ${!a.hari_ini ? '<span class="small muted">Presensi dibuka pada hari pelaksanaan</span>' : ''}
-      ${a.hari_ini && a.can_operate ? `<button class="btn" data-op="${a.src}:${a.id}">${icon('eye')} ${a.sesi && a.mine ? 'Tampilkan QR' : 'Buka QR'}</button>` : ''}
-      ${a.hari_ini && !a.mine && !a.can_operate && a.sesi?.status === 'Buka' ? `<button class="btn" data-sc="${a.src}:${a.id}">${icon('camera')} Presensi</button>` : ''}
-      ${a.hari_ini && !a.mine && !a.can_operate && !(a.sesi?.status === 'Buka') ? `<span class="small muted">${a.sesi ? 'Presensi sudah ditutup' : 'Menunggu koordinator membuka presensi'}</span>` : ''}
+      ${a.hari_ini && (a.can_operate || a.can_run || !a.sesi) ? `<button class="btn" data-op="${a.src}:${a.id}">${icon('eye')} ${a.sesi && a.mine ? 'Tampilkan QR' : 'Buka QR'}</button>` : ''}
+      ${a.hari_ini && !a.mine && !a.can_operate && !a.can_run && a.sesi?.status === 'Buka' ? `<button class="btn" data-sc="${a.src}:${a.id}">${icon('camera')} Presensi</button>` : ''}
+      ${a.hari_ini && !a.mine && !a.can_operate && !a.can_run && a.sesi && a.sesi.status !== 'Buka' ? '<span class="small muted">Presensi sudah ditutup</span>' : ''}
       ${a.sesi ? `<span class="small muted">${a.sesi.hadir} hadir · patokan ${esc(a.sesi.patokan)}</span>` : ''}</div></div></div>`;
   el.innerHTML = head('Presensi – Aktivitas', sub) + (d.rows.length ? `<div class="pa-list">${d.rows.map(card).join('')}</div>` : '<div class="card empty"><b>Belum ada aktivitas</b>Aktivitas yang direncanakan dalam 2 minggu ke depan tampil di sini. Aktivitas ditambahkan lewat menu Food Rescue, Food Drive, Delegasi, Kemitraan, Pendanaan, atau Event.</div>');
   const find = (v) => d.rows.find((a) => `${a.src}:${a.id}` === v);
@@ -110,11 +110,12 @@ function operatorScreen(a, onDone) {
   const setup = () => {
     ob.innerHTML = `<div class="alert err" id="oe" hidden></div><p class="small muted" style="margin-top:0">${esc(a.label)} · ${esc(a.code)} · ${tgl(a.date)}</p>
       <dl class="kv"><dt>Jam patokan</dt><dd><b>${a.start ? esc(a.start) : '–'}</b> (ditetapkan saat aktivitas dibuat)</dd></dl>
+      ${a.pengganti ? '<div class="alert warn small"><b>Pengingat:</b> Anda bukan koordinator aktivitas ini. Lanjutkan hanya bila koordinator berhalangan hadir; Anda yang tercatat membuka presensi.</div>' : ''}
       ${a.start ? '<div class="alert info small">Dengan membuka QR, kehadiran Anda tercatat <b>sekarang</b>: <b>Tepat Waktu</b> bila sampai jam patokan, <b>Terlambat</b> bila sesudahnya. QR tetap dapat dibuka walau sudah lewat jam patokan, dan peserta yang memindai sesudah jam patokan berstatus Terlambat.</div>' : '<div class="alert warn">Jam patokan aktivitas belum diisi. Minta admin atau pembuat aktivitas mengisinya lewat Ubah aktivitas.</div>'}
-      <div style="margin-top:16px"><button class="btn" id="og" ${a.start ? '' : 'disabled'}>Buka QR dan catat kehadiran saya</button></div>`;
+      <div style="margin-top:16px"><button class="btn" id="og" ${a.start ? '' : 'disabled'}>${a.pengganti ? 'Ya, koordinator berhalangan. Buka QR dan catat kehadiran saya' : 'Buka QR dan catat kehadiran saya'}</button></div>`;
     ob.querySelector('#og').onclick = (e) => busy(e.target, async () => {
       const er = ob.querySelector('#oe'); er.hidden = true;
-      try { const r = await papi(base + '/sesi', { method: 'POST', key: uuid() }); if (r.hadir) toast(`Kehadiran Anda tercatat pukul ${r.hadir.jam} (${r.hadir.status})`); show(); } catch (x) { er.hidden = false; er.textContent = x.message; }
+      try { const r = await papi(base + '/sesi', { method: 'POST', key: uuid(), body: a.pengganti ? { confirm_pengganti: true } : undefined }); if (r.hadir) toast(`Kehadiran Anda tercatat pukul ${r.hadir.jam} (${r.hadir.status})`); show(); } catch (x) { er.hidden = false; er.textContent = x.message; }
     });
   };
   const show = async () => {

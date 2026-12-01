@@ -1033,7 +1033,7 @@ test('Presensi: sekret (GPS, sekali sehari), QR aktivitas, satu HP satu akun', a
   await require('../server/db').run('UPDATE kg_activities SET start_time=NULL WHERE id=?', a3); // aktivitas lama tanpa jam patokan
   assert.equal((await P('POST', `/aktivitas/kg/${a3}/sesi`, null, adm)).status, 400, 'QR tidak dapat dibuka tanpa jam patokan');
   const list = (await P('GET', '/aktivitas', null, ca)).body; const row = list.rows.find((x) => x.id === a1 && x.src === 'kg'); assert.ok(row); assert.equal(row.can_operate, false); assert.equal(row.sesi, null);
-  assert.equal((await P('POST', `/aktivitas/kg/${a1}/sesi`, null, ca)).status, 403); // bukan koordinator
+  assert.equal((await P('POST', `/aktivitas/kg/${a1}/sesi`, null, ca)).status, 400); // bukan koordinator: wajib konfirmasi pengganti
   assert.equal((await P('GET', `/aktivitas/kg/${a1}/qr`, null, adm)).status, 400); // sesi belum dibuka
   const s1 = await P('POST', `/aktivitas/kg/${a1}/sesi`, { patokan: '00:01' }, adm); assert.equal(s1.status, 200); assert.equal(s1.body.patokan, '23:59', 'patokan dari kartu aktivitas, tidak dapat diubah koordinator'); assert.equal(s1.body.hadir, null, 'admin tidak dicatat hadir'); assert.match(s1.body.code, /^PSA-\d{4}-\d{4}$/);
   const q1r = (await P('GET', `/aktivitas/kg/${a1}/qr`, null, adm)).body; assert.match(q1r.token, /^RP1\.\d+\.\d+\./); assert.ok(q1r.ms_next > 0 && q1r.ms_next <= 8000);
@@ -1320,4 +1320,19 @@ test('agenda: hapus project, event, dan jadwal hanya oleh admin', async () => {
   cookie = adminC; assert.equal((await call('DELETE', `/api/dir/project/${p.id}`)).status, 200); assert.equal((await call('GET', `/api/dir/project/${p.id}`)).status, 404);
   assert.equal((await call('DELETE', `/api/dir/event/${e.id}`)).status, 200); assert.equal((await call('DELETE', `/api/dir/project/${p.id}`)).status, 404);
   assert.equal((await call('DELETE', '/api/dir/prosedur/1')).status, 405, 'modul lain tidak dapat dihapus');
+});
+
+test('presensi: pengganti membuka QR bila koordinator berhalangan (konfirmasi, hanya pembuka yang mengelola)', async () => {
+  const adminC = cookie; const kc = (await call('GET', '/api/kg/config?grp=event_internal')).body; const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+  const t = (await call('POST', '/api/kg/agendas', { grp: 'event_internal', title: 'Uji Pengganti QR', act_date: today, start_time: '23:59', coordinator: kc.koordinator[0], members: [] })).body;
+  const login = async (u, pw) => { cookie = ''; await call('POST', '/api/auth/login', { username: u, password: pw }); return cookie; };
+  const F = async (m, u, body, ck, dev) => { const r = await fetch(base + '/api/presensi' + u, { method: m, headers: { 'content-type': 'application/json', cookie: ck, 'x-device-id': dev }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => ({})) }; };
+  const c1 = await login('staff1', 'password1'), c2 = await login('penambah', 'sandi12345'), c3 = await login('alumni1', 'password1'); const D1 = 'd'.repeat(32), D2 = 'e'.repeat(32), D3 = 'f'.repeat(32); const u = `/aktivitas/kg/${t.id}`;
+  assert.equal((await F('GET', u + '/status', null, c1, D1)).body.can_operate, true, 'semua anggota dapat membuka');
+  assert.equal((await F('POST', u + '/sesi', null, c1, D1)).status, 400, 'wajib konfirmasi pengganti');
+  assert.equal((await F('POST', u + '/sesi', { confirm_pengganti: true }, c1, D1)).status, 200);
+  assert.equal((await F('GET', u + '/qr', null, c1, D1)).status, 200, 'pembuka dapat menampilkan QR');
+  assert.equal((await F('POST', u + '/sesi', { confirm_pengganti: true }, c2, D2)).status, 400, 'sudah dibuka orang lain'); assert.equal((await F('GET', u + '/qr', null, c2, D2)).status, 403);
+  assert.equal((await F('POST', u + '/sesi', { confirm_pengganti: true }, c3, D3)).status, 403, 'alumni tidak boleh');
+  cookie = adminC;
 });
