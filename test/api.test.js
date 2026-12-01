@@ -1311,3 +1311,13 @@ test('admin mengubah kegiatan umum yang sudah dilaporkan (alasan wajib, kehadira
   const d = (await call('GET', '/api/kg/activities/' + ag.id)).body; assert.equal(d.title, 'Uji Ubah Laporan 2'); assert.equal(d.act_date, '2026-11-11'); assert.equal(d.report_note, 'catatan baru'); assert.deepEqual(d.kehadiran.tambahan.map((x) => x.name || x), [ppl[2]]); assert.deepEqual(d.kehadiran.tidak_hadir, [ppl[1]]);
   const adminC = cookie; cookie = ''; await call('POST', '/api/auth/login', { username: 'staff1', password: 'password1' }); assert.equal((await call('PUT', '/api/kg/activities/' + ag.id, { ...b, alasan: 'x' })).status, 403); cookie = adminC;
 });
+
+test('agenda: hapus project, event, dan jadwal hanya oleh admin', async () => {
+  const adminC = cookie; const p = (await call('POST', '/api/dir/project', { name: 'Project Uji Hapus', start_date: '2026-12-10' })).body;
+  const e = (await call('POST', '/api/dir/event', { name: 'Event Uji Hapus', event_type: 'Internal', event_date: '2026-12-11' })).body; assert.ok(p.id && e.id);
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'exec1', password: 'password1' });
+  assert.equal((await call('DELETE', `/api/dir/project/${p.id}`)).status, 403, 'executive tidak boleh menghapus');
+  cookie = adminC; assert.equal((await call('DELETE', `/api/dir/project/${p.id}`)).status, 200); assert.equal((await call('GET', `/api/dir/project/${p.id}`)).status, 404);
+  assert.equal((await call('DELETE', `/api/dir/event/${e.id}`)).status, 200); assert.equal((await call('DELETE', `/api/dir/project/${p.id}`)).status, 404);
+  assert.equal((await call('DELETE', '/api/dir/prosedur/1')).status, 405, 'modul lain tidak dapat dihapus');
+});

@@ -146,3 +146,5 @@ Di Riwayat, jendela detail semua aktivitas (Food Rescue, Food Drive, dan kegiata
 
 ## Story Instagram (Food Rescue – Bread Rescue x Holland Bakery)
 Laporan Food Rescue yang memuat project **Bread Rescue x Holland Bakery** punya tombol **Story Instagram** (di jendela narasi setelah laporan tersimpan dan di detail Riwayat). Gambar 1125×2000 PNG digambar di browser (`public/js/story.js`, font Poppins) dari template `public/img/story-bread-rescue.webp` dan data laporan: foto bersama penerima manfaat, tanggal, mitra penerima manfaat, total rupiah/porsi/penerima/berat/emisi, dan nama anggota (tanpa koordinator). Pengguna dapat mengunduhnya sebagai PNG.
+
+Halaman **Agenda** (Project, Event, Jadwal Kegiatan): admin dapat **menghapus** (ikon silang di baris dan tombol Hapus di detail, dengan konfirmasi dan jejak audit). Menghapus project berstatus Berjalan/Selesai mengurangi capaian "Project dijalankan".

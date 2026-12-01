@@ -252,6 +252,13 @@ module.exports = function directories({ auth, idem }) {
     if (m.table === 'org_members') await linkMember(cur.id, d.name);
     await audit(req.user, 'UBAH', m.label.toLowerCase(), cur.code, d[keys[0]], req.ip); res.json({ id: cur.id, code: cur.code });
   });
+  /* hapus: hanya administrator, khusus Agenda (project, event, jadwal) */
+  r.delete('/:mod/:id', async (req, res) => {
+    const m = mod(req); if (!['project', 'event', 'jadwal'].includes(req.params.mod)) throw new HttpError(405, 'Modul ini tidak dapat dihapus');
+    if (req.user.role !== 'admin') throw new HttpError(403, 'Hanya administrator yang dapat menghapus');
+    const cur = await q1(`SELECT * FROM ${m.table} WHERE id=?`, req.params.id); if (!cur) throw new HttpError(404, 'Data tidak ditemukan');
+    await run(`DELETE FROM ${m.table} WHERE id=?`, cur.id); await audit(req.user, 'HAPUS', m.label.toLowerCase(), cur.code, cur[m.fields[0].k], req.ip); res.json({ ok: true });
+  });
   return r;
 };
 module.exports.MODS = MODS;
