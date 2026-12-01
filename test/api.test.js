@@ -757,7 +757,7 @@ test('food rescue: pengaturan donasi, aktivitas, narasi, riwayat, hak akses', as
   const nt = (await call('GET', '/api/notifications')).body; assert.ok(nt.agenda.some((x) => x.id === mas.body.id && x.role === 'Koordinator'));
   assert.equal((await call('GET', '/api/fr/agendas')).body.rows.find((g) => g.id === mas.body.id).mine, true);
   cookie = adminCookie; assert.equal((await call('GET', '/api/notifications')).body.agenda.length, 0); // admin tidak ditugaskan
-  assert.equal((await call('PUT', '/api/fr/activities/' + ok.body.id, body({ location: 'Lokasi Baru' }))).body.location, 'Lokasi Baru');
+  assert.equal((await call('PUT', '/api/fr/activities/' + ok.body.id, body({ location: 'Lokasi Baru' }))).status, 400, 'alasan wajib'); assert.equal((await call('PUT', '/api/fr/activities/' + ok.body.id, body({ location: 'Lokasi Baru', alasan: 'Salah ketik lokasi' }))).body.location, 'Lokasi Baru');
   assert.equal((await call('DELETE', '/api/fr/activities/' + two.body.id)).status, 200);
 });
 
@@ -1298,4 +1298,16 @@ test('presensi: Buka QR Presensi hanya 30 menit sebelum jam patokan; status tomb
     if (jkt < '23:29') { assert.equal((await call('POST', `/api/presensi/aktivitas/kg/${t.id}/sesi`)).status, 400, 'sebelum 23:29 belum boleh'); assert.equal((await call('GET', `/api/presensi/aktivitas/kg/${t.id}/status`)).body.can_open, false); }
     process.env.QR_OPEN_MENIT = '1440'; assert.equal((await call('GET', `/api/presensi/aktivitas/kg/${t.id}/status`)).body.can_open, true);
   } finally { process.env.QR_OPEN_MENIT = '1440'; cookie = adminC; }
+});
+
+test('admin mengubah kegiatan umum yang sudah dilaporkan (alasan wajib, kehadiran, poin)', async () => {
+  const kc = (await call('GET', '/api/kg/config?grp=event_internal')).body; const ppl = kc.people.slice(0, 3);
+  const ag = (await call('POST', '/api/kg/agendas', { grp: 'event_internal', title: 'Uji Ubah Laporan', act_date: '2026-11-10', start_time: '09:00', coordinator: kc.koordinator[0], members: [ppl[1]] })).body;
+  const db = require('../server/db'); await db.run("UPDATE kg_activities SET status='Selesai', report_note='awal', photos='[]' WHERE id=?", ag.id);
+  const b = { title: 'Uji Ubah Laporan 2', act_date: '2026-11-11', location: 'Lokasi X', description: 'ket', coordinator: kc.koordinator[0], members: [ppl[1]], hadir: [kc.koordinator[0], ppl[2]], note: 'catatan baru', photos: [] };
+  assert.equal((await call('PUT', '/api/kg/activities/' + ag.id, b)).status, 400, 'alasan wajib');
+  assert.equal((await call('PUT', '/api/kg/activities/' + ag.id, { ...b, alasan: 'Koreksi data', hadir: [] })).status, 400, 'minimal satu hadir');
+  assert.equal((await call('PUT', '/api/kg/activities/' + ag.id, { ...b, alasan: 'Koreksi data' })).status, 200);
+  const d = (await call('GET', '/api/kg/activities/' + ag.id)).body; assert.equal(d.title, 'Uji Ubah Laporan 2'); assert.equal(d.act_date, '2026-11-11'); assert.equal(d.report_note, 'catatan baru'); assert.deepEqual(d.kehadiran.tambahan.map((x) => x.name || x), [ppl[2]]); assert.deepEqual(d.kehadiran.tidak_hadir, [ppl[1]]);
+  const adminC = cookie; cookie = ''; await call('POST', '/api/auth/login', { username: 'staff1', password: 'password1' }); assert.equal((await call('PUT', '/api/kg/activities/' + ag.id, { ...b, alasan: 'x' })).status, 403); cookie = adminC;
 });

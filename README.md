@@ -140,3 +140,6 @@ Setiap aktivitas punya isian **Bentuk Kepanitiaan**: **Lunik** (koordinator dan 
 
 ## Buka QR Presensi dan Lapor (detail aktivitas)
 Di jendela detail semua aktivitas ada tombol **Buka QR Presensi** (hanya koordinator, Vice President-nya, dan admin) di samping **Lapor Aktivitas**. QR baru dapat dibuka **30 menit sebelum jam patokan** (sebelum itu tombol abu-abu dengan keterangan jamnya; server menolak). Selama pelapor belum presensi, Lapor abu-abu dan server menolak; admin dikecualikan. Jam patokan wajib saat membuat aktivitas; bila kosong (aktivitas lama), koordinator menghubungi admin untuk mengisinya. Tes memakai `QR_OPEN_MENIT` untuk menggeser jendela.
+
+## Admin mengubah aktivitas yang sudah dilaporkan
+Di Riwayat, jendela detail semua aktivitas (Food Rescue, Food Drive, dan kegiatan umum) punya tombol admin yang seragam: **Ubah**, **Ubah jam patokan**, **Hapus**. Ubah memuat seluruh isian laporan (kegiatan, kepanitiaan, kehadiran, catatan, foto; tanggal boleh diubah) dan **alasan perubahan wajib** (masuk jejak audit). Poin Papan IMPACTS dihitung ulang otomatis. Server: `PUT /api/kg/activities/:id` dan `PUT /api/fr/activities/:id`, khusus admin.

@@ -130,6 +130,22 @@ module.exports = function kegiatanRouter({ WRITE, ADMIN, idem }) {
     const part = await q('SELECT name,assigned,hadir FROM kg_participants WHERE activity_id=? ORDER BY name', g.id); const o = parse(g);
     res.json({ ...o, grp_label: GROUPS[o.grp][0], kehadiran: { hadir: part.filter((x) => x.assigned && x.hadir).map((x) => x.name), tidak_hadir: part.filter((x) => x.assigned && !x.hadir).map((x) => x.name), tambahan: part.filter((x) => !x.assigned && x.hadir).map((x) => x.name) } });
   });
+  /* admin: ubah kegiatan yang sudah dilaporkan (data kegiatan, kepanitiaan, kehadiran, catatan, foto); alasan wajib; poin dihitung ulang */
+  r.put('/kg/activities/:id', ADMIN, async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) throw new HttpError(404, 'Aktivitas tidak ditemukan');
+    const cur = await q1("SELECT * FROM kg_activities WHERE id=? AND status='Selesai'", req.params.id); if (!cur) throw new HttpError(404, 'Aktivitas tidak ditemukan');
+    const alasan = str(req.body.alasan, 300); if (!alasan) throw bad('Alasan perubahan wajib diisi');
+    const d = withCrew(await input({ ...req.body, grp: cur.grp, mode: cur.mode, start_time: cur.start_time }, false), req.body);
+    const hadir = pick(req.body.hadir, await people(true), 'Peserta hadir', 1); const note = need(req.body.note, 'Catatan kegiatan', 2000);
+    const photos = (Array.isArray(req.body.photos) ? req.body.photos : []).map((f) => str(f, 80)).filter(Boolean); if (photos.length > 5 || photos.some((f) => !FILE_RE.test(f))) throw bad('Foto tidak valid (maksimal 5)');
+    await tx(async () => {
+      await run('UPDATE kg_activities SET title=?,act_date=?,location=?,description=?,coordinator=?,members=?,panitia=?,jobs=?,report_note=?,photos=?,updated_at=? WHERE id=?', d.title, d.date, d.location, d.description, d.coordinator, JSON.stringify(d.members), d.panitia, d.jobs, note, JSON.stringify(photos), nowStr(), cur.id);
+      await run('DELETE FROM kg_participants WHERE activity_id=?', cur.id); const asg = new Set([d.coordinator, ...d.members]);
+      for (const n of asg) await run('INSERT INTO kg_participants(activity_id,name,assigned,hadir) VALUES(?,?,1,?)', cur.id, n, hadir.includes(n) ? 1 : 0);
+      for (const n of hadir) if (!asg.has(n)) await run('INSERT INTO kg_participants(activity_id,name,assigned,hadir) VALUES(?,?,0,1)', cur.id, n);
+    });
+    await audit(req.user, 'UBAH', 'kegiatan', cur.id, `${cur.code} · ${d.title} · alasan: ${alasan}`, req.ip); await require('./poin').sync(true); res.json({ ok: true });
+  });
   r.delete('/kg/activities/:id', ADMIN, async (req, res) => {
     const cur = await q1("SELECT id,title FROM kg_activities WHERE id=? AND status='Selesai'", req.params.id); if (!cur) throw new HttpError(404, 'Aktivitas tidak ditemukan');
     await run('DELETE FROM kg_activities WHERE id=?', cur.id); await audit(req.user, 'HAPUS', 'kegiatan', cur.id, cur.title, req.ip); res.json({ ok: true });

@@ -417,9 +417,10 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
   });
   r.put('/fr/activities/:id', ADMIN, async (req, res) => {
     const cur = await q1('SELECT id,code,kind FROM fr_activities WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Aktivitas tidak ditemukan');
+    const alasan = str(req.body.alasan, 300); if (!alasan) throw bad('Alasan perubahan wajib diisi');
     const d = await activityInput({ ...req.body, projects: (req.body.projects || []).map((p) => ({ ...p, keep: true })) }, cur.kind);
     await tx(async () => { const old = await variantIdsOf(cur.id); await writeActivity(cur.id, d, req.user); if (cur.kind !== 'rescue') await assertStock([...old, ...(await variantIdsOf(cur.id))]); });
-    await audit(req.user, 'UBAH', cur.kind === 'rescue' ? 'food rescue' : 'food drive ' + cur.kind, cur.code, d.location, req.ip); res.json(await load(cur.id));
+    await audit(req.user, 'UBAH', cur.kind === 'rescue' ? 'food rescue' : 'food drive ' + cur.kind, cur.code, `${d.location} · alasan: ${alasan}`, req.ip); await require('./poin').sync(true); res.json(await load(cur.id));
   });
   r.delete('/fr/activities/:id', ADMIN, async (req, res) => {
     const cur = await q1('SELECT id,code,location,kind FROM fr_activities WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Aktivitas tidak ditemukan');
