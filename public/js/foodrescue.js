@@ -1,5 +1,6 @@
 import { statusBadge, modeField, modeBadge, respBlock, respButtons, respLists, progress, handleRespond } from './konfirmasi.js';
 import { agCard, agGrid } from './agcard.js';
+import { storyEligible, storyModal } from './story.js';
 import { state, api, esc, icon, fmtDate, opts, field, empty, listPage, modal, toast, busy, can, lookups, uuid, jakartaNow, photoPicker, photoUrl, confirmBox } from './core.js';
 
 const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v == null || v === '' ? '–' : v}</dd>`).join('')}</dl>`;
@@ -13,8 +14,9 @@ async function copy(ta) {
   toast('Narasi laporan disalin. Tempel ke WhatsApp.');
 }
 export function narasiModal(a) {
-  const m = modal('Laporan Food Rescue', `<textarea class="in" id="nr" readonly rows="22" style="font-family:inherit;line-height:1.5;white-space:pre-wrap">${esc(a.narasi)}</textarea>`, { size: 'wide', footer: `<button class="btn ghost" data-close>Tutup</button><button class="btn" id="cp">${icon('file')} Salin Narasi</button>` });
+  const m = modal('Laporan Food Rescue', `<textarea class="in" id="nr" readonly rows="22" style="font-family:inherit;line-height:1.5;white-space:pre-wrap">${esc(a.narasi)}</textarea>`, { size: 'wide', footer: `<button class="btn ghost" data-close>Tutup</button><button class="btn" id="cp">${icon('file')} Salin Narasi</button>${storyEligible(a) ? '<button class="btn" id="st">Story Instagram</button>' : ''}` });
   m.el.querySelector('#cp').onclick = () => copy(m.el.querySelector('#nr')).catch((e) => toast(e.message, 'error'));
+  m.el.querySelector('#st')?.addEventListener('click', () => storyModal(a));
   return m;
 }
 
@@ -255,7 +257,8 @@ function detail(id, reload, kind = 'rescue') {
       ${a.projects.map((p, i) => `<div class="card" style="margin:12px 0;padding:14px"><b>${esc(p.project_name)}</b><div class="small muted" style="margin-bottom:8px">${esc(p.donor)} · ${esc(p.form)}</div>${kv([['Varian', p.lines.map((l) => `${esc(l.variant_name)}: ${dec(l.qty)} ${esc(l.unit)}${kind === 'terima' ? `<div class="small muted">Layak Konsumsi ${dec(l.qty_layak ?? l.qty)}${l.deadline_layak ? ' (tenggat ' + fmtDate(l.deadline_layak) + ')' : ''} · Tidak Layak ${dec(l.qty_tidak || 0)}${l.deadline_tidak ? ' (tenggat ' + fmtDate(l.deadline_tidak) + ')' : ''}</div>` : kind === 'distribusi' ? ' · ' + (l.grade === 'tidak' ? 'Tidak Layak Konsumsi' : 'Layak Konsumsi') : ''}`).join('<br>')], ...(K.impact ? [['Penerima manfaat', dot(p.people) + ' orang'], ['Estimasi berat', kg(p.kg)], ['Estimasi emisi CO₂ dicegah', co2(p.co2e)], ['Estimasi rupiah', rp(p.rupiah)]] : [])])}</div>`).join('')}
       <div class="small muted" style="margin:0 0 4px">${esc([K.ph1, K.ph2].filter(Boolean).join(' · '))}</div><div class="thumbs" style="margin-bottom:12px">${[a.photo_receive, a.photo_group].filter(Boolean).map((f) => `<a class="thumb" style="width:140px;height:105px" href="${photoUrl(f)}" target="_blank" rel="noopener"><img src="${photoUrl(f)}" alt="Foto" loading="lazy"></a>`).join('')}</div>
       <label class="f">Narasi laporan WhatsApp</label><textarea class="in" id="nr" readonly rows="16" style="font-family:inherit;line-height:1.5">${esc(a.narasi)}</textarea>`;
-    m.el.insertAdjacentHTML('beforeend', `<div class="mf">${can('admin') ? '<button class="btn ghost" id="ed">Ubah</button><button class="btn ghost" id="jp">Ubah jam patokan</button><button class="btn danger" id="dl">Hapus</button>' : ''}<span style="flex:1"></span><button class="btn" id="cp">Salin Narasi</button></div>`);
+    m.el.insertAdjacentHTML('beforeend', `<div class="mf">${can('admin') ? '<button class="btn ghost" id="ed">Ubah</button><button class="btn ghost" id="jp">Ubah jam patokan</button><button class="btn danger" id="dl">Hapus</button>' : ''}<span style="flex:1"></span>${storyEligible(a) ? '<button class="btn ghost" id="st">Story Instagram</button>' : ''}<button class="btn" id="cp">Salin Narasi</button></div>`);
+    m.el.querySelector('#st')?.addEventListener('click', () => storyModal(a));
     m.el.querySelector('#cp').onclick = () => copy(m.el.querySelector('#nr')).catch((e) => toast(e.message, 'error'));
     if (can('admin')) {
       m.el.querySelector('#jp').onclick = () => (a.agenda_id ? import('./presensi.js').then((p) => p.ubahPatokan('fr', a.agenda_id, a.start_time, () => { m.close(); reload(); })) : toast('Aktivitas ini tidak terhubung ke agenda', 'error'));

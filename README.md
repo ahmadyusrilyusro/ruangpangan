@@ -143,3 +143,6 @@ Di jendela detail semua aktivitas ada tombol **Buka QR Presensi** (hanya koordin
 
 ## Admin mengubah aktivitas yang sudah dilaporkan
 Di Riwayat, jendela detail semua aktivitas (Food Rescue, Food Drive, dan kegiatan umum) punya tombol admin yang seragam: **Ubah**, **Ubah jam patokan**, **Hapus**. Ubah memuat seluruh isian laporan (kegiatan, kepanitiaan, kehadiran, catatan, foto; tanggal boleh diubah) dan **alasan perubahan wajib** (masuk jejak audit). Poin Papan IMPACTS dihitung ulang otomatis. Server: `PUT /api/kg/activities/:id` dan `PUT /api/fr/activities/:id`, khusus admin.
+
+## Story Instagram (Food Rescue – Bread Rescue x Holland Bakery)
+Laporan Food Rescue yang memuat project **Bread Rescue x Holland Bakery** punya tombol **Story Instagram** (di jendela narasi setelah laporan tersimpan dan di detail Riwayat). Gambar 1125×2000 PNG digambar di browser (`public/js/story.js`, font Poppins) dari template `public/img/story-bread-rescue.webp` dan data laporan: foto bersama penerima manfaat, tanggal, mitra penerima manfaat, total rupiah/porsi/penerima/berat/emisi, dan nama anggota (tanpa koordinator). Pengguna dapat mengunduhnya sebagai PNG.
