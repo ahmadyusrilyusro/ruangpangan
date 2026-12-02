@@ -1336,3 +1336,17 @@ test('presensi: pengganti membuka QR bila koordinator berhalangan (konfirmasi, h
   assert.equal((await F('POST', u + '/sesi', { confirm_pengganti: true }, c3, D3)).status, 403, 'alumni tidak boleh');
   cookie = adminC;
 });
+
+test('presensi: pengganti dapat membuka QR untuk Food Rescue, Food Drive Terima, dan Distribusi', async () => {
+  const adminC = cookie; const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'staff1', password: 'password1' }); const ck = cookie; cookie = adminC;
+  const F = async (m, u, body, dev) => { const r = await fetch(base + '/api/presensi' + u, { method: m, headers: { 'content-type': 'application/json', cookie: ck, 'x-device-id': dev }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => ({})) }; };
+  let n = 0;
+  for (const kind of ['rescue', 'terima', 'distribusi']) {
+    const cfg = (await call('GET', '/api/fr/config?kind=' + kind)).body;
+    const ag = await call('POST', '/api/fr/agendas', { kind, agenda_date: today, start_time: '23:59', project_id: cfg.projects[0].id, coordinator: cfg.koordinator[0], heroes: cfg.heroes.slice(0, 1) }); assert.equal(ag.status, 201, kind);
+    const u = `/aktivitas/fr/${ag.body.id}`, dev = 'd'.repeat(32); n++;
+    const st = await F('GET', u + '/status', null, dev); assert.equal(st.status, 200, kind + ' status'); assert.equal(st.body.can_operate, true, kind); assert.equal(st.body.pengganti, true, kind);
+    assert.equal((await F('POST', u + '/sesi', null, dev)).status, 400, kind + ' wajib konfirmasi'); assert.equal((await F('POST', u + '/sesi', { confirm_pengganti: true }, dev)).status, 200, kind + ' buka');
+  }
+});
