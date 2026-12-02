@@ -1,5 +1,6 @@
 import { statusBadge, modeField, modeBadge, respBlock, respButtons, respLists, progress, handleRespond } from './konfirmasi.js';
 import { agCard, agGrid } from './agcard.js';
+import { storyEligible, storyModal } from './story.js';
 import { state, api, esc, icon, fmtDate, opts, field, empty, listPage, modal, toast, busy, can, lookups, uuid, jakartaNow, photoPicker, photoUrl, confirmBox } from './core.js';
 
 const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v == null || v === '' ? '–' : v}</dd>`).join('')}</dl>`;
@@ -13,8 +14,9 @@ async function copy(ta) {
   toast('Narasi laporan disalin. Tempel ke WhatsApp.');
 }
 export function narasiModal(a) {
-  const m = modal('Laporan Food Rescue', `<textarea class="in" id="nr" readonly rows="22" style="font-family:inherit;line-height:1.5;white-space:pre-wrap">${esc(a.narasi)}</textarea>`, { size: 'wide', footer: `<button class="btn ghost" data-close>Tutup</button><button class="btn" id="cp">${icon('file')} Salin Narasi</button>` });
+  const m = modal('Laporan Food Rescue', `<textarea class="in" id="nr" readonly rows="22" style="font-family:inherit;line-height:1.5;white-space:pre-wrap">${esc(a.narasi)}</textarea>`, { size: 'wide', footer: `<button class="btn ghost" data-close>Tutup</button><button class="btn" id="cp">${icon('file')} Salin Narasi</button>${storyEligible(a) ? '<button class="btn" id="st">Story Instagram</button>' : ''}` });
   m.el.querySelector('#cp').onclick = () => copy(m.el.querySelector('#nr')).catch((e) => toast(e.message, 'error'));
+  m.el.querySelector('#st')?.addEventListener('click', () => storyModal(a));
   return m;
 }
 
@@ -115,6 +117,7 @@ async function form(el, { kind = 'rescue', initial, agenda, confirmed, onSaved, 
     <div class="card"><h3>Upload Foto</h3><div class="fgrid">${field(K.ph1, '<div id="ph1"></div>', { req: 1, hint: '1 foto, maks. 4,5 MB' })}${K.ph2 ? field(K.ph2, '<div id="ph2"></div>', { req: 1, hint: '1 foto, maks. 4,5 MB' }) : ''}</div></div>
     <div class="card"><h3>Kolaborator</h3><div id="fk"></div></div>
     <div class="card"><h3>Regu Bertugas</h3>${field('Koordinator', '<div id="fc"></div>', { req: 1 })} <div style="margin-top:14px" id="fh"></div><div class="small muted" style="margin-top:6px">Hapus nama yang tidak hadir, lalu tambahkan nama pengganti bila ada.</div><div id="fsum" class="alert info small" style="margin-top:14px"></div></div>
+    ${initial ? `<div class="card"><h3>Perubahan</h3>${field('Alasan perubahan', '<input class="in" id="fal" maxlength="300" placeholder="mis. Salah input jumlah porsi">', { req: 1, hint: 'Wajib; tercatat di jejak audit.' })}</div>` : ''}
     <div style="margin-top:14px"><button class="btn" id="fs">${initial ? 'Simpan Perubahan' : 'Simpan & Buat Laporan'}</button></div>`;
   const $ = (s) => el.querySelector(s);
   if (kind === 'distribusi') {
@@ -167,7 +170,7 @@ async function form(el, { kind = 'rescue', initial, agenda, confirmed, onSaved, 
   $('#fs').onclick = (e) => busy(e.target, async () => {
     const er = $('#fe'); er.hidden = true; const fail = (m) => { er.hidden = false; er.textContent = m; er.scrollIntoView({ block: 'center' }); };
     if (p1.uploading() || p2?.uploading()) return fail('Tunggu hingga unggahan foto selesai');
-    const body = { act_date: S.date, beneficiary_id: S.ben && S.ben !== '__lain' ? S.ben : null, location: kind === 'distribusi' ? (S.lok === '__lain' ? S.loc : '') : S.ben === '__lain' ? S.loc : '', ...(kind === 'distribusi' ? { location_id: S.lok && S.lok !== '__lain' ? S.lok : null, maps_url: S.lok === '__lain' ? S.maps.trim() : '', ben_text: S.ben === '__lain' ? S.benText : '' } : {}), coordinator: S.coord, volunteers: hp.get(), collab: kp.get(), agenda_id: agenda?.id, confirm_joined: confirmed ? true : undefined, photo_receive: p1.get()[0] || '', photo_group: p2 ? p2.get()[0] || '' : '',
+    const body = { alasan: initial ? ($('#fal')?.value || '').trim() : undefined, act_date: S.date, beneficiary_id: S.ben && S.ben !== '__lain' ? S.ben : null, location: kind === 'distribusi' ? (S.lok === '__lain' ? S.loc : '') : S.ben === '__lain' ? S.loc : '', ...(kind === 'distribusi' ? { location_id: S.lok && S.lok !== '__lain' ? S.lok : null, maps_url: S.lok === '__lain' ? S.maps.trim() : '', ben_text: S.ben === '__lain' ? S.benText : '' } : {}), coordinator: S.coord, volunteers: hp.get(), collab: kp.get(), agenda_id: agenda?.id, confirm_joined: confirmed ? true : undefined, photo_receive: p1.get()[0] || '', photo_group: p2 ? p2.get()[0] || '' : '',
       projects: S.pj.map((p) => ({ project_id: p.pid, people: K.impact ? p.people : 0, lines: p.lines.map((l) => ({ variant_id: l.vid, unit: l.unit, qty: l.qty, grade: l.grade, qty_layak: l.lay, qty_tidak: l.tdk, deadline_layak: l.dl, deadline_tidak: l.dt })) })) };
     if (hp.invalid().length) return fail(`Food Heroes tidak ada dalam daftar: ${hp.invalid().join(', ')}`); if (kp.invalid().length) return fail(`Kolaborator tidak ada dalam daftar mitra: ${kp.invalid().join(', ')}`);
     if (kind === 'distribusi') { if (!S.lok || (S.lok === '__lain' && !S.loc.trim())) return fail('Pilih lokasi pembagian (atau isi Lainnya)'); if (!S.ben || (S.ben === '__lain' && !S.benText.trim())) return fail('Pilih penerima manfaat (atau isi Lainnya)'); } else if (kind === 'terima' ? !S.loc.trim() : !S.ben) return fail(kind === 'terima' ? 'Isi lokasi penerimaan' : 'Pilih lokasi pembagian'); if (S.pj.some((p) => !p.pid)) return fail(`Pilih project ${K.pg}`);
@@ -206,9 +209,9 @@ function agendaForm(cfg, ag, done, kind = 'rescue') {
 function agendaDetail(g, { reload, report }) {
   const m = modal('Detail Aktivitas', `${kv([['Project', `<b>${esc(g.emoji)} ${esc(g.project_name)}</b>`], ['Tanggal', tglPanjang(g.agenda_date)], ['Jam patokan', esc(g.start_time || '–')], ['Status', statusBadge(g.agenda_date)], ['Jenis penugasan', modeBadge(g)], ['Koordinator', esc(g.coordinator)], ['Bentuk kepanitiaan', esc(g.panitia || 'Lunik')], ['Anggota', esc(crewText(g, g.heroes))], ...(g.kind === 'terima' ? [] : [...(g.kind === 'distribusi' ? [['Lokasi pembagian', esc(g.lokasi)], ['Penerima manfaat', esc(g.penerima)]] : [['Mitra penerima manfaat', esc(g.beneficiary_name)]]), ['Google Maps', g.maps_link ? `<a href="${esc(g.maps_link)}" target="_blank" rel="noopener noreferrer">Buka di Google Maps</a>` : '']])])}
     ${g.mode === 'konfirmatif' && g.resp ? `<div style="margin:14px 0 6px"><b>Konfirmasi kehadiran</b></div>${progress(g.resp)}${respButtons(g)}<div style="margin-top:12px">${respLists(g.resp)}</div>` : ''}`,
-    { size: 'wide', footer: `${g.agenda_date <= jakartaNow().date ? '<button class="btn" id="lp" style="background:#2B6B5C;color:#fff;font-weight:600">Lapor Aktivitas</button>' : ''}<button class="btn ghost" data-close>Tutup</button>` }); // tombol lapor hanya saat status Berlangsung (Rencana belum)
+    { size: 'wide', footer: '<span id="pf" style="display:contents"></span>' }); // tombol lapor hanya saat status Berlangsung (Rencana belum)
   m.el.addEventListener('click', async (e) => { if (await handleRespond(e, 'fr', () => { m.close(); reload(); })) return; });
-  m.el.querySelector('#lp')?.addEventListener('click', () => { m.close(); report(g); });
+  import('./presensi.js').then((P) => P.attachPresensi(m.el.querySelector('#pf'), { src: 'fr', id: g.id, showLapor: g.agenda_date <= jakartaNow().date, onReport: () => { m.close(); report(g); } })).catch(() => {});
 }
 
 export const aktivitas = (kind = 'rescue') => async (el) => {
@@ -250,11 +253,12 @@ function detail(id, reload, kind = 'rescue') {
   const K = KM[kind];
   const m = modal(`Detail ${K.prog}`, '<div class="skeleton">Memuat dampak…</div>', { size: 'wide' });
   api('/fr/activities/' + id).then((a) => {
-    m.body.innerHTML = `${kv([['Kode', esc(a.code)], ['Jam patokan', esc(a.start_time || '–')], ['Tanggal', fmtDate(a.act_date)], [K.loc, esc(a.location)], ...(kind === 'distribusi' ? [['Google Maps', a.maps_url ? `<a href="${esc(a.maps_url)}" target="_blank" rel="noopener noreferrer">Buka di Google Maps</a>` : ''], ['Penerima manfaat', esc(a.penerima || '')]] : []), ['Koordinator', esc(a.coordinator)], ['Food Heroes', esc(a.volunteers.join(', '))], ['Penugasan awal', esc([a.penugasan.koordinator + ' (koordinator)', ...a.penugasan.heroes].join(', '))], ['Tidak hadir', esc(a.kehadiran.tidak_hadir.join(', '))], ['Pengganti / tambahan', esc(a.kehadiran.pengganti.join(', '))], ['Kolaborator', esc(a.collab.join(', '))], ['Dicatat oleh', esc(a.created_by_name || '–')]])}
+    m.body.innerHTML = `${kv([['Kode', esc(a.code)], ['Jam patokan', esc(a.start_time || '–')], ...(a.tanpa_presensi ? [['Presensi', `<span class="badge b-warn">Dilaporkan tanpa presensi</span> <span class="small muted">${esc(a.tanpa_presensi)}</span>`]] : []), ['Tanggal', fmtDate(a.act_date)], [K.loc, esc(a.location)], ...(kind === 'distribusi' ? [['Google Maps', a.maps_url ? `<a href="${esc(a.maps_url)}" target="_blank" rel="noopener noreferrer">Buka di Google Maps</a>` : ''], ['Penerima manfaat', esc(a.penerima || '')]] : []), ['Koordinator', esc(a.coordinator)], ['Food Heroes', esc(a.volunteers.join(', '))], ['Penugasan awal', esc([a.penugasan.koordinator + ' (koordinator)', ...a.penugasan.heroes].join(', '))], ['Tidak hadir', esc(a.kehadiran.tidak_hadir.join(', '))], ['Pengganti / tambahan', esc(a.kehadiran.pengganti.join(', '))], ['Kolaborator', esc(a.collab.join(', '))], ['Dicatat oleh', esc(a.created_by_name || '–')]])}
       ${a.projects.map((p, i) => `<div class="card" style="margin:12px 0;padding:14px"><b>${esc(p.project_name)}</b><div class="small muted" style="margin-bottom:8px">${esc(p.donor)} · ${esc(p.form)}</div>${kv([['Varian', p.lines.map((l) => `${esc(l.variant_name)}: ${dec(l.qty)} ${esc(l.unit)}${kind === 'terima' ? `<div class="small muted">Layak Konsumsi ${dec(l.qty_layak ?? l.qty)}${l.deadline_layak ? ' (tenggat ' + fmtDate(l.deadline_layak) + ')' : ''} · Tidak Layak ${dec(l.qty_tidak || 0)}${l.deadline_tidak ? ' (tenggat ' + fmtDate(l.deadline_tidak) + ')' : ''}</div>` : kind === 'distribusi' ? ' · ' + (l.grade === 'tidak' ? 'Tidak Layak Konsumsi' : 'Layak Konsumsi') : ''}`).join('<br>')], ...(K.impact ? [['Penerima manfaat', dot(p.people) + ' orang'], ['Estimasi berat', kg(p.kg)], ['Estimasi emisi CO₂ dicegah', co2(p.co2e)], ['Estimasi rupiah', rp(p.rupiah)]] : [])])}</div>`).join('')}
       <div class="small muted" style="margin:0 0 4px">${esc([K.ph1, K.ph2].filter(Boolean).join(' · '))}</div><div class="thumbs" style="margin-bottom:12px">${[a.photo_receive, a.photo_group].filter(Boolean).map((f) => `<a class="thumb" style="width:140px;height:105px" href="${photoUrl(f)}" target="_blank" rel="noopener"><img src="${photoUrl(f)}" alt="Foto" loading="lazy"></a>`).join('')}</div>
       <label class="f">Narasi laporan WhatsApp</label><textarea class="in" id="nr" readonly rows="16" style="font-family:inherit;line-height:1.5">${esc(a.narasi)}</textarea>`;
-    m.el.insertAdjacentHTML('beforeend', `<div class="mf">${can('admin') ? '<button class="btn danger" id="dl">Hapus</button><button class="btn ghost" id="jp">Ubah jam patokan</button><button class="btn ghost" id="ed">Ubah</button>' : ''}<span style="flex:1"></span><button class="btn" id="cp">Salin Narasi</button></div>`);
+    m.el.insertAdjacentHTML('beforeend', `<div class="mf">${can('admin') ? '<button class="btn ghost" id="ed">Ubah</button><button class="btn ghost" id="jp">Ubah jam patokan</button><button class="btn danger" id="dl">Hapus</button>' : ''}<span style="flex:1"></span>${storyEligible(a) ? '<button class="btn ghost" id="st">Story Instagram</button>' : ''}<button class="btn" id="cp">Salin Narasi</button></div>`);
+    m.el.querySelector('#st')?.addEventListener('click', () => storyModal(a));
     m.el.querySelector('#cp').onclick = () => copy(m.el.querySelector('#nr')).catch((e) => toast(e.message, 'error'));
     if (can('admin')) {
       m.el.querySelector('#jp').onclick = () => (a.agenda_id ? import('./presensi.js').then((p) => p.ubahPatokan('fr', a.agenda_id, a.start_time, () => { m.close(); reload(); })) : toast('Aktivitas ini tidak terhubung ke agenda', 'error'));

@@ -39,12 +39,30 @@ function reportForm(el, g, confirmed, cfg, onSaved) {
   });
 }
 
+/* admin: ubah kegiatan yang sudah dilaporkan (alasan wajib) */
+async function editReported(a, done) {
+  const cfg = await api('/kg/config?grp=' + a.grp).catch((x) => { toast(x.message, 'error'); return null; }); if (!cfg) return;
+  const m = modal(`Ubah ${a.code}`, `<div class="alert err" id="ee" hidden></div><div class="fgrid">${field('Nama Kegiatan', `<input class="in" id="et" maxlength="150" value="${esc(a.title)}">`, { req: 1, cls: 'full' })}${field('Tanggal', `<input class="in" type="date" id="ed" value="${esc(a.act_date)}">`, { req: 1 })}${field('Lokasi', `<input class="in" id="el" maxlength="150" value="${esc(a.location || '')}">`)}
+    ${field('Keterangan', `<textarea class="in" id="en" rows="2" maxlength="1000">${esc(a.description || '')}</textarea>`, { cls: 'full' })}${field('Koordinator', '<div id="ec"></div>', { req: 1, cls: 'full' })}<div class="full" id="ep"></div><div class="full" id="eh"></div>
+    ${field('Catatan Laporan', `<textarea class="in" id="er" rows="4" maxlength="2000">${esc(a.report_note || '')}</textarea>`, { req: 1, cls: 'full' })}${field('Foto Kegiatan', '<div id="ef"></div>', { cls: 'full' })}
+    ${field('Alasan perubahan', '<input class="in" id="ea" maxlength="300" placeholder="mis. Salah input kehadiran">', { req: 1, cls: 'full', hint: 'Wajib; tercatat di jejak audit. Poin Papan IMPACTS dihitung ulang.' })}</div>`, { size: 'wide', footer: '<button class="btn ghost" data-close>Batal</button><button class="btn" id="es">Simpan Perubahan</button>' });
+  const cc = combo(m.el.querySelector('#ec'), { items: cfg.koordinator.map((n) => [n, n]), value: a.coordinator, placeholder: 'Cari nama koordinator…' });
+  const pp = panitiaPick(m.el.querySelector('#ep'), { list: cfg.people, names: a.members || [], jobs: a.jobs || {}, panitia: a.panitia || 'Lunik' });
+  const hp = multiPick(m.el.querySelector('#eh'), { list: cfg.people, values: [...a.kehadiran.hadir, ...a.kehadiran.tambahan.map((x) => x.name || x)], label: 'Peserta hadir', addText: 'Tambah peserta', placeholder: 'Ketik atau pilih nama', req: true });
+  const ph = photoPicker(m.el.querySelector('#ef'), { initial: a.photos || [], max: 5, kind: 'foodrescue' });
+  m.el.querySelector('#es').onclick = (e) => busy(e.target, async () => {
+    const er = m.el.querySelector('#ee'); er.hidden = true; const g = (i) => m.el.querySelector('#' + i).value; if (ph.uploading()) { er.hidden = false; er.textContent = 'Tunggu hingga unggahan foto selesai'; return; }
+    const c = pp.get();
+    try { await api('/kg/activities/' + a.id, { method: 'PUT', body: { title: g('et'), act_date: g('ed'), location: g('el'), description: g('en'), coordinator: cc.get(), members: c.members, panitia: c.panitia, jobs: c.jobs, hadir: hp.get(), note: g('er'), photos: ph.get(), alasan: g('ea') } }); toast('Perubahan tersimpan'); m.close(); done(); } catch (x) { er.hidden = false; er.textContent = x.message; }
+  });
+}
+
 function agendaDetail(g, { reload, report }) {
   const m = modal('Detail Aktivitas', `${kv([['Kegiatan', `<b>${esc(g.title)}</b>`], ['Tanggal', tgl(g.act_date)], ['Jam patokan', esc(g.start_time || '–')], ['Lokasi', esc(g.location)], ['Keterangan', esc(g.description)], ['Jenis penugasan', modeBadge(g)], ['Koordinator', esc(g.coordinator)], ['Bentuk kepanitiaan', esc(g.panitia || 'Lunik')], ['Anggota', esc(crewText(g, g.members))]])}
     ${g.mode === 'konfirmatif' && g.resp ? `<div style="margin:14px 0 6px"><b>Konfirmasi kehadiran</b></div>${progress(g.resp)}${respButtons(g)}<div style="margin-top:12px">${respLists(g.resp)}</div>` : ''}`,
-    { size: 'wide', footer: `${g.act_date <= jakartaNow().date ? '<button class="btn" id="lp" style="background:#2B6B5C;color:#fff;font-weight:600">Lapor Aktivitas</button>' : ''}<button class="btn ghost" data-close>Tutup</button>` });
+    { size: 'wide', footer: '<span id="pf" style="display:contents"></span>' });
   m.el.addEventListener('click', async (e) => { if (await handleRespond(e, 'kg', () => { m.close(); reload(); })) return; });
-  m.el.querySelector('#lp')?.addEventListener('click', () => { m.close(); report(g); });
+  import('./presensi.js').then((P) => P.attachPresensi(m.el.querySelector('#pf'), { src: 'kg', id: g.id, showLapor: g.act_date <= jakartaNow().date, onReport: () => { m.close(); report(g); } })).catch(() => {});
 }
 
 export const aktivitas = (grp, label) => async (el) => {
@@ -74,9 +92,10 @@ export const aktivitas = (grp, label) => async (el) => {
 function detail(id, reload) {
   const m = modal('Detail Kegiatan', '<div class="skeleton">Memuat dampak…</div>', { size: 'wide' });
   api('/kg/activities/' + id).then((a) => {
-    m.body.innerHTML = `${kv([['Kode', esc(a.code)], ['Jam patokan', esc(a.start_time || '–')], ['Kegiatan', esc(a.title)], ['Tanggal', fmtDate(a.act_date)], ['Lokasi', esc(a.location)], ['Keterangan', esc(a.description)], ['Koordinator', esc(a.coordinator)], ['Hadir (sesuai tugas)', esc(a.kehadiran.hadir.join(', '))], ['Tidak hadir', esc(a.kehadiran.tidak_hadir.join(', '))], ['Tambahan', esc(a.kehadiran.tambahan.join(', '))], ['Catatan', esc(a.report_note).replace(/\n/g, '<br>')], ['Dilaporkan oleh', esc(a.reporter || '–')]])}
+    m.body.innerHTML = `${kv([['Kode', esc(a.code)], ['Jam patokan', esc(a.start_time || '–')], ...(a.lapor_tanpa_presensi ? [['Presensi', `<span class="badge b-warn">Dilaporkan tanpa presensi</span> <span class="small muted">${esc(a.lapor_izin_alasan || '')}</span>`]] : []), ['Kegiatan', esc(a.title)], ['Tanggal', fmtDate(a.act_date)], ['Lokasi', esc(a.location)], ['Keterangan', esc(a.description)], ['Koordinator', esc(a.coordinator)], ['Hadir (sesuai tugas)', esc(a.kehadiran.hadir.join(', '))], ['Tidak hadir', esc(a.kehadiran.tidak_hadir.join(', '))], ['Tambahan', esc(a.kehadiran.tambahan.join(', '))], ['Catatan', esc(a.report_note).replace(/\n/g, '<br>')], ['Dilaporkan oleh', esc(a.reporter || '–')]])}
       <div class="thumbs" style="margin-top:12px">${a.photos.map((f) => `<a class="thumb" style="width:140px;height:105px" href="${photoUrl(f)}" target="_blank" rel="noopener"><img src="${photoUrl(f)}" alt="Foto" loading="lazy"></a>`).join('')}</div>`;
-    if (can('admin')) { m.el.insertAdjacentHTML('beforeend', '<div class="mf"><button class="btn ghost" id="jp">Ubah jam patokan</button><button class="btn danger" id="dl">Hapus</button></div>');
+    if (can('admin')) { m.el.insertAdjacentHTML('beforeend', '<div class="mf"><button class="btn ghost" id="ed">Ubah</button><button class="btn ghost" id="jp">Ubah jam patokan</button><button class="btn danger" id="dl">Hapus</button></div>');
+      m.el.querySelector('#ed').onclick = () => { m.close(); editReported(a, reload); };
       m.el.querySelector('#jp').onclick = () => import('./presensi.js').then((p) => p.ubahPatokan('kg', a.id, a.start_time, () => { m.close(); reload(); }));
       m.el.querySelector('#dl').onclick = async () => { if (!(await confirmBox({ title: 'Hapus kegiatan?', message: `Kegiatan <b>${esc(a.code)}</b> akan dihapus permanen.`, confirmText: 'Hapus', danger: true }))) return; try { await api('/kg/activities/' + id, { method: 'DELETE' }); m.close(); toast('Kegiatan dihapus'); reload(); } catch (x) { toast(x.message, 'error'); } }; }
   }).catch((x) => { m.body.innerHTML = `<div class="alert err">${esc(x.message)}</div>`; });

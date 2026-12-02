@@ -324,7 +324,7 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 
 .rk-logo{object-fit:cover;flex:none;display:block;border-radius:22%}
 /* di atas latar hijau (sidebar): outline putih setara 24px pada kanvas 1024 (proporsional) */
-.sidebar .rk-logo{border:1.5px solid #fff;box-sizing:border-box}.login .rk-logo{margin:0 auto}
+.sidebar .rk-logo{border:1px solid rgba(255,255,255,.9);box-sizing:border-box}.login .rk-logo{margin:0 auto}
 .ymrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 
 /* Homepage (sambutan) */
@@ -529,3 +529,9 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 .av{display:inline-flex;align-items:center;gap:4px;padding:1px 8px 1px 6px;border-radius:999px;font-size:10.5px;font-weight:600;line-height:1.6;white-space:nowrap}.av svg{width:10px;height:10px}
 .av-ok{background:#E3F1E4;color:#1F6B3A}.av-warn{background:#FBF0CC;color:#8A6A00}.av-bad{background:#F9DEDC;color:#B3261E}.pav-b{margin-top:2px}
 .av-list{list-style:none;margin:0;padding:0}.av-it{border-left:3px solid var(--primary-l);padding:4px 0 8px 10px;margin-bottom:6px}.av-h{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+/* Papan IMPACTS: kotak angka selebar sama, angka dan pin peringkat di tengah (horizontal dan vertikal) */
+.imp-tbl th,.imp-tbl td,.imp-grp th,.imp-grp td{vertical-align:middle}
+.imp-tbl th.num,.imp-tbl td.num,.imp-grp th.num,.imp-grp td.num{width:72px;min-width:72px;max-width:72px;text-align:center;padding-left:4px;padding-right:4px}
+.imp-tbl th:nth-child(-n+2),.imp-tbl td:nth-child(-n+2),.imp-grp th:nth-child(-n+2),.imp-grp td:nth-child(-n+2){text-align:center;width:72px}
+.imp-tbl td:nth-child(2) .imp-rank,.imp-grp td:nth-child(2) .imp-rank{display:inline-grid;vertical-align:middle}

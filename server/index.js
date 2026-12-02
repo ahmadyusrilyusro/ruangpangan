@@ -131,7 +131,9 @@ api.use(require('./impacts')());
 api.use(require('./akses').router({ ADMIN }));
 api.use(require('./foodrescue')({ WRITE, ADMIN, idem }));
 api.use(require('./kegiatan')({ WRITE, ADMIN, idem }));
+api.use(require('./akademik')({ WRITE, ADMIN, idem }));
 api.use(require('./presensi')({ ADMIN, idem }));
+api.use(require('./rapat')({ ADMIN, idem }));
 api.use(require('./innovative')());
 api.use(require('./kas')({ ADMIN, idem }));
 api.use(require('./bondong')({ ADMIN, idem }));
@@ -244,6 +246,8 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: IMG
 api.post('/upload', WRITE, async (req, res, next) => upload.single('file')(req, res, (e) => (e ? next(e.code === 'LIMIT_FILE_SIZE' ? bad('Ukuran berkas maksimal 5 MB') : bad('Unggah gagal')) : next())), async (req, res) => {
   if (!req.file) throw bad('Berkas tidak ditemukan');
   if (req.body.kind === 'foodrescue' && req.file.size > require('./foodrescue').MAX_PHOTO) throw bad('Ukuran foto maksimal 4,5 MB');
+  if (req.body.kind === 'rapat' && req.file.size > 3 * 1024 * 1024) throw bad('Ukuran foto maksimal 3 MB');
+  if (req.body.kind === 'akademik' && req.file.size > 3 * 1024 * 1024) throw bad('Ukuran foto bukti maksimal 3 MB');
   if (req.body.kind === 'kas' && req.file.size > 2.5 * 1024 * 1024) throw bad('Ukuran foto bukti maksimal 2,5 MB');
   const ext0 = IMG.sniff(req.file.buffer); if (!ext0) throw bad('Format berkas harus JPG, PNG, HEIC, WEBP, GIF, atau PDF'); const ext = ext0;
   if (ext === 'pdf' && req.body.kind !== 'receipt') throw bad('PDF hanya diperbolehkan untuk bukti terima');

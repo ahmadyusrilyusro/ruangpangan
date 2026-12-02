@@ -1,4 +1,4 @@
-import { state, api, esc, icon, fmtNum, fmtDate, fmtDT, opts, field, badge, empty, listPage, modal, toast, can, lookups } from './core.js';
+import { state, api, esc, icon, fmtNum, fmtDate, fmtDT, opts, field, badge, empty, listPage, modal, toast, can, lookups, confirmBox } from './core.js';
 import { formModal, kv } from './master.js';
 
 let META;
@@ -35,11 +35,17 @@ export async function openForm(key, m, row, reload, defaults = {}) {
   formModal({ title: row ? `Ubah ${m.singular}` : `Tambah ${m.singular}`, html, values: vals, size: 'wide',
     onSave: async (v, idem) => { row ? await api(`/dir/${key}/${row.id}`, { method: 'PUT', body: v }) : await api(`/dir/${key}`, { method: 'POST', body: v, key: idem }); toast(`${m.singular} tersimpan`); reload(); } });
 }
+const canDel = (key) => ['project', 'event', 'jadwal'].includes(key) && can('admin'); // hapus agenda: administrator saja
+async function hapus(key, m, r, reload) {
+  const nm = r[m.fields[0].k]; if (!(await confirmBox({ title: `Hapus ${m.singular.toLowerCase()}?`, message: `<b>${esc(nm)}</b> (${esc(r.code)}) akan dihapus permanen.${key === 'project' ? ' Bila berstatus Berjalan atau Selesai, capaian "Project dijalankan" ikut berkurang.' : ''}`, confirmText: 'Hapus', danger: true }))) return false;
+  try { await api(`/dir/${key}/${r.id}`, { method: 'DELETE' }); toast('Data dihapus'); reload(); return true; } catch (x) { toast(x.message, 'error'); return false; }
+}
 async function openView(key, m, id, reload) {
   const d = await api(`/dir/${key}/${id}`);
   const rows = m.fields.map((f) => { const v = d[f.k]; let out = v == null || v === '' ? null : f.t === 'date' ? fmtDate(v) : f.t === 'datetime' ? fmtDT(v) : f.t === 'ref' ? esc(d[f.k + '_label']) : f.t === 'url' ? `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">${esc(v)}</a>` : f.t === 'int' ? fmtNum(v) : BADGE_KEYS.has(f.k) ? badge(v) : esc(v); return [f.label, out]; });
-  const mm = modal(d[m.fields[0].k], `<div class="chips mb"><span class="badge b-gray">${esc(d.code)}</span></div>${kv(rows)}`, { footer: `<button class="btn ghost" data-close>Tutup</button>${m.canWrite ? '<button class="btn" id="ed">Ubah</button>' : ''}` });
+  const mm = modal(d[m.fields[0].k], `<div class="chips mb"><span class="badge b-gray">${esc(d.code)}</span></div>${kv(rows)}`, { footer: `<button class="btn ghost" data-close>Tutup</button>${canDel(key) ? '<button class="btn danger" id="dl">Hapus</button>' : ''}${m.canWrite ? '<button class="btn" id="ed">Ubah</button>' : ''}` });
   mm.el.querySelector('#ed')?.addEventListener('click', () => { mm.close(); openForm(key, m, d, reload); });
+  mm.el.querySelector('#dl')?.addEventListener('click', async () => { if (await hapus(key, m, d, reload)) mm.close(); });
 }
 
 function tree(el, m, key) {
@@ -70,9 +76,9 @@ export default (key, subtitle) => async (el) => {
   const lv = el.querySelector('#lv'), tv = el.querySelector('#tv'); let redraw = null;
   const lp = listPage(lv, { endpoint: `/dir/${key}`, initial, searchPlaceholder: 'Cari…', filters,
     columns: [...m.list.map((k) => { const f = m.fields.find((x) => x.k === k) || { k, t: 'text', label: 'ID' }; return { label: k === 'code' ? 'ID' : f.label, cls: f.t === 'int' ? 'n' : '', render: (r) => (k === m.list[1] ? `<a class="lnk" data-act="view">${cell(f, r)}</a>` : cell(f, r)) }; }),
-      { label: '', render: () => `<div class="acts"><button class="ib" data-act="view" aria-label="Lihat" title="Lihat">${icon('eye')}</button>${m.canWrite ? `<button class="ib" data-act="edit" aria-label="Ubah" title="Ubah">${icon('edit')}</button>` : ''}</div>` }],
+      { label: '', render: () => `<div class="acts"><button class="ib" data-act="view" aria-label="Lihat" title="Lihat">${icon('eye')}</button>${m.canWrite ? `<button class="ib" data-act="edit" aria-label="Ubah" title="Ubah">${icon('edit')}</button>` : ''}${canDel(key) ? `<button class="ib" data-act="del" aria-label="Hapus" title="Hapus">${icon('x')}</button>` : ''}</div>` }],
     empty: (f) => (f ? empty('Tidak ditemukan', 'Coba ubah kata kunci atau filter.') : empty(`Belum ada data ${m.label.toLowerCase()}`, (m.canAdd ?? m.canWrite) ? 'Mulai dengan menambahkan data pertama.' : 'Data akan tampil di sini.', (m.canAdd ?? m.canWrite) ? `<button class="btn" data-addb>Tambah ${esc(m.singular)}</button>` : '')),
-    onAction: (a, r, reload) => (a === 'edit' ? openForm(key, m, r, reload) : openView(key, m, r.id, reload)) });
+    onAction: (a, r, reload) => (a === 'edit' ? openForm(key, m, r, reload) : a === 'del' ? hapus(key, m, r, reload) : openView(key, m, r.id, reload)) });
   const add = () => openForm(key, m, null, () => { lp.reload(); redraw?.(); });
   el.querySelector('#add')?.addEventListener('click', add); lv.addEventListener('click', (e) => e.target.closest('[data-addb]') && add());
   el.querySelector('#tt')?.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; el.querySelectorAll('#tt button').forEach((x) => x.classList.toggle('on', x === b)); const t = b.dataset.t === 't'; lv.hidden = t; tv.hidden = !t; if (t) redraw = tree(tv, m, key); });

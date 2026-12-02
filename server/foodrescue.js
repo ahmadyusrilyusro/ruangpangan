@@ -48,6 +48,8 @@ const DDL = [
   'ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS maps_url TEXT',
   'ALTER TABLE fr_agendas ADD COLUMN IF NOT EXISTS beneficiary_id INTEGER REFERENCES beneficiaries(id)',
   'ALTER TABLE fr_agendas ADD COLUMN IF NOT EXISTS maps_url TEXT',
+  'ALTER TABLE fr_agendas ADD COLUMN IF NOT EXISTS lapor_tanpa_presensi INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE fr_agendas ADD COLUMN IF NOT EXISTS lapor_izin_alasan TEXT',
   'ALTER TABLE fr_agendas ADD COLUMN IF NOT EXISTS start_time TEXT',
   "ALTER TABLE fr_agendas ADD COLUMN IF NOT EXISTS panitia TEXT NOT NULL DEFAULT 'Lunik'",
   "ALTER TABLE fr_agendas ADD COLUMN IF NOT EXISTS jobs TEXT NOT NULL DEFAULT '{}'",
@@ -308,7 +310,7 @@ async function load(id) {
   const ps = await q('SELECT * FROM fr_act_projects WHERE activity_id=? ORDER BY seq', id); const ls = ps.length ? await q(`SELECT * FROM fr_act_lines WHERE act_project_id IN (${ps.map(() => '?').join(',')}) ORDER BY id`, ...ps.map((p) => p.id)) : [];
   a.volunteers = JSON.parse(a.volunteers || '[]'); a.collab = JSON.parse(a.collab || '[]');
   a.penerima = a.ben_text || (a.beneficiary_id ? (await q1('SELECT name FROM beneficiaries WHERE id=?', a.beneficiary_id))?.name : null) || null;
-  const agj = await q1('SELECT id,start_time FROM fr_agendas WHERE activity_id=?', id); a.agenda_id = agj ? agj.id : null; a.start_time = agj ? agj.start_time : null;
+  const agj = await q1('SELECT id,start_time,lapor_tanpa_presensi,lapor_izin_alasan FROM fr_agendas WHERE activity_id=?', id); a.agenda_id = agj ? agj.id : null; a.tanpa_presensi = agj && agj.lapor_tanpa_presensi ? agj.lapor_izin_alasan || 'izin admin' : null; a.start_time = agj ? agj.start_time : null;
   const part = await q('SELECT name,assigned_role,actual_role FROM fr_participants WHERE activity_id=? ORDER BY id', id);
   a.penugasan = { koordinator: a.assigned_coordinator || a.coordinator, heroes: a.assigned_heroes ? JSON.parse(a.assigned_heroes) : a.volunteers };
   a.kehadiran = { hadir: part.filter((x) => x.assigned_role && x.actual_role).map((x) => x.name), tidak_hadir: part.filter((x) => x.assigned_role && !x.actual_role).map((x) => x.name), pengganti: part.filter((x) => !x.assigned_role && x.actual_role).map((x) => x.name) };
@@ -417,9 +419,10 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
   });
   r.put('/fr/activities/:id', ADMIN, async (req, res) => {
     const cur = await q1('SELECT id,code,kind FROM fr_activities WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Aktivitas tidak ditemukan');
+    const alasan = str(req.body.alasan, 300); if (!alasan) throw bad('Alasan perubahan wajib diisi');
     const d = await activityInput({ ...req.body, projects: (req.body.projects || []).map((p) => ({ ...p, keep: true })) }, cur.kind);
     await tx(async () => { const old = await variantIdsOf(cur.id); await writeActivity(cur.id, d, req.user); if (cur.kind !== 'rescue') await assertStock([...old, ...(await variantIdsOf(cur.id))]); });
-    await audit(req.user, 'UBAH', cur.kind === 'rescue' ? 'food rescue' : 'food drive ' + cur.kind, cur.code, d.location, req.ip); res.json(await load(cur.id));
+    await audit(req.user, 'UBAH', cur.kind === 'rescue' ? 'food rescue' : 'food drive ' + cur.kind, cur.code, `${d.location} · alasan: ${alasan}`, req.ip); await require('./poin').sync(true); res.json(await load(cur.id));
   });
   r.delete('/fr/activities/:id', ADMIN, async (req, res) => {
     const cur = await q1('SELECT id,code,location,kind FROM fr_activities WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Aktivitas tidak ditemukan');

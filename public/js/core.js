@@ -107,7 +107,7 @@ export async function compressImage(file, max = 1600) {
   return await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.86));
 }
 export async function upload(file, kind = 'photo') {
-  const lim = kind === 'foodrescue' ? 4.5 * 1024 * 1024 : MAX_UPLOAD; if (file.size > lim) throw new Error(kind === 'foodrescue' ? 'Ukuran foto maksimal 4,5 MB' : 'Ukuran berkas maksimal 5 MB');
+  const lim = kind === 'foodrescue' ? 4.5 * 1024 * 1024 : kind === 'akademik' || kind === 'rapat' ? 3 * 1024 * 1024 : MAX_UPLOAD; if (file.size > lim) throw new Error(kind === 'foodrescue' ? 'Ukuran foto maksimal 4,5 MB' : kind === 'akademik' || kind === 'rapat' ? 'Ukuran foto maksimal 3 MB' : 'Ukuran berkas maksimal 5 MB');
   if (/^image\/(jpeg|png|webp|hei[cf])/i.test(file.type) || /\.(jpe?g|png|webp|hei[cf])$/i.test(file.name || '')) { try { file = await compressImage(file); } catch (_) { /* biarkan server yang menolak */ } }
   const fd = new FormData(); fd.append('kind', kind); fd.append('file', file, /\.hei[cf]$/i.test(file.name || '') ? 'foto.jpg' : (file.name || 'foto.jpg'));
   const r = await fetch('/api/upload', { method: 'POST', body: fd, credentials: 'same-origin' });
@@ -116,7 +116,7 @@ export async function upload(file, kind = 'photo') {
 export async function lookups(force) { if (!state.lookups || force) state.lookups = await api('/lookups'); return state.lookups; }
 /* kewenangan pengguna */
 export const ROLE = { admin: 'Administrator', executive: 'Executive', reguler: 'Reguler', alumni: 'Alumni' };
-export const ALUMNI_PAGES = ['home', 'struktur', 'profile']; // satu-satunya menu untuk kewenangan Alumni
+export const ALUMNI_PAGES = ['home', 'keanggotaan', 'profile']; // satu-satunya menu untuk kewenangan Alumni
 export const can = (...roles) => roles.includes(state.user?.role);
 export const canAdd = (menu) => state.user?.role === 'admin' || (state.addMenus || []).includes(menu); // otorisasi menu: nama yang boleh menambah data (diatur admin)
 
@@ -173,7 +173,7 @@ export function photoPicker(el, { initial = [], max = 5, kind = 'photo', label =
   const accept = kind === 'receipt' ? 'image/*,.heic,.heif,application/pdf' : 'image/*,.heic,.heif';
   /* tanpa atribut capture: di HP muncul pilihan galeri/berkas/kamera dari sistem */
   const multi = max > 1 ? 'multiple' : '';
-  el.innerHTML = `<div class="thumbs"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><label class="drop" style="margin:0;flex:1;min-width:180px">${icon('image')} <span>${esc(label)} (maks. ${max}, ${kind === 'foodrescue' ? '4,5' : kind === 'kas' ? '2,5' : '5'} MB)</span><input type="file" data-gal accept="${accept}" hidden ${multi}></label></div><div class="small" style="color:var(--error)" data-err></div>`;
+  el.innerHTML = `<div class="thumbs"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><label class="drop" style="margin:0;flex:1;min-width:180px">${icon('image')} <span>${esc(label)} (maks. ${max}, ${kind === 'foodrescue' ? '4,5' : kind === 'akademik' || kind === 'rapat' ? '3' : kind === 'kas' ? '2,5' : '5'} MB)</span><input type="file" data-gal accept="${accept}" hidden ${multi}></label></div><div class="small" style="color:var(--error)" data-err></div>`;
   const list = el.querySelector('.thumbs'), err = el.querySelector('[data-err]');
   const draw = () => { list.innerHTML = files.map((f, i) => `<div class="thumb">${f.endsWith('.pdf') ? 'PDF' : `<img src="${photoUrl(f)}" alt="">`}<button type="button" data-i="${i}" aria-label="Hapus">×</button></div>`).join('') + (uploading ? '<div class="thumb">…</div>' : ''); };
   list.addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (b) { files.splice(+b.dataset.i, 1); draw(); } });
