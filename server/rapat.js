@@ -57,7 +57,7 @@ async function view(r, user, al, hadirAll) {
   const today = todayStr(); const now = nowStr(); const aktif = kodeAktif(r); const mine = hadir.find((h) => h.user_id === user.id);
   const tidakSelesai = r.status !== 'Selesai' && r.act_date < today;
   const { kode, mulai_by, notula_by, ...rest } = r;
-  return { ...rest, peserta_total: peserta.size, hadir: hadir.map((h) => ({ name: h.name, status: h.status, jam: h.scan_at.slice(11, 16) })), mine: mine ? { status: mine.status, jam: mine.scan_at.slice(11, 16) } : null,
+  return { ...rest, peserta_total: peserta.size, peserta_names: [...peserta, r.pemimpin, r.notulis].filter((n, i, a) => a.indexOf(n) === i).sort(), hadir: hadir.map((h) => ({ name: h.name, status: h.status, jam: h.scan_at.slice(11, 16) })), mine: mine ? { status: mine.status, jam: mine.scan_at.slice(11, 16) } : null,
     status_tampil: tidakSelesai ? 'Tidak Selesai' : r.status, tidak_selesai: tidakSelesai, is_peserta: isPeserta || isNotulis || isPemimpin, is_notulis: isNotulis,
     kode: kelola && aktif ? r.kode : null, kode_aktif: aktif,
     can_mulai: kelola && r.status === 'Direncanakan' && r.act_date === today && now >= patokanOf(r), can_akhir: kelola && aktif, can_notula: isNotulis && r.status === 'Berlangsung' && r.act_date === today,
@@ -134,7 +134,7 @@ module.exports = function rapatRouter({ ADMIN, idem }) {
     if (x.status !== 'Berlangsung') throw bad('Mulai rapat terlebih dahulu sebelum mengisi notula'); if (x.act_date !== todayStr()) throw bad('Notula harus diisi pada hari pelaksanaan rapat');
     const b = req.body; const keputusan = x.ambil_keputusan ? x.putusan.map((p, i) => ({ putusan: p, hasil: need((b.keputusan || [])[i]?.hasil, `Hasil putusan ${i + 1}`, 1000) })) : [];
     const tl = (Array.isArray(b.tindak_lanjut) ? b.tindak_lanjut : []).map((t) => ({ tugas: str(t?.tugas, 300), pj: str(t?.pj, 150), tenggat: str(t?.tenggat, 10) })).filter((t) => t.tugas || t.pj).slice(0, 30);
-    const rp = await rpNames(); for (const t of tl) { if (!t.tugas || !t.pj) throw bad('Setiap tindak lanjut harus punya tugas dan penanggung jawab'); if (!rp.includes(t.pj)) throw bad(`Penanggung jawab "${t.pj}" harus anggota Struktur Ruang Pangan`); if (t.tenggat) dateOnly(t.tenggat, 'Tenggat', false); }
+    const rp = (await view(x, req.user, al, [])).peserta_names; for (const t of tl) { if (!t.tugas || !t.pj) throw bad('Setiap tindak lanjut harus punya tugas dan penanggung jawab'); if (!rp.includes(t.pj)) throw bad(`Penanggung jawab "${t.pj}" harus peserta rapat ini (sesuai ruang lingkup)`); if (t.tenggat) dateOnly(t.tenggat, 'Tenggat', false); }
     const notula = { ringkasan: need(b.ringkasan, 'Ringkasan pembahasan', 4000), keputusan, tindak_lanjut: tl, catatan: str(b.catatan, 2000) || '', foto: Array.isArray(b.foto) && b.foto[0] ? str(b.foto[0], 100) : '' }; if (notula.foto && !FILE_RE.test(notula.foto)) throw bad('Foto rapat tidak valid'); const t = nowStr();
     await run("UPDATE rapat SET status='Selesai', notula=?, notula_by=?, notula_at=?, akhir_at=COALESCE(akhir_at, ?), updated_at=? WHERE id=?", JSON.stringify(notula), req.user.id, t, t, t, x.id);
     await audit(req.user, 'NOTULA', 'rapat', x.id, x.title, req.ip); res.json(await one(x.id, req.user));
