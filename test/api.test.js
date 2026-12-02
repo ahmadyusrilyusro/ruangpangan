@@ -1284,3 +1284,33 @@ test('pengaturan admin: fakultas per universitas dipakai dropdown profil', async
   assert.deepEqual((await call('GET', '/api/profile')).body.options.fakultas_univ['Institut Teknologi Sumatera'], ['Teknologi Industri']);
   assert.equal((await call('PUT', '/api/fakultas-univ', { map: { 'Universitas Lampung': ['Ngawur'] } })).status, 400);
 });
+
+test('ketersediaan Aksanara: pengajuan, keputusan President, riwayat, dan privasi lampiran', async () => {
+  const DB = require('../server/db'); const att = require('crypto').randomUUID() + '.png'; await require('../server/storage').put(att, Buffer.from('x'));
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  assert.equal((await call('POST', '/api/users', { username: 'avu1', name: 'Uji Anggota', password: 'password1', role: 'reguler' })).status, 201);
+  assert.equal((await call('POST', '/api/users', { username: 'avp', name: 'Uji President', password: 'password1', role: 'executive' })).status, 201);
+  await DB.run("UPDATE users SET member_no=NULL WHERE member_no IN ('HDLRP2601','HDLRP2602')"); await DB.run("UPDATE users SET member_no='HDLRP2601' WHERE username='avu1'"); await DB.run("UPDATE users SET member_no='HDLRP2602' WHERE username='avp'");
+  for (const [i, [n, no, pos]] of [['Uji Anggota', 'HDLRP2601', 'Team Member'], ['Uji President', 'HDLRP2602', 'President']].entries()) await DB.run("INSERT INTO org_members(code,name,org,position,period,member_no,sort_no,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)", 'TST-AV' + i, n, 'Ruang Pangan', pos, 'Aksanara 2026/2027', no, 9000 + i, 'Aktif', 't', 't');
+  const ok = { label: 'Dispensasi Dalkot', category: 'Magang', reason: 'Magang di perusahaan', start_date: '2026-12-10', end_date: '2026-12-20', prov: { kode: '18' }, kab: { kode: '18.71' }, attachment: att };
+  await call('POST', '/api/auth/login', { username: 'avu1', password: 'password1' });
+  assert.equal((await call('GET', '/api/availability')).body.map['HDLRP2601'], undefined, 'awalnya semua Siap Berdampak');
+  for (const bad of [{ ...ok, attachment: '' }, { ...ok, label: 'Siap Berdampak' }, { ...ok, start_date: '2026-06-30' }, { ...ok, end_date: '2026-12-01' }, { ...ok, category: 'Lain' }, { ...ok, category: 'Kegiatan mahasiswa lainnya' }, { ...ok, label: 'Dispensasi Lukot' }, { ...ok, prov: { kode: '11' }, kab: { kode: '11.01' } }]) assert.equal((await call('POST', '/api/availability-requests', bad)).status, 400, JSON.stringify(bad));
+  assert.equal((await call('POST', '/api/availability-requests', ok)).status, 201);
+  assert.equal((await call('POST', '/api/availability-requests', ok)).status, 400, 'satu pengajuan menunggu');
+  const id = (await call('GET', '/api/availability-requests')).body.rows[0].id;
+  assert.equal((await call('POST', `/api/availability-requests/${id}/decide`, { approve: true })).status, 403, 'anggota tidak boleh memutuskan');
+  await call('POST', '/api/auth/login', { username: 'avp', password: 'password1' });
+  assert.equal((await call('GET', '/api/availability')).body.pending, 1);
+  assert.equal((await call('POST', `/api/availability-requests/${id}/decide`, { approve: false })).status, 400, 'penolakan wajib catatan');
+  assert.equal((await call('POST', `/api/availability-requests/${id}/decide`, { approve: true })).status, 200);
+  const h = (await call('GET', '/api/availability/HDLRP2601')).body.history; assert.deepEqual(h.map((x) => x.label), ['Siap Berdampak', 'Dispensasi Dalkot', 'Siap Berdampak']);
+  assert.deepEqual([h[0].start_date, h[0].end_date, h[2].start_date, h[2].end_date], ['2026-07-01', '2026-12-09', '2026-12-21', null]); assert.equal(h[1].attachment, att, 'President melihat lampiran');
+  await call('POST', '/api/auth/login', { username: 'staff1', password: 'password1' });
+  const o = (await call('GET', '/api/availability/HDLRP2601')).body.history[1]; assert.equal(o.reason, 'Magang di perusahaan', 'alasan terlihat semua'); assert.equal(o.attachment, undefined, 'lampiran tidak terlihat orang lain');
+  await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  assert.equal((await call('POST', '/api/availability/HDLRP2601', { ...ok, start_date: '2026-12-15', end_date: '2026-12-25' })).status, 400, 'tidak boleh bertabrakan');
+  assert.equal((await call('POST', '/api/availability/HDLRP2601', { label: 'Gagal Berkomitmen', category: 'KKN', reason: 'Tidak aktif', start_date: '2027-01-01' })).status, 201);
+  assert.equal((await call('GET', '/api/availability')).body.map['HDLRP2601'], undefined, 'Dispensasi 10-20 Des belum/tidak berlaku hari ini');
+  assert.equal((await call('GET', '/api/availability/HDLRP2999')).status, 404);
+});

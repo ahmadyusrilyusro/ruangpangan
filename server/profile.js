@@ -394,6 +394,7 @@ module.exports = function profileRouter() {
 module.exports.OPT = OPT;
 module.exports.progressRows = progressRows;
 module.exports.upgrade = upgrade;
+module.exports.place = place;
 module.exports.jurusanBaku = jurusanBaku;
 /* kelengkapan profil 100% (seluruh isian wajib terisi) — dipakai untuk membuka Direktori Alumni */
 module.exports.completeness = async (user) => {

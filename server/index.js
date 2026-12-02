@@ -125,6 +125,7 @@ const ns = (v) => (v === '' || v == null ? null : v);
 api.use(require('./profile')());
 api.use('/dir', require('./directories')({ auth: async (req, res, next) => next(), idem }));
 api.use(require('./alumni')());
+api.use(require('./availability')());
 require('./seed-panti');
 api.use(require('./impacts')());
 api.use(require('./akses').router({ ADMIN }));

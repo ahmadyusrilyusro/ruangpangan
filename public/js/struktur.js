@@ -1,5 +1,6 @@
 import { state, api, esc, icon, badge, empty, can } from './core.js';
 import { meta, openForm } from './directory.js';
+import { AV, cardBadge, openAvail, openQueue } from './ketersediaan.js';
 
 const AKSARA = { 'Governance & Strategy': 'ga', 'Public Relation': 'pa', 'Talent Management': 'ta', 'Social Impact': 'sa', 'Media & Creative': 'ma' }; // aksara Lampung = huruf awal nama department
 const deptIc = (div) => (AKSARA[div] ? `<span class="vp-ic aksara"><img src="/img/aksara/${AKSARA[div]}-ic.webp" alt="Aksara ${esc(div)}" width="36" height="36"></span>` : `<span class="vp-ic">${icon(VP_ICON[div] || 'users')}</span>`);
@@ -8,19 +9,22 @@ const by = (rows, k) => { const m = new Map(); for (const r of rows) { const key
 const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 const photoSrc = (u) => { if (!u) return ''; const m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]+)/); return m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w300` : u; };
 /* 1 kotak = 1 orang: foto profil di kiri, di kanannya nama lengkap, di bawah nama jabatan */
-const pc = (r, cls = '') => `<div class="pcard ${cls}" ${can('admin') ? `data-id="${r.id}" role="button" tabindex="0"` : ''}><div class="pav" data-ini="${esc(initials(r.name))}">${r.profile_photo ? `<img src="/uploads/${esc(r.profile_photo)}" alt="" loading="lazy">` : r.photo_url ? `<img src="${esc(photoSrc(r.photo_url))}" alt="" loading="lazy" referrerpolicy="no-referrer">` : esc(initials(r.name))}</div><div class="pinfo"><div class="pn">${esc(r.name)}</div><div class="pj">${esc(r.position)}</div></div>${typeTag(r)}</div>`;
+/* kepengurusan Aksanara: kartu menampilkan label ketersediaan dan dapat dibuka semua orang */
+const isAks = (r) => !!(AV.st && r.member_no && /^aksanara/i.test(r.period || ''));
+const pcAttr = (r) => `${can('admin') ? `data-id="${r.id}" ` : ''}${isAks(r) ? `data-no="${esc(r.member_no)}" ` : ''}${can('admin') || isAks(r) ? 'role="button" tabindex="0"' : ''}`;
+const pc = (r, cls = '') => `<div class="pcard ${cls}" ${pcAttr(r)}><div class="pav" data-ini="${esc(initials(r.name))}">${r.profile_photo ? `<img src="/uploads/${esc(r.profile_photo)}" alt="" loading="lazy">` : r.photo_url ? `<img src="${esc(photoSrc(r.photo_url))}" alt="" loading="lazy" referrerpolicy="no-referrer">` : esc(initials(r.name))}</div><div class="pinfo"><div class="pn">${esc(r.name)}</div><div class="pj">${esc(r.position)}</div>${isAks(r) ? `<div class="pav-b">${cardBadge(r.member_no)}</div>` : ''}</div>${typeTag(r)}</div>`;
 const typeTag = (r) => (r.member_type ? `<span class="mtype ${r.member_type === 'Anggota Tetap' ? 't1' : 't2'}" title="${esc(r.member_type)}"></span>` : '');
 
 async function shell(el, org, buildHead, draw, afterLoad) {
   const m = (await meta()).struktur; let all = [];
-  const load = async () => { all = (await api(`/dir/struktur?all=1&org=${encodeURIComponent(org)}&status=Aktif`)).rows; afterLoad?.(all); render(); };
+  const load = async () => { all = (await api(`/dir/struktur?all=1&org=${encodeURIComponent(org)}&status=Aktif`)).rows; await afterLoad?.(all); render(); };
   const render = () => { el.querySelector('#sv').innerHTML = all.length ? draw(all, el) : `<div class="card">${empty('Belum ada data struktur', can('admin') ? 'Tambahkan anggota dengan tombol "Tambah Anggota".' : 'Data akan tampil di sini.')}</div>`; };
   el.innerHTML = `<div class="toolbar">${buildHead(() => all)}<div class="sp"></div>${can('admin') ? '<button class="btn" id="addm">Tambah Anggota</button>' : ''}</div><div id="sv"></div>`;
   const periodSel = () => el.querySelector('#kp')?.value || '';
   el.querySelector('#addm')?.addEventListener('click', () => openForm('struktur', m, null, load, { org, status: 'Aktif', ...(org === 'Ruang Pangan' ? { period: periodSel() } : {}) }));
   el.addEventListener('error', (e) => { const i = e.target; if (i?.matches?.('.pav img')) i.replaceWith(document.createTextNode(i.parentElement.dataset.ini)); }, true);
-  el.addEventListener('click', async (e) => { const a = e.target.closest('.pcard[data-id]'); if (!a) return; const row = (await api('/dir/struktur/' + a.dataset.id)); openForm('struktur', m, row, load); });
-  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches?.('.pcard[data-id]')) e.target.click(); });
+  el.addEventListener('click', async (e) => { const a = e.target.closest('.pcard[data-id],.pcard[data-no]'); if (!a) return; if (a.dataset.no) return openAvail(a.dataset.no, { id: a.dataset.id, reload: render, edit: async () => openForm('struktur', m, await api('/dir/struktur/' + a.dataset.id), load) }); const row = (await api('/dir/struktur/' + a.dataset.id)); openForm('struktur', m, row, load); });
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches?.('.pcard[data-id],.pcard[data-no]')) e.target.click(); });
   return { load, render };
 }
 
@@ -74,10 +78,12 @@ export async function ruangPangan(el) {
       ${exec.length ? `<div class="rexec rexec-wide"><div class="dept-h">${deptIc('Executive')}<span>Executive</span></div><div class="rexec-b" style="--c:${exec.length === 4 ? 2 : Math.min(3, exec.length)}">${exec.map((r) => pc(r, 'lead')).reduce((a, c, i) => a + (exec.length === 5 && i === 4 ? '<div class="rexec-ph" aria-hidden="true"></div>' : '') + c, '')}</div></div>` : ''}
       <div class="rgrid">${order.map(dept).join('')}</div></div></div>`;
   };
-  const fillPeriods = (rows) => { // periode di data yang tidak diawali nama kepengurusan mana pun tetap bisa dipilih
+  const fillPeriods = async (rows) => { // periode di data yang tidak diawali nama kepengurusan mana pun tetap bisa dipilih
     const sel = el.querySelector('#kp'); const cur = sel.value; const extra = [...new Set(rows.map((r) => r.period).filter(Boolean))].filter((p) => !KEPENGURUSAN.some((k) => p.toLowerCase().startsWith(k.toLowerCase())));
     sel.innerHTML = [...KEPENGURUSAN, ...extra].map((k) => `<option value="${esc(k)}">${esc(k)}</option>`).join(''); sel.value = cur && [...sel.options].some((o) => o.value === cur) ? cur : KEPENGURUSAN[KEPENGURUSAN.length - 1];
+    if (!AV.st) await AV.load().catch(() => {}); // label ketersediaan Aksanara
   };
   const ctl = await shell(el, 'Ruang Pangan', () => `<div><label class="f">Kepengurusan</label><select class="in" id="kp">${KEPENGURUSAN.map((k, i) => `<option value="${k}"${i === KEPENGURUSAN.length - 1 ? ' selected' : ''}>${k}</option>`).join('')}</select></div>`, draw, fillPeriods);
   el.querySelector('#kp').onchange = () => ctl.render(); await ctl.load();
+  if (AV.st?.can_decide) { el.querySelector('.toolbar .sp').insertAdjacentHTML('afterend', `<button class="btn ghost" id="avq">Pengajuan Ketersediaan${AV.st.pending ? ` (${AV.st.pending})` : ''}</button>`); el.querySelector('#avq').onclick = () => openQueue(async () => { await ctl.load(); }); }
 }

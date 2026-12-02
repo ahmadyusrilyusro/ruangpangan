@@ -524,3 +524,8 @@ fieldset.addr{border:1px solid var(--border);border-radius:12px;padding:14px 16p
 .rk-gen{display:flex;gap:4px;height:44px}.rk-gl,.rk-gp{display:flex;align-items:center;gap:6px;padding:0 12px;color:#fff;min-width:0;white-space:nowrap;overflow:hidden}.rk-gl{background:var(--primary);border-radius:8px 0 0 8px;justify-content:flex-start}.rk-gp{background:var(--accent);color:#333;border-radius:0 8px 8px 0;justify-content:flex-end}
 
 .rk-sh{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 10px}.rk-sh h2{margin:0;font-size:18px}.rk-sh .in{width:auto}
+
+/* Ketersediaan Aksanara */
+.av{display:inline-flex;align-items:center;gap:4px;padding:1px 8px 1px 6px;border-radius:999px;font-size:10.5px;font-weight:600;line-height:1.6;white-space:nowrap}.av svg{width:10px;height:10px}
+.av-ok{background:#E3F1E4;color:#1F6B3A}.av-warn{background:#FBF0CC;color:#8A6A00}.av-bad{background:#F9DEDC;color:#B3261E}.pav-b{margin-top:2px}
+.av-list{list-style:none;margin:0;padding:0}.av-it{border-left:3px solid var(--primary-l);padding:4px 0 8px 10px;margin-bottom:6px}.av-h{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
