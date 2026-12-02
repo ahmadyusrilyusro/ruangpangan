@@ -8,7 +8,7 @@ const { HttpError, bad, str, req: need, oneOf, dateOnly } = require('./logic');
 const FR = require('./foodrescue');
 const { jam } = require('./jam');
 
-const SCOPES = { yayasan: 'Yayasan', ruangpangan: 'Ruang Pangan', executive: 'Executive (P+VP)', dept: '5 Dept (VP+TL+TM)', tim: 'Tim', adhoc: 'Adhoc' };
+const SCOPES = { yayasan: 'Yayasan', ruangpangan: 'Ruang Pangan', executive: 'Executive', dept: '5 Dept', tim: 'Tim', adhoc: 'Adhoc' };
 const JENIS = ['Kepanitiaan', 'Rutin', 'Lain-lain'];
 const FORMAT = ['Tatap muka', 'Daring', 'Hybrid'];
 const LATE_MIN = 5; // presensi lewat 5 menit dari jam patokan = terlambat
@@ -20,6 +20,7 @@ onInit(() => tx(async () => {
     act_date TEXT NOT NULL, start_time TEXT NOT NULL, durasi INTEGER NOT NULL DEFAULT 60, format TEXT NOT NULL, lokasi TEXT NOT NULL, pemimpin TEXT NOT NULL, notulis TEXT NOT NULL, pod TEXT NOT NULL DEFAULT '[]', ambil_keputusan INTEGER NOT NULL DEFAULT 0,
     putusan TEXT NOT NULL DEFAULT '[]', lampiran TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'Direncanakan', kode TEXT, mulai_at TEXT, mulai_by INTEGER, akhir_at TEXT, notula TEXT NOT NULL DEFAULT '{}', notula_by INTEGER, notula_at TEXT,
     created_by INTEGER REFERENCES users(id), created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`);
+  await run("ALTER TABLE rapat ADD COLUMN IF NOT EXISTS depts TEXT NOT NULL DEFAULT '[]'");
   await run('CREATE INDEX IF NOT EXISTS ix_rapat ON rapat(act_date, status)');
   await run('CREATE TABLE IF NOT EXISTS rapat_hadir(id SERIAL PRIMARY KEY, rapat_id INTEGER NOT NULL REFERENCES rapat(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id), member_no TEXT, name TEXT NOT NULL, scan_at TEXT NOT NULL, status TEXT NOT NULL, UNIQUE(rapat_id, user_id))');
 }));
@@ -28,6 +29,7 @@ const js = (s, d) => { try { return JSON.parse(s || ''); } catch { return d; } }
 const ms = (t) => new Date(t + 'Z').getTime(); // waktu WIB disimpan sebagai teks tanpa zona; selisih tetap benar
 const people = async () => (await q(`SELECT DISTINCT name FROM org_members WHERE status='Aktif' AND (org='Yayasan' OR (${AKS})) ORDER BY name`)).map((x) => x.name);
 const teams = async () => (await q(`SELECT DISTINCT team FROM org_members WHERE ${AKS} AND team IS NOT NULL AND team<>'' ORDER BY team`)).map((x) => x.team);
+const depts = async () => (await q(`SELECT DISTINCT division FROM org_members WHERE ${AKS} AND division IS NOT NULL AND division<>'' AND position<>'President' ORDER BY division`)).map((x) => x.division);
 const patokanOf = (r) => `${r.act_date}T${r.start_time}:00`;
 const kodeAktif = (r) => r.status === 'Berlangsung' && !r.akhir_at && !!r.kode && ms(nowStr()) < ms(r.mulai_at) + KODE_JAM * 3600e3;
 const statusHadir = (r, at) => (ms(at) <= ms(patokanOf(r)) + LATE_MIN * 60e3 ? 'Tepat Waktu' : 'Terlambat');
@@ -39,13 +41,13 @@ async function pesertaOf(r) {
   if (sc.includes('ruangpangan')) add(await q(`SELECT name FROM org_members WHERE ${AKS}`));
   else {
     if (sc.includes('executive')) add(await q(`SELECT name FROM org_members WHERE ${AKS} AND position IN ('President','Vice President')`));
-    if (sc.includes('dept')) add(await q(`SELECT name FROM org_members WHERE ${AKS} AND position IN ('Vice President','Team Leader','Team Member')`));
+    if (sc.includes('dept') && r.depts.length) add(await q(`SELECT name FROM org_members WHERE ${AKS} AND position IN ('Vice President','Team Leader','Team Member') AND division IN (${r.depts.map(() => '?').join(',')})`, ...r.depts));
     if (sc.includes('tim') && r.teams.length) add(await q(`SELECT name FROM org_members WHERE ${AKS} AND team IN (${r.teams.map(() => '?').join(',')})`, ...r.teams));
   }
   if (sc.includes('adhoc')) r.adhoc.forEach((n) => s.add(n));
   return s;
 }
-const parse = (x) => ({ ...x, scopes: js(x.scopes, []), teams: js(x.teams, []), adhoc: js(x.adhoc, []), pod: js(x.pod, []), putusan: js(x.putusan, []), notula: js(x.notula, {}), ambil_keputusan: !!x.ambil_keputusan });
+const parse = (x) => ({ ...x, scopes: js(x.scopes, []), teams: js(x.teams, []), depts: js(x.depts, []), adhoc: js(x.adhoc, []), pod: js(x.pod, []), putusan: js(x.putusan, []), notula: js(x.notula, {}), ambil_keputusan: !!x.ambil_keputusan });
 
 async function view(r, user, al, hadirAll) {
   const peserta = await pesertaOf(r); const hadir = hadirAll.filter((h) => h.rapat_id === r.id);
@@ -74,14 +76,14 @@ module.exports = function rapatRouter({ ADMIN, idem }) {
     const ambil = b.ambil_keputusan === true; const durasi = Math.round(Number(b.durasi));
     if (!Number.isFinite(durasi) || durasi < 5 || durasi > 720) throw bad('Durasi harus 5 sampai 720 menit');
     const lampiran = str(b.lampiran, 500) || ''; if (lampiran && !/^https?:\/\//i.test(lampiran)) throw bad('Lampiran harus berupa tautan (diawali http:// atau https://)');
-    return { title: need(b.title, 'Judul rapat', 150), jenis: oneOf(str(b.jenis), JENIS, 'Jenis rapat'), scopes, teams: scopes.includes('tim') ? pickIn(b.teams, await teams(), 'tim', 1) : [], adhoc: scopes.includes('adhoc') ? pickIn(b.adhoc, ppl, 'peserta Adhoc', 1) : [],
+    return { title: need(b.title, 'Judul rapat', 150), jenis: oneOf(str(b.jenis), JENIS, 'Jenis rapat'), scopes, depts: scopes.includes('dept') ? pickIn(b.depts, await depts(), 'department', 1) : [], teams: scopes.includes('tim') ? pickIn(b.teams, await teams(), 'tim', 1) : [], adhoc: scopes.includes('adhoc') ? pickIn(b.adhoc, ppl, 'peserta Adhoc', 1) : [],
       date, start: jam(b.start_time, true), durasi, format: oneOf(str(b.format), FORMAT, 'Format'), lokasi: need(b.lokasi, 'Lokasi atau tautan', 300), pemimpin: oneOf(str(b.pemimpin), ppl, 'Pemimpin rapat'), notulis: oneOf(str(b.notulis), ppl, 'Notulis'),
       pod: listOf(b.pod, 'Point of Discussion', 1, 30), ambil, putusan: ambil ? listOf(b.putusan, 'rencana putusan', 1, 30) : [], lampiran };
   }
   const load = async (id) => { const x = await q1('SELECT * FROM rapat WHERE id=?', Number(id)); if (!x) throw new HttpError(404, 'Rapat tidak ditemukan'); return parse(x); };
   const one = async (id, user) => { const x = await load(id); return view(x, user, await FR.aliases(user), await q('SELECT * FROM rapat_hadir WHERE rapat_id=?', x.id)); };
 
-  r.get('/rapat/config', async (req, res) => res.json({ people: await people(), teams: await teams(), scopes: SCOPES, jenis: JENIS, format: FORMAT, late_min: LATE_MIN, kode_jam: KODE_JAM }));
+  r.get('/rapat/config', async (req, res) => res.json({ people: await people(), teams: await teams(), depts: await depts(), scopes: SCOPES, jenis: JENIS, format: FORMAT, late_min: LATE_MIN, kode_jam: KODE_JAM }));
   r.get('/rapat', async (req, res) => {
     const v = ['aktif', 'riwayat', 'berlangsung'].includes(req.query.view) ? req.query.view : 'aktif'; const today = todayStr();
     const where = v === 'riwayat' ? "status='Selesai' OR act_date<?" : v === 'berlangsung' ? "status='Berlangsung' AND act_date=?" : "status<>'Selesai' AND act_date>=?";
@@ -93,14 +95,14 @@ module.exports = function rapatRouter({ ADMIN, idem }) {
   });
   r.post('/rapat', idem, async (req, res) => {
     const d = await input(req.body, req.user.role === 'admin'); const t = nowStr();
-    const id = await tx(async () => (await run('INSERT INTO rapat(code,title,jenis,scopes,teams,adhoc,act_date,start_time,durasi,format,lokasi,pemimpin,notulis,pod,ambil_keputusan,putusan,lampiran,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      await nextCode('RPT', d.date.slice(0, 4)), d.title, d.jenis, JSON.stringify(d.scopes), JSON.stringify(d.teams), JSON.stringify(d.adhoc), d.date, d.start, d.durasi, d.format, d.lokasi, d.pemimpin, d.notulis, JSON.stringify(d.pod), d.ambil ? 1 : 0, JSON.stringify(d.putusan), d.lampiran, req.user.id, t, t)).lastInsertRowid);
+    const id = await tx(async () => (await run('INSERT INTO rapat(code,title,jenis,scopes,teams,depts,adhoc,act_date,start_time,durasi,format,lokasi,pemimpin,notulis,pod,ambil_keputusan,putusan,lampiran,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      await nextCode('RPT', d.date.slice(0, 4)), d.title, d.jenis, JSON.stringify(d.scopes), JSON.stringify(d.teams), JSON.stringify(d.depts), JSON.stringify(d.adhoc), d.date, d.start, d.durasi, d.format, d.lokasi, d.pemimpin, d.notulis, JSON.stringify(d.pod), d.ambil ? 1 : 0, JSON.stringify(d.putusan), d.lampiran, req.user.id, t, t)).lastInsertRowid);
     await audit(req.user, 'TAMBAH', 'rapat', id, d.title, req.ip); res.status(201).json(await one(id, req.user));
   });
   r.put('/rapat/:id', ADMIN, async (req, res) => {
     const cur = await load(req.params.id); const d = await input(req.body, true);
-    await run('UPDATE rapat SET title=?,jenis=?,scopes=?,teams=?,adhoc=?,act_date=?,start_time=?,durasi=?,format=?,lokasi=?,pemimpin=?,notulis=?,pod=?,ambil_keputusan=?,putusan=?,lampiran=?,updated_at=? WHERE id=?',
-      d.title, d.jenis, JSON.stringify(d.scopes), JSON.stringify(d.teams), JSON.stringify(d.adhoc), d.date, d.start, d.durasi, d.format, d.lokasi, d.pemimpin, d.notulis, JSON.stringify(d.pod), d.ambil ? 1 : 0, JSON.stringify(d.putusan), d.lampiran, nowStr(), cur.id);
+    await run('UPDATE rapat SET title=?,jenis=?,scopes=?,teams=?,depts=?,adhoc=?,act_date=?,start_time=?,durasi=?,format=?,lokasi=?,pemimpin=?,notulis=?,pod=?,ambil_keputusan=?,putusan=?,lampiran=?,updated_at=? WHERE id=?',
+      d.title, d.jenis, JSON.stringify(d.scopes), JSON.stringify(d.teams), JSON.stringify(d.depts), JSON.stringify(d.adhoc), d.date, d.start, d.durasi, d.format, d.lokasi, d.pemimpin, d.notulis, JSON.stringify(d.pod), d.ambil ? 1 : 0, JSON.stringify(d.putusan), d.lampiran, nowStr(), cur.id);
     await audit(req.user, 'UBAH', 'rapat', cur.id, d.title, req.ip); res.json(await one(cur.id, req.user));
   });
   r.delete('/rapat/:id', ADMIN, async (req, res) => { const cur = await load(req.params.id); await run('DELETE FROM rapat WHERE id=?', cur.id); await audit(req.user, 'HAPUS', 'rapat', cur.id, cur.title, req.ip); res.json({ ok: true }); });

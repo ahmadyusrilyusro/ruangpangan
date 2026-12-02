@@ -9,7 +9,7 @@ const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><
 const ul = (a) => (a.length ? `<ul style="margin:0;padding-left:18px">${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '–');
 const STB = { Direncanakan: 'b-gray', Berlangsung: 'b-warn', Selesai: 'b-ok', 'Tidak Selesai': 'b-err' };
 const sBadge = (r) => `<span class="badge ${STB[r.status_tampil] || 'b-gray'}">${esc(r.status_tampil)}</span>`;
-const scopeText = (r, SC) => r.scopes.map((s) => (s === 'tim' && r.teams.length ? `Tim (${r.teams.join(', ')})` : s === 'adhoc' ? `Adhoc (${r.adhoc.length} orang)` : SC[s] || s)).join(', ');
+const scopeText = (r, SC) => r.scopes.map((s) => (s === 'tim' && r.teams.length ? `Tim (${r.teams.join(', ')})` : s === 'dept' && r.depts.length ? `Dept (${r.depts.join(', ')})` : s === 'executive' ? 'Executive (P+VP)' : s === 'adhoc' ? `Adhoc (${r.adhoc.length} orang)` : SC[s] || s)).join(', ');
 const tautan = (v) => (/^https?:\/\//i.test(v) ? `<a href="${esc(v)}" target="_blank" rel="noopener">${esc(v)}</a>` : esc(v));
 
 /* Narasi ajakan WhatsApp (disalin pengguna) */
@@ -36,8 +36,8 @@ function rowsEditor(el, { values = [], ph = '', max = 30, addText = 'Tambah bari
 function formRapat(cfg, r, done) {
   const key = uuid(); const sel = new Set(r?.scopes || []);
   const m = modal(r ? 'Ubah Rapat' : 'Tambah Aktivitas Rapat', `<div class="alert err" id="re" hidden></div><div class="fgrid">
-    ${field('Ruang Lingkup', `<div id="rs" style="display:flex;flex-wrap:wrap;gap:6px 16px">${Object.entries(cfg.scopes).map(([k, l]) => `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" value="${k}" ${sel.has(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div>`, { req: 1, cls: 'full', hint: 'Boleh memilih lebih dari satu. Adhoc = memilih orang tertentu tanpa batasan ruang lingkup.' })}
-    <div class="full" id="rtim" hidden>${field('Pilih Tim', '<div id="rtimp"></div>', { req: 1 })}</div><div class="full" id="rad" hidden>${field('Peserta Adhoc', '<div id="radp"></div>', { req: 1 })}</div>
+    ${field('Ruang Lingkup', `<div id="rs" style="display:flex;flex-wrap:wrap;gap:6px 16px">${Object.entries(cfg.scopes).map(([k, l]) => `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" value="${k}" ${sel.has(k) ? 'checked' : ''}> ${esc(l)}${{ executive: '(P+VP)', dept: '(VP+TL+TM)' }[k] ? ` <small class="muted" style="font-size:11px">${{ executive: '(P+VP)', dept: '(VP+TL+TM)' }[k]}</small>` : ''}</label>`).join('')}</div>`, { req: 1, cls: 'full', hint: 'Boleh memilih lebih dari satu. Adhoc = memilih orang tertentu tanpa batasan ruang lingkup.' })}
+    <div class="full" id="rdep" hidden>${field('Pilih Department', '<div id="rdepp"></div>', { req: 1 })}</div><div class="full" id="rtim" hidden>${field('Pilih Tim', '<div id="rtimp"></div>', { req: 1 })}</div><div class="full" id="rad" hidden>${field('Peserta Adhoc', '<div id="radp"></div>', { req: 1 })}</div>
     ${field('Judul Rapat', `<input class="in" id="rt" maxlength="150" value="${esc(r?.title || '')}">`, { req: 1, cls: 'full' })}
     ${field('Jenis Rapat', `<select class="in" id="rj">${cfg.jenis.map((j) => `<option ${r?.jenis === j ? 'selected' : ''}>${esc(j)}</option>`).join('')}</select>`, { req: 1 })}
     ${field('Format', `<select class="in" id="rf">${cfg.format.map((j) => `<option ${r?.format === j ? 'selected' : ''}>${esc(j)}</option>`).join('')}</select>`, { req: 1 })}
@@ -51,15 +51,16 @@ function formRapat(cfg, r, done) {
     <div class="full" id="rput" hidden>${field('Rencana Putusan', '<div id="rputp"></div>', { req: 1, hint: 'Hal yang harus diputuskan dalam rapat.' })}</div>
     ${field('Lampiran (tautan)', `<input class="in" id="ra" maxlength="500" value="${esc(r?.lampiran || '')}" placeholder="https://…">`, { cls: 'full' })}</div>`, { size: 'wide', footer: '<button class="btn ghost" data-close>Batal</button><button class="btn" id="rsv">Simpan Rapat</button>' });
   const $ = (s) => m.el.querySelector(s);
+  const dp = multiPick($('#rdepp'), { list: cfg.depts, values: r?.depts || [], label: 'Department', addText: 'Tambah department', placeholder: 'Pilih department' });
   const tp = multiPick($('#rtimp'), { list: cfg.teams, values: r?.teams || [], label: 'Tim', addText: 'Tambah tim', placeholder: 'Pilih tim' });
   const ap = multiPick($('#radp'), { list: cfg.people, values: r?.adhoc || [], label: 'Peserta', addText: 'Tambah peserta', placeholder: 'Ketik atau pilih nama' });
   const pm = combo($('#rp'), { items: cfg.people.map((n) => [n, n]), value: r?.pemimpin || '', placeholder: 'Cari nama pemimpin…' }); const nt = combo($('#rn'), { items: cfg.people.map((n) => [n, n]), value: r?.notulis || '', placeholder: 'Cari nama notulis…' });
   const pod = rowsEditor($('#rpod'), { values: r?.pod, ph: 'Pokok bahasan', addText: 'Tambah pokok bahasan' }); const pt = rowsEditor($('#rputp'), { values: r?.putusan, ph: 'Hal yang harus diputuskan', addText: 'Tambah rencana putusan' });
-  const sync = () => { const v = [...m.el.querySelectorAll('#rs input:checked')].map((i) => i.value); $('#rtim').hidden = !v.includes('tim'); $('#rad').hidden = !v.includes('adhoc'); $('#rput').hidden = !$('#rk').checked; return v; };
+  const sync = () => { const v = [...m.el.querySelectorAll('#rs input:checked')].map((i) => i.value); $('#rdep').hidden = !v.includes('dept'); $('#rtim').hidden = !v.includes('tim'); $('#rad').hidden = !v.includes('adhoc'); $('#rput').hidden = !$('#rk').checked; return v; };
   m.el.addEventListener('change', sync); sync();
   $('#rsv').onclick = (e) => busy(e.target, async () => {
     const er = $('#re'); er.hidden = true; const g = (i) => $('#' + i).value;
-    const body = { scopes: sync(), teams: tp.get(), adhoc: ap.get(), title: g('rt'), jenis: g('rj'), format: g('rf'), act_date: g('rd'), start_time: g('rm'), durasi: g('ru'), lokasi: g('rl'), pemimpin: pm.get(), notulis: nt.get(), pod: pod.get(), ambil_keputusan: $('#rk').checked, putusan: pt.get(), lampiran: g('ra') };
+    const body = { scopes: sync(), depts: dp.get(), teams: tp.get(), adhoc: ap.get(), title: g('rt'), jenis: g('rj'), format: g('rf'), act_date: g('rd'), start_time: g('rm'), durasi: g('ru'), lokasi: g('rl'), pemimpin: pm.get(), notulis: nt.get(), pod: pod.get(), ambil_keputusan: $('#rk').checked, putusan: pt.get(), lampiran: g('ra') };
     try { r ? await api('/rapat/' + r.id, { method: 'PUT', body }) : await api('/rapat', { method: 'POST', body, key }); toast('Rapat tersimpan'); m.close(); done(); } catch (x) { er.hidden = false; er.textContent = x.message; }
   });
 }
