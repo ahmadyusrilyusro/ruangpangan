@@ -16,7 +16,7 @@ const tautan = (v) => (/^https?:\/\//i.test(v) ? `<a href="${esc(v)}" target="_b
 function narasi(r, SC) {
   const out = ['Aloha Food Heros! 👋', '', `Kita akan mengadakan *${r.title}* (${r.jenis}).`, '', `📅 ${tgl(r.act_date)}`, `⏰ ${r.start_time} WIB (${r.durasi} menit)`, `📍 ${r.format}: ${r.lokasi}`, `👥 Peserta: ${scopeText(r, SC)}`, '', 'Point of Discussion:', ...r.pod.map((p) => `- ${p}`)];
   if (r.ambil_keputusan) out.push('', 'Keputusan yang akan diambil:', ...r.putusan.map((p) => `- ${p}`));
-  if (r.lampiran) out.push('', `📎 Lampiran: ${r.lampiran}`);
+  if (r.lampiran) out.push('', `📎 Lampiran atau Materi: ${r.lampiran}`);
   out.push('', 'Mohon hadir tepat waktu ya. Presensi dengan kode 6 digit dari pemimpin rapat, diisi di Rangkulan (Homepage atau menu Rapat dan Diskusi). Presensi lewat 5 menit dari jam patokan dihitung terlambat. Sampai jumpa! 🙌');
   return out.join('\n');
 }
@@ -49,7 +49,7 @@ function formRapat(cfg, r, done) {
     ${field('Point of Discussion', '<div id="rpod"></div>', { req: 1, cls: 'full' })}
     <div class="full"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="rk" ${r?.ambil_keputusan ? 'checked' : ''}> Apakah rapat ini mengambil keputusan?</label></div>
     <div class="full" id="rput" hidden>${field('Rencana Putusan', '<div id="rputp"></div>', { req: 1, hint: 'Hal yang harus diputuskan dalam rapat.' })}</div>
-    ${field('Lampiran (tautan)', `<input class="in" id="ra" maxlength="500" value="${esc(r?.lampiran || '')}" placeholder="https://…">`, { cls: 'full' })}</div>`, { size: 'wide', footer: '<button class="btn ghost" data-close>Batal</button><button class="btn" id="rsv">Simpan Rapat</button>' });
+    ${field('Lampiran atau Materi (tautan)', `<input class="in" id="ra" maxlength="500" value="${esc(r?.lampiran || '')}" placeholder="https://…">`, { cls: 'full' })}</div>`, { size: 'wide', footer: '<button class="btn ghost" data-close>Batal</button><button class="btn" id="rsv">Simpan Rapat</button>' });
   const $ = (s) => m.el.querySelector(s);
   const dp = multiPick($('#rdepp'), { list: cfg.depts, values: r?.depts || [], label: 'Department', addText: 'Tambah department', placeholder: 'Pilih department' });
   const tp = multiPick($('#rtimp'), { list: cfg.teams, values: r?.teams || [], label: 'Tim', addText: 'Tambah tim', placeholder: 'Pilih tim' });
@@ -96,7 +96,7 @@ function detail(r, cfg, done) {
   const n = r.notula || {};
   const body = `${r.kode ? `<div class="alert info" style="text-align:center"><div class="small">Kode presensi (bacakan di rapat)</div><div style="font-size:34px;font-weight:700;letter-spacing:8px">${esc(r.kode)}</div><div class="small">Presensi lewat ${cfg.late_min} menit dari jam patokan = terlambat. Kedaluwarsa otomatis ${cfg.kode_jam} jam setelah dimulai.</div></div>` : ''}
     ${kv([['Status', sBadge(r)], ['Jenis', esc(r.jenis)], ['Ruang lingkup', esc(scopeText(r, SC))], ['Tanggal', esc(tgl(r.act_date))], ['Jam patokan', `${esc(r.start_time)} WIB · ${r.durasi} menit`], ['Format', esc(r.format)], ['Lokasi / tautan', tautan(r.lokasi)], ['Pemimpin rapat', esc(r.pemimpin)], ['Notulis', esc(r.notulis)], ['Point of Discussion', ul(r.pod)],
-      ['Rencana putusan', r.ambil_keputusan ? ul(r.putusan) : 'Tidak mengambil keputusan'], ['Lampiran', r.lampiran ? tautan(r.lampiran) : ''], ['Kehadiran', `${r.hadir.length} dari ${r.peserta_total} undangan`]])}
+      ['Rencana putusan', r.ambil_keputusan ? ul(r.putusan) : 'Tidak mengambil keputusan'], ['Lampiran atau Materi', r.lampiran ? tautan(r.lampiran) : ''], ['Kehadiran', `${r.hadir.length} dari ${r.peserta_total} undangan`]])}
     ${r.mine ? `<div class="alert ok small">Anda sudah presensi pukul ${esc(r.mine.jam)} (${esc(r.mine.status)}).</div>` : ''}${r.can_presensi ? kodeBox(r) : ''}
     ${r.hadir.length ? `<h4 style="margin:14px 0 6px">Daftar Hadir</h4>${r.hadir.map((h) => `<div class="small">${esc(h.name)} · ${esc(h.jam)} · <span class="${h.status === 'Tepat Waktu' ? '' : 'muted'}">${esc(h.status)}</span></div>`).join('')}` : ''}
     ${r.status === 'Selesai' ? `<h4 style="margin:14px 0 6px">Notula</h4>${kv([['Ringkasan', esc(n.ringkasan || '').replace(/\n/g, '<br>')], ...(n.keputusan || []).map((k) => [`Putusan: ${k.putusan}`, esc(k.hasil)]), ['Tindak lanjut', (n.tindak_lanjut || []).length ? ul(n.tindak_lanjut.map((t) => `${t.tugas} — ${t.pj}${t.tenggat ? ` (tenggat ${t.tenggat})` : ''}`)) : ''], ['Catatan', esc(n.catatan || '')]])}` : r.tidak_selesai ? '<div class="alert err small" style="margin-top:12px">Notula tidak diisi pada hari pelaksanaan, rapat tidak selesai.</div>' : ''}`;

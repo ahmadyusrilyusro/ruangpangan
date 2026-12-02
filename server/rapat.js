@@ -75,7 +75,7 @@ module.exports = function rapatRouter({ ADMIN, idem }) {
     if (!admin && date < todayStr()) throw bad('Tanggal rapat tidak boleh sebelum hari ini');
     const ambil = b.ambil_keputusan === true; const durasi = Math.round(Number(b.durasi));
     if (!Number.isFinite(durasi) || durasi < 5 || durasi > 720) throw bad('Durasi harus 5 sampai 720 menit');
-    const lampiran = str(b.lampiran, 500) || ''; if (lampiran && !/^https?:\/\//i.test(lampiran)) throw bad('Lampiran harus berupa tautan (diawali http:// atau https://)');
+    const lampiran = str(b.lampiran, 500) || ''; if (lampiran && !/^https?:\/\//i.test(lampiran)) throw bad('Lampiran atau Materi harus berupa tautan (diawali http:// atau https://)');
     return { title: need(b.title, 'Judul rapat', 150), jenis: oneOf(str(b.jenis), JENIS, 'Jenis rapat'), scopes, depts: scopes.includes('dept') ? pickIn(b.depts, await depts(), 'department', 1) : [], teams: scopes.includes('tim') ? pickIn(b.teams, await teams(), 'tim', 1) : [], adhoc: scopes.includes('adhoc') ? pickIn(b.adhoc, ppl, 'peserta Adhoc', 1) : [],
       date, start: jam(b.start_time, true), durasi, format: oneOf(str(b.format), FORMAT, 'Format'), lokasi: need(b.lokasi, 'Lokasi atau tautan', 300), pemimpin: oneOf(str(b.pemimpin), ppl, 'Pemimpin rapat'), notulis: oneOf(str(b.notulis), ppl, 'Notulis'),
       pod: listOf(b.pod, 'Point of Discussion', 1, 30), ambil, putusan: ambil ? listOf(b.putusan, 'rencana putusan', 1, 30) : [], lampiran };
