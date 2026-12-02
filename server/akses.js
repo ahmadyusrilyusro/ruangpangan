@@ -6,7 +6,7 @@ const { q, run, tx, onInit, audit } = require('./db');
 const { HttpError, bad } = require('./logic');
 
 const MENUS = { foodrescue: 'Food Rescue', terima: 'Food Drive – Terima dan Pilah', distribusi: 'Food Drive – Distribusi', kondisi: 'Food Drive – Perbarui Kondisi stok (Layak → Tidak Layak). VP Social Impact dan TL Food Rescue and Food Drive otomatis berwenang; nama di sini menambah', sustainability: 'Food Sustainability & Campaign', mitra: 'Direktori Mitra', tetamu: 'Tetamu (Delegasi, Pemateri)', kemitraan: 'Kemitraan', pendanaan: 'Pendanaan',
-  event: 'Event (Ruang Pangan Event, Acquisition & Recruitment, Memori dan Perayaan)', dokumen: 'Direktori Dokumen dan Aset', kebendaharaan: 'Direktori Kebendaharaan (Uang Kas: tambah transaksi)', konten: 'Manajemen Konten (halaman segera hadir)', izin_lapor: 'Tombol "Izinkan lapor tanpa presensi" (detail aktivitas terlewat)' };
+  event: 'Event (Ruang Pangan Event, Acquisition & Recruitment, Memori dan Perayaan)', dokumen: 'Direktori Dokumen dan Aset', kebendaharaan: 'Direktori Kebendaharaan (Uang Kas: tambah transaksi)', konten: 'Manajemen Konten (halaman segera hadir)', rapat: 'Rapat dan Diskusi (halaman segera hadir)', izin_lapor: 'Tombol "Izinkan lapor tanpa presensi" (detail aktivitas terlewat)' };
 const KEYS = Object.keys(MENUS);
 
 onInit(() => tx(async () => { await run('CREATE TABLE IF NOT EXISTS menu_add(id SERIAL PRIMARY KEY, menu TEXT NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, UNIQUE(menu, user_id))'); }));

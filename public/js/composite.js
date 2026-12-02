@@ -17,7 +17,7 @@ function composite({ base, title, sub, tabs }) {
   };
 }
 const soon = (title, sub) => async (el) => { el.innerHTML = `<div class="pagehead"><div><h2>${esc(title)}</h2><p>${esc(sub)}</p></div></div><div class="card empty"><b>Segera hadir</b>Halaman ini sedang disiapkan.</div>`; };
-export const struktur = composite({ base: 'struktur', title: 'Struktur Organisasi & Alumni', sub: 'Struktur Yayasan Harmoni Dampak Lestari Indonesia, struktur Ruang Pangan per kepengurusan, dan direktori alumni.',
+export const keanggotaan = composite({ base: 'keanggotaan', title: 'Direktori Keanggotaan', sub: 'Struktur Yayasan Harmoni Dampak Lestari Indonesia, struktur Ruang Pangan per kepengurusan, dan direktori alumni.',
   tabs: [{ id: 'yayasan', label: 'Yayasan Harmoni Dampak Lestari Indonesia', load: () => import('./struktur.js').then((m) => ({ default: m.yayasan })) }, { id: 'ruangpangan', label: 'Ruang Pangan', load: () => import('./struktur.js').then((m) => ({ default: m.ruangPangan })) }, { id: 'alumni', label: 'Direktori Alumni', load: () => import('./alumni.js') }, { id: 'ringkasan', label: 'Ringkasan', load: () => import('./ringkasan.js') }] });
 /* Direktori Mitra: 8 jenis mitra, masing-masing satu sub-halaman (hanya kotak pencarian, tanpa filter) */
 const mitraTab = (id, label, type) => ({ id, label, load: () => import('./master.js').then((m) => ({ default: m.partnersOf(type) })) });
@@ -31,6 +31,7 @@ export const dokumen = composite({ base: 'dokumen', title: 'Direktori Dokumen da
   tabs: [{ id: 'dokumen', label: 'Dokumen', load: dirPage('prosedur', 'Prosedur operasional (SOP), perjanjian, proposal, laporan, dan dokumen kerja lainnya.') }, { id: 'aset', label: 'Aset', load: dirPage('aset', 'Inventaris aset dan perlengkapan milik Ruang Pangan.') }, { id: 'aset_digital', label: 'Aset Digital', load: later('Aset Digital', 'Akun, domain, berkas desain, dan aset digital lain milik Ruang Pangan.') }] });
 export const kebendaharaan = composite({ base: 'kebendaharaan', title: 'Direktori Kebendaharaan', sub: 'Mutasi dan uang kas anggota Yayasan dan Ruang Pangan.',
   tabs: [{ id: 'mutasi', label: 'Mutasi', load: later('Mutasi', 'Catatan mutasi keuangan.') }, { id: 'kas', label: 'Uang Kas', load: () => import('./kas.js') }] });
+export const rapat = soon('Rapat dan Diskusi', 'Rapat dan diskusi rutin Ruang Pangan.');
 export const konten = soon('Manajemen Konten', 'Perencanaan, produksi, dan arsip konten publikasi dan dokumentasi Ruang Pangan.');
 /* Agenda: project, event, dan jadwal kegiatan. Tidak ada di sidebar; dibuka dari Homepage. */
 export const agenda = composite({ base: 'agenda', title: 'Agenda', sub: 'Project, event, dan jadwal kegiatan Ruang Pangan.',

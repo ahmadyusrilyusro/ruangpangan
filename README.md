@@ -52,7 +52,7 @@ Tipografi landing page memakai skala **rasio emas (φ = 1,618)**: 16 → 25,9 �
 ## Modul (sidebar)
 
 - **Homepage** (sambutan setelah login): sapaan "Selamat Datang, [Nama]!" dan kalender agenda (kartu Akses Cepat dan Dashboard sudah dihapus). Presensi (tab Aktivitas dan Kesekretariatan) ada di Homepage di bawah kalender.
-- **Sidebar** disusun dalam grup (lihat "Struktur menu" di bawah): Papan IMPACTS, Berdampak (Project, Partnership), dan Bertumbuh (Event, Struktur Organisasi & Alumni, Personalia, Publikasi dan Dokumentasi).
+- **Sidebar** disusun dalam grup (lihat "Struktur menu" di bawah): Papan IMPACTS, Berdampak (Project, Partnership), dan Bertumbuh (Event, Routine, Personalia).
 - **Bertumbuh:** Struktur Organisasi (tab Yayasan Harmoni Dampak Lestari Indonesia · Ruang Pangan [filter kepengurusan; satu kotak per orang dengan foto, nama, jabatan President/Vice President/Team Leader/Team Member]; data awal dari bagan resmi) · Direktori Prosedur · Direktori Event (tab Event · Jadwal Kegiatan) · Direktori Alumni.
 - **Profil dan Pengaturan:** Profil (akun, kata sandi) · Pengaturan (pengguna, aplikasi, capaian historis, jejak audit; khusus admin).
 
@@ -112,8 +112,8 @@ test/    api.test.js
 - **Berdampak → Project**: Food Rescue (Aktivitas, Riwayat) · Food Drive (Terima, Manajemen Stok, Distribusi, Riwayat) · Food Sustainability & Campaign (Food Creative Campaign, Food Back to Nature, Gleaning, Riwayat).
 - **Berdampak → Partnership**: Direktori Mitra (jenis-jenis mitra) · Tetamu (Delegasi, Pemateri, Riwayat) · Kemitraan (Aktivitas, Akademik, Media, Riwayat) · Pendanaan (Pengajuan Sponsorship, Program Pendanaan & Inkubasi, Penggalangan Dana, Riwayat).
 - **Bertumbuh → Event**: Ruang Pangan Event (tab Event · Acquisition dan Recruitment · Riwayat gabungan) · Memori dan Perayaan (Aktivitas dan Riwayat).
-- **Bertumbuh → Struktur Organisasi & Alumni** (satu menu): tab Yayasan Harmoni Dampak Lestari, Ruang Pangan, Direktori Alumni.
-- **Bertumbuh → Personalia**: Direktori Dokumen dan Aset (Dokumen, Aset, Aset Digital) · Direktori Kebendaharaan (Mutasi, Uang Kas). **Publikasi dan Dokumentasi**: Manajemen Konten. Aset Digital, Kebendaharaan, dan Manajemen Konten masih berupa halaman "Segera hadir".
+- **Bertumbuh → Routine**: Rapat dan Diskusi (segera hadir) · Manajemen Konten (segera hadir).
+- **Bertumbuh → Personalia**: Direktori Keanggotaan (dulu Struktur Organisasi & Alumni; tab Yayasan, Ruang Pangan, Ringkasan, Direktori Alumni) · Direktori Dokumen dan Aset (Dokumen, Aset, Aset Digital) · Direktori Kebendaharaan (Mutasi, Uang Kas). **Alumni** melihat grup Personalia hanya dengan Direktori Keanggotaan. Alamat lama `#/struktur` dan `#/alumni` tidak berlaku lagi.
 - Alamat lama (mis. `#/terima`, `#/stok`, `#/delegasi`, `#/alumni`) tetap bekerja lewat ALIAS di `main.js`. **Agenda** tidak ada di sidebar; dibuka dari kalender Homepage. Dua agenda contoh dibuat sekali saat pertama dijalankan (`SEED_SAMPLE_AGENDA=0` menonaktifkannya).
 - **Pengaturan Donasi**: tiap satuan varian punya kolom **Isi per satuan (pcs)** (mis. 1 box = 12 pcs). Dipakai sebagai petunjuk di form laporan dan tertulis di narasi ("10 box (120 pcs)"). Satuan pcs tidak perlu diisi.
 - **Agenda Food Rescue dan Food Drive Distribusi** memuat pilihan **Mitra Penerima Manfaat** dan **Tautan Google Maps**. Tautan diisi otomatis dari data mitra (Direktori Mitra → Mitra Penerima Manfaat punya isian Google Maps); bila mitra belum punya tautan, tautan yang diisi di agenda ikut disimpan ke mitra. Laporan memakai mitra dari agenda sebagai lokasi pembagian.

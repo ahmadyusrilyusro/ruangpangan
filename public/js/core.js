@@ -116,7 +116,7 @@ export async function upload(file, kind = 'photo') {
 export async function lookups(force) { if (!state.lookups || force) state.lookups = await api('/lookups'); return state.lookups; }
 /* kewenangan pengguna */
 export const ROLE = { admin: 'Administrator', executive: 'Executive', reguler: 'Reguler', alumni: 'Alumni' };
-export const ALUMNI_PAGES = ['home', 'struktur', 'profile']; // satu-satunya menu untuk kewenangan Alumni
+export const ALUMNI_PAGES = ['home', 'keanggotaan', 'profile']; // satu-satunya menu untuk kewenangan Alumni
 export const can = (...roles) => roles.includes(state.user?.role);
 export const canAdd = (menu) => state.user?.role === 'admin' || (state.addMenus || []).includes(menu); // otorisasi menu: nama yang boleh menambah data (diatur admin)
 
