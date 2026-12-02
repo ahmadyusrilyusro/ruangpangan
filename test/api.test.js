@@ -1296,7 +1296,7 @@ test('ketersediaan Aksanara: pengajuan, keputusan President, riwayat, dan privas
   const ok = { label: 'Dispensasi Dalkot', category: 'Magang', reason: 'Magang di perusahaan', start_date: '2026-12-10', end_date: '2026-12-20', prov: { kode: '18' }, kab: { kode: '18.71' }, attachment: att };
   await call('POST', '/api/auth/login', { username: 'avu1', password: 'password1' });
   assert.equal((await call('GET', '/api/availability')).body.map['HDLRP2601'], undefined, 'awalnya semua Siap Berdampak');
-  for (const bad of [{ ...ok, attachment: '' }, { ...ok, label: 'Siap Berdampak' }, { ...ok, start_date: '2026-06-30' }, { ...ok, end_date: '2026-12-01' }, { ...ok, category: 'Lain' }, { ...ok, category: 'Kegiatan mahasiswa lainnya' }, { ...ok, label: 'Dispensasi Lukot' }, { ...ok, prov: { kode: '11' }, kab: { kode: '11.01' } }]) assert.equal((await call('POST', '/api/availability-requests', bad)).status, 400, JSON.stringify(bad));
+  for (const bad of [{ ...ok, attachment: '' }, { ...ok, attachment: require('crypto').randomUUID() + '.pdf' }, { ...ok, label: 'Siap Berdampak' }, { ...ok, start_date: '2026-06-30' }, { ...ok, end_date: '2026-12-01' }, { ...ok, category: 'Lain' }, { ...ok, category: 'Kegiatan mahasiswa lainnya' }, { ...ok, label: 'Dispensasi Lukot' }, { ...ok, prov: { kode: '11' }, kab: { kode: '11.01' } }]) assert.equal((await call('POST', '/api/availability-requests', bad)).status, 400, JSON.stringify(bad));
   assert.equal((await call('POST', '/api/availability-requests', ok)).status, 201);
   assert.equal((await call('POST', '/api/availability-requests', ok)).status, 400, 'satu pengajuan menunggu');
   const id = (await call('GET', '/api/availability-requests')).body.rows[0].id;
@@ -1311,7 +1311,7 @@ test('ketersediaan Aksanara: pengajuan, keputusan President, riwayat, dan privas
   const o = (await call('GET', '/api/availability/HDLRP2601')).body.history[1]; assert.equal(o.reason, 'Magang di perusahaan', 'alasan terlihat semua'); assert.equal(o.attachment, undefined, 'lampiran tidak terlihat orang lain');
   await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
   assert.equal((await call('POST', '/api/availability/HDLRP2601', { ...ok, start_date: '2026-12-15', end_date: '2026-12-25' })).status, 400, 'tidak boleh bertabrakan');
-  assert.equal((await call('POST', '/api/availability/HDLRP2601', { label: 'Gagal Berkomitmen', category: 'KKN', reason: 'Tidak aktif', start_date: '2027-01-01' })).status, 201);
+  assert.equal((await call('POST', '/api/availability/HDLRP2601', { label: 'Gagal Berkomitmen', category: 'KKN', reason: 'Tidak aktif', start_date: '2027-01-01', attachment: att })).status, 201);
   assert.equal((await call('GET', '/api/availability')).body.map['HDLRP2601'], undefined, 'Dispensasi 10-20 Des belum/tidak berlaku hari ini');
   assert.equal((await call('GET', '/api/availability/HDLRP2999')).status, 404);
 });

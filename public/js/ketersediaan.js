@@ -22,7 +22,7 @@ async function openForm(mode, no, done) {
     ${fld('Penjelasan alasan *', '<textarea class="in" name="reason" maxlength="500" rows="3"></textarea>')}
     ${fld('Mulai berlaku *', `<input class="in" type="date" name="start_date" min="${AV.st.start}">`)}${fld('Berlaku sampai *', '<input class="in" type="date" name="end_date">', 'end')}
     <div data-w="loc"><div class="small muted" style="margin-bottom:6px">Dalkot = Bandar Lampung dan sekitarnya (Provinsi Lampung). Lukot = luar Bandar Lampung.</div>${fld('Provinsi tempat menjalankan *', sel('prov', provs, 'Pilih provinsi…'))}${fld('Kota/Kabupaten tempat menjalankan *', sel('kab', [], 'Pilih kota/kabupaten…'))}</div>
-    ${fld(adm ? 'Lampiran (opsional, foto atau PDF)' : 'Lampiran * (foto atau PDF)', '<input class="in" type="file" name="file" accept="image/*,application/pdf">')}</form>`,
+    ${fld('Lampiran * (1 foto, maks 3 MB)', '<input class="in" type="file" name="file" accept="image/*">')}</form>`,
   { footer: `<button class="btn ghost" data-close>Batal</button><button class="btn" id="avs">${adm ? 'Simpan' : 'Kirim Pengajuan'}</button>` });
   const f = m.el.querySelector('#avf'); const g = (n) => f.elements[n]; const w = (id) => f.querySelector(`[data-w=${id}]`);
   const view = () => { w('lain').hidden = g('category').value !== LAIN; const gagal = g('label').value === 'Gagal Berkomitmen'; w('end').hidden = gagal; w('loc').hidden = gagal; };
@@ -31,7 +31,7 @@ async function openForm(mode, no, done) {
   m.el.querySelector('#avs').onclick = (ev) => busy(ev.target, async () => {
     const er = m.el.querySelector('#ave'); er.hidden = true;
     try {
-      let attachment = ''; const file = g('file').files[0]; if (file) attachment = await upload(file, 'receipt'); else if (!adm) throw new Error('Lampiran wajib diunggah');
+      let attachment = ''; const file = g('file').files[0]; if (!file) throw new Error('Lampiran foto wajib diunggah'); if (!/^image\//.test(file.type) && !/\.(jpe?g|png|webp|hei[cf])$/i.test(file.name)) throw new Error('Lampiran harus berupa foto'); if (file.size > 3 * 1024 * 1024) throw new Error('Ukuran foto maksimal 3 MB'); attachment = await upload(file, 'photo');
       const body = { label: g('label').value, category: g('category').value, category_lain: g('category_lain').value, reason: g('reason').value, start_date: g('start_date').value, end_date: g('end_date').value || null, prov: { kode: g('prov').value }, kab: { kode: g('kab').value }, attachment };
       await api(adm ? '/availability/' + no : '/availability-requests', { method: 'POST', body }); toast(adm ? 'Ketersediaan tersimpan' : 'Pengajuan terkirim'); m.close(); done();
     } catch (z) { er.hidden = false; er.textContent = z.message; }

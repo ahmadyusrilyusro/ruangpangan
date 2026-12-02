@@ -42,8 +42,8 @@ const covers = (e, d) => e.start_date <= d && (!e.end_date || e.end_date >= d);
 async function assertFree(no, s, e, exceptId) {
   for (const r of await q('SELECT id,start_date,end_date FROM availability WHERE member_no=?', no)) { if (r.id === exceptId) continue; if (s <= (r.end_date || '9999-12-31') && r.start_date <= (e || '9999-12-31')) throw bad('Rentang tanggal bertabrakan dengan periode ketersediaan lain'); }
 }
-/* validasi isian (admin dan pengajuan memakai aturan yang sama); lampiran wajib bagi pengajuan */
-async function clean(b, needAttach) {
+/* validasi isian (admin dan pengajuan memakai aturan yang sama); lampiran 1 foto wajib (maks 3 MB, dibatasi di unggahan) */
+async function clean(b) {
   b = b || {}; const label = b.label; if (!LABELS.includes(label) || label === DEFAULT) throw bad('Pilih Dispensasi Dalkot, Dispensasi Lukot, atau Gagal Berkomitmen');
   const start = b.start_date; if (!isDate(start) || start < START) throw bad('Tanggal mulai tidak valid (paling awal 1 Juli 2026)');
   const dispen = label !== 'Gagal Berkomitmen'; let end = null;
@@ -57,8 +57,8 @@ async function clean(b, needAttach) {
     if (label === 'Dispensasi Dalkot' && prov.kode !== ID_LAMPUNG) throw bad('Dispensasi Dalkot dijalankan di Bandar Lampung dan sekitarnya (Provinsi Lampung)');
     if (label === 'Dispensasi Lukot' && kab.kode === ID_BDL) throw bad('Dispensasi Lukot dijalankan di luar Bandar Lampung');
   }
-  const att = b.attachment ? String(b.attachment) : ''; if (needAttach && !att) throw bad('Lampiran wajib diunggah');
-  if (att && (!FILE_RE.test(att) || !(await storage.exists(att)))) throw bad('Lampiran tidak ditemukan, unggah ulang');
+  const att = b.attachment ? String(b.attachment) : ''; if (!att) throw bad('Lampiran foto wajib diunggah');
+  if (!FILE_RE.test(att) || att.endsWith('.pdf') || !(await storage.exists(att))) throw bad('Lampiran harus berupa 1 foto (JPG/PNG/WEBP), unggah ulang');
   return { label, start_date: start, end_date: end, category, category_lain: lain, reason, prov_kode: prov?.kode || null, prov_nama: prov?.nama || null, kab_kode: kab?.kode || null, kab_nama: kab?.nama || null, attachment: att || null };
 }
 const F = ['label', 'start_date', 'end_date', 'category', 'category_lain', 'reason', 'prov_kode', 'prov_nama', 'kab_kode', 'kab_nama', 'attachment'];
@@ -82,7 +82,7 @@ module.exports = function availabilityRouter() {
   });
   r.post('/availability/:no', async (req, res) => { // admin: ubah langsung
     if (req.user.role !== 'admin') throw new HttpError(403, 'Hanya untuk administrator'); await need(req, req.params.no);
-    const c = await clean(req.body, false); await assertFree(req.params.no, c.start_date, c.end_date);
+    const c = await clean(req.body); await assertFree(req.params.no, c.start_date, c.end_date);
     await insertEntry(req.params.no, c, 'admin', req.user.username); await audit(req.user, 'UBAH', 'ketersediaan', req.params.no, { label: c.label, mulai: c.start_date, selesai: c.end_date }, ip(req)); res.status(201).json({ ok: true });
   });
   r.delete('/availability-entry/:id', async (req, res) => {
@@ -92,7 +92,7 @@ module.exports = function availabilityRouter() {
   r.post('/availability-requests', async (req, res) => {
     const no = req.user.member_no; await need(req, no);
     if (await q1("SELECT 1 FROM availability_requests WHERE member_no=? AND status='Menunggu'", no)) throw bad('Masih ada pengajuan yang menunggu keputusan');
-    const c = await clean(req.body, true); await assertFree(no, c.start_date, c.end_date);
+    const c = await clean(req.body); await assertFree(no, c.start_date, c.end_date);
     await run(`INSERT INTO availability_requests(member_no,${F.join(',')},created_at) VALUES(?,${F.map(() => '?').join(',')},?)`, no, ...F.map((k) => c[k]), nowStr());
     const pres = await q("SELECT u.id FROM users u WHERE u.active=1 AND u.member_no IN (SELECT member_no FROM org_members WHERE org='Ruang Pangan' AND period LIKE 'Aksanara%' AND status='Aktif' AND position='President')");
     PUSH.sendToUsers(pres.map((x) => x.id), { title: 'Pengajuan ketersediaan', body: `${await nameOf(no)} mengajukan ${c.label}.`, url: '/#/struktur/ruangpangan', tag: 'av-req' }).catch(() => {});
