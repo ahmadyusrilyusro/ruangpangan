@@ -33,11 +33,11 @@ module.exports = function akademikRouter({ WRITE, ADMIN, idem }) {
   const r = express.Router(); const ADD = AKSES.ADD('kemitraan');
   const canClose = (user, x) => user.role === 'admin' || x.created_by === user.id;
   const view = async (x, user, detail) => {
-    const mem = await members(); const creator = x.created_by ? await q1('SELECT member_no FROM users WHERE id=?', x.created_by) : null; const need = mem.filter((m) => m.member_no !== creator?.member_no);
+    const creator = x.created_by ? await q1('SELECT member_no FROM users WHERE id=?', x.created_by) : null; const need = await members(); // pembuat ikut daftar dan wajib mengisi
     const fills = await q('SELECT member_no,name,proof,created_at FROM akd_fills WHERE activity_id=? ORDER BY created_at', x.id); const done = new Set(fills.map((f) => f.member_no)); const resp = x.bentuk === BENTUK[0];
     const me = user.member_no || ''; const eligible = resp && !!me && need.some((m) => m.member_no === me); const open = isOpen(x); const manage = canClose(user, x);
     const out = { id: x.id, code: x.code, bentuk: x.bentuk, title: x.title, research_title: x.research_title, requester: x.requester, university: x.university, faculty: x.faculty, major: x.major, expected: x.expected, deadline: x.deadline, survey_url: x.survey_url, description: x.description,
-      status: open ? 'Dibuka' : 'Ditutup', closed_manual: x.status === 'Ditutup', closed_at: x.closed_at, can_close: open && manage, can_edit: open && manage, can_delete: user.role === 'admin', created_by: x.created_by, can_fill: resp && open && eligible && !done.has(me), filled_by_me: resp && !!me && done.has(me), is_creator: !!creator && creator.member_no === me,
+      status: open ? 'Dibuka' : 'Ditutup', closed_manual: x.status === 'Ditutup', closed_at: x.closed_at, can_close: open && manage, can_edit: open && manage, can_delete: user.role === 'admin', created_by: x.created_by, can_fill: resp && open && eligible && !done.has(me), filled_by_me: resp && !!me && done.has(me), is_creator: x.created_by === user.id,
       progress: resp ? { total: need.length, filled: need.filter((m) => done.has(m.member_no)).length } : null };
     if (detail && resp) { out.sudah = need.filter((m) => done.has(m.member_no)).map((m) => ({ name: m.name, proof: manage || m.member_no === me ? fills.find((f) => f.member_no === m.member_no).proof : null })); out.belum = need.filter((m) => !done.has(m.member_no)).map((m) => m.name); }
     return out;
@@ -75,8 +75,8 @@ module.exports = function akademikRouter({ WRITE, ADMIN, idem }) {
     const proof = str(req.body.proof, 80); if (!proof || !FILE_RE.test(proof)) throw bad('Lampirkan foto tangkapan layar bukti selesai mengisi');
     await tx(async () => {
       const x = await q1('SELECT * FROM akd_activities WHERE id=?', req.params.id); if (!x) throw new HttpError(404, 'Aktivitas tidak ditemukan'); if (x.bentuk !== BENTUK[0]) throw bad('Aktivitas ini tidak memerlukan pengisian survei'); if (!isOpen(x)) throw bad('Aktivitas sudah ditutup');
-      const me = req.user.member_no; const creator = x.created_by ? await q1('SELECT member_no FROM users WHERE id=?', x.created_by) : null; const m = (await members()).find((k) => k.member_no === me);
-      if (!m) throw new HttpError(403, 'Pengisian survei hanya untuk anggota aktif Struktur Ruang Pangan'); if (creator?.member_no === me) throw bad('Pembuat aktivitas tidak perlu mengisi');
+      const me = req.user.member_no; const m = (await members()).find((k) => k.member_no === me);
+      if (!m) throw new HttpError(403, 'Pengisian survei hanya untuk anggota aktif Struktur Ruang Pangan');
       if (await q1('SELECT 1 x FROM akd_fills WHERE activity_id=? AND member_no=?', x.id, me)) throw bad('Anda sudah menandai sudah mengisi');
       await run('INSERT INTO akd_fills(activity_id,user_id,member_no,name,proof,created_at) VALUES(?,?,?,?,?,?)', x.id, req.user.id, me, m.name, proof, nowStr());
     });
