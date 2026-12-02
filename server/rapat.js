@@ -8,7 +8,7 @@ const { HttpError, bad, str, req: need, oneOf, dateOnly, FILE_RE } = require('./
 const FR = require('./foodrescue');
 const { jam } = require('./jam');
 
-const SCOPES = { yayasan: 'Yayasan', ruangpangan: 'Ruang Pangan', executive: 'Executive', dept: '5 Dept', tim: 'Tim', adhoc: 'Adhoc' };
+const SCOPES = { yayasan: 'Yayasan', ruangpangan: 'Ruang Pangan', executive: 'Executive', dept: 'Dept', tim: 'Tim', adhoc: 'Adhoc' };
 const JENIS = ['Kepanitiaan', 'Rutin', 'Lain-lain'];
 const FORMAT = ['Tatap muka', 'Daring', 'Hybrid'];
 const LATE_MIN = 5; // presensi lewat 5 menit dari jam patokan = terlambat
