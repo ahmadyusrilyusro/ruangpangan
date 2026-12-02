@@ -20,7 +20,7 @@ const P = (key, aspek, label, unit, def, tipe = 'fib') => ({ key, aspek, label, 
 const PARAMS = [
   ...['S', 'C', 'M'].flatMap((a) => { const j = TYPE_ASPEK(a).toLowerCase(); return [P(`hadir_${a}`, a, `Hadir di aktivitas ${j} (menurut laporan)`, 'per aktivitas', 8), P(`tidak_hadir_${a}`, a, `Penugasan langsung: ditugaskan tapi tidak hadir (${j})`, 'per kejadian', -5),
     P(`tidak_hadir_tanpa_konf_${a}`, a, `Penugasan konfirmatif: tidak hadir tanpa konfirmasi (${j})`, 'per kejadian', -5), P(`tidak_hadir_konf_${a}`, a, `Penugasan konfirmatif: tidak hadir dengan konfirmasi di Rangkulan (${j})`, 'per kejadian', -3), P(`konf_tidak_datang_${a}`, a, `Konfirmasi hadir tapi tidak datang (${j}), tambahan`, 'per kejadian', -5)]; }),
-  P('dampak_per_100rb', 'S', 'Dampak rupiah dari project yang diikuti', 'poin per Rp100.000', 1, 'rate'), P('dampak_maks', 'S', 'Batas poin dampak rupiah', 'maksimal per aktivitas', 13),
+  P('akademik_isi', 'C', 'Mengisi survei Kemitraan Akademik (Pemenuhan Responden)', 'per survei', 3), P('dampak_per_100rb', 'S', 'Dampak rupiah dari project yang diikuti', 'poin per Rp100.000', 1, 'rate'), P('dampak_maks', 'S', 'Batas poin dampak rupiah', 'maksimal per aktivitas', 13),
   P('bondong', 'M', 'Hadir Bondong (terverifikasi)', 'per Bondong', 3), P('ucapan', 'M', 'Ucapan ulang tahun atau perayaan', 'per ucapan', 1),
   P('koordinator_lunik', 'T', 'Koordinator kepanitiaan Lunik', 'per aktivitas', 3), P('koordinator_balak', 'T', 'Koordinator kepanitiaan Balak', 'per aktivitas', 13),
   P('tugas_sekretaris_bendahara', 'T', 'Balak: Sekretaris dan Bendahara', 'per aktivitas', 8), P('tugas_moderator_acara', 'T', 'Balak: Moderator dan Acara', 'per aktivitas', 8), P('tugas_perlengkapan', 'T', 'Balak: Perlengkapan', 'per aktivitas', 8),
@@ -123,6 +123,8 @@ async function desired(Pm) {
     const ps = kgPart.filter((p) => p.activity_id === a.id); const hadir = ps.filter((p) => p.hadir).map((p) => p.name); const cNo = no(a.coordinator); const hadirNos = new Set(hadir.map(no));
     process({ src: 'kg', id: a.id, aspek: aspekOfGrp(a.grp), date: a.act_date, panitia: a.panitia, jobs: safeJson(a.jobs, {}), attended: hadir, assigned: new Set(ps.filter((p) => p.assigned).map((p) => norm(p.name))), coordNo: cNo && hadirNos.has(cNo) ? cNo : (a.rep_no && hadirNos.has(a.rep_no) ? a.rep_no : null), rupiah: 0, projek: false, mode: a.mode });
   }
+
+  try { for (const f of await q('SELECT activity_id,member_no,name,created_at FROM akd_fills')) add({ kuartal: KUARTAL_ID(String(f.created_at).slice(0, 10)), member_no: f.member_no, aspek: 'C', variabel: 'akademik_isi', sumber: 'akademik', ref: String(f.activity_id), name: f.name }); } catch (_) { /* modul akademik belum ada */ }
 
   /* --- kecepatan konfirmasi (perspective P): dihitung setelah jam patokan aktivitas konfirmatif --- */
   const cut1 = Pm.pct_p1, cut2 = Pm.pct_p1 + Pm.pct_p2;
