@@ -4,7 +4,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const { q, q1, run, tx, onInit, nextCode, nowStr, todayStr, audit } = require('./db');
-const { HttpError, bad, str, req: need, oneOf, dateOnly } = require('./logic');
+const { HttpError, bad, str, req: need, oneOf, dateOnly, FILE_RE } = require('./logic');
 const FR = require('./foodrescue');
 const { jam } = require('./jam');
 
@@ -28,6 +28,7 @@ onInit(() => tx(async () => {
 const js = (s, d) => { try { return JSON.parse(s || ''); } catch { return d; } };
 const ms = (t) => new Date(t + 'Z').getTime(); // waktu WIB disimpan sebagai teks tanpa zona; selisih tetap benar
 const people = async () => (await q(`SELECT DISTINCT name FROM org_members WHERE status='Aktif' AND (org='Yayasan' OR (${AKS})) ORDER BY name`)).map((x) => x.name);
+const rpNames = async () => (await q(`SELECT DISTINCT name FROM org_members WHERE ${AKS} ORDER BY name`)).map((x) => x.name);
 const teams = async () => (await q(`SELECT DISTINCT team FROM org_members WHERE ${AKS} AND team IS NOT NULL AND team<>'' ORDER BY team`)).map((x) => x.team);
 const depts = async () => (await q(`SELECT DISTINCT division FROM org_members WHERE ${AKS} AND division IS NOT NULL AND division<>'' AND position<>'President' ORDER BY division`)).map((x) => x.division);
 const patokanOf = (r) => `${r.act_date}T${r.start_time}:00`;
@@ -83,7 +84,7 @@ module.exports = function rapatRouter({ ADMIN, idem }) {
   const load = async (id) => { const x = await q1('SELECT * FROM rapat WHERE id=?', Number(id)); if (!x) throw new HttpError(404, 'Rapat tidak ditemukan'); return parse(x); };
   const one = async (id, user) => { const x = await load(id); return view(x, user, await FR.aliases(user), await q('SELECT * FROM rapat_hadir WHERE rapat_id=?', x.id)); };
 
-  r.get('/rapat/config', async (req, res) => res.json({ people: await people(), teams: await teams(), depts: await depts(), scopes: SCOPES, jenis: JENIS, format: FORMAT, late_min: LATE_MIN, kode_jam: KODE_JAM }));
+  r.get('/rapat/config', async (req, res) => res.json({ people: await people(), rp: await rpNames(), teams: await teams(), depts: await depts(), scopes: SCOPES, jenis: JENIS, format: FORMAT, late_min: LATE_MIN, kode_jam: KODE_JAM }));
   r.get('/rapat', async (req, res) => {
     const v = ['aktif', 'riwayat', 'berlangsung'].includes(req.query.view) ? req.query.view : 'aktif'; const today = todayStr();
     const where = v === 'riwayat' ? "status='Selesai' OR act_date<?" : v === 'berlangsung' ? "status='Berlangsung' AND act_date=?" : "status<>'Selesai' AND act_date>=?";
@@ -133,8 +134,8 @@ module.exports = function rapatRouter({ ADMIN, idem }) {
     if (x.status !== 'Berlangsung') throw bad('Mulai rapat terlebih dahulu sebelum mengisi notula'); if (x.act_date !== todayStr()) throw bad('Notula harus diisi pada hari pelaksanaan rapat');
     const b = req.body; const keputusan = x.ambil_keputusan ? x.putusan.map((p, i) => ({ putusan: p, hasil: need((b.keputusan || [])[i]?.hasil, `Hasil putusan ${i + 1}`, 1000) })) : [];
     const tl = (Array.isArray(b.tindak_lanjut) ? b.tindak_lanjut : []).map((t) => ({ tugas: str(t?.tugas, 300), pj: str(t?.pj, 150), tenggat: str(t?.tenggat, 10) })).filter((t) => t.tugas || t.pj).slice(0, 30);
-    for (const t of tl) { if (!t.tugas || !t.pj) throw bad('Setiap tindak lanjut harus punya tugas dan penanggung jawab'); if (t.tenggat) dateOnly(t.tenggat, 'Tenggat', false); }
-    const notula = { ringkasan: need(b.ringkasan, 'Ringkasan pembahasan', 4000), keputusan, tindak_lanjut: tl, catatan: str(b.catatan, 2000) || '' }; const t = nowStr();
+    const rp = await rpNames(); for (const t of tl) { if (!t.tugas || !t.pj) throw bad('Setiap tindak lanjut harus punya tugas dan penanggung jawab'); if (!rp.includes(t.pj)) throw bad(`Penanggung jawab "${t.pj}" harus anggota Struktur Ruang Pangan`); if (t.tenggat) dateOnly(t.tenggat, 'Tenggat', false); }
+    const notula = { ringkasan: need(b.ringkasan, 'Ringkasan pembahasan', 4000), keputusan, tindak_lanjut: tl, catatan: str(b.catatan, 2000) || '', foto: Array.isArray(b.foto) && b.foto[0] ? str(b.foto[0], 100) : '' }; if (notula.foto && !FILE_RE.test(notula.foto)) throw bad('Foto rapat tidak valid'); const t = nowStr();
     await run("UPDATE rapat SET status='Selesai', notula=?, notula_by=?, notula_at=?, akhir_at=COALESCE(akhir_at, ?), updated_at=? WHERE id=?", JSON.stringify(notula), req.user.id, t, t, t, x.id);
     await audit(req.user, 'NOTULA', 'rapat', x.id, x.title, req.ip); res.json(await one(x.id, req.user));
   });

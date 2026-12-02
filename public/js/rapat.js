@@ -1,5 +1,5 @@
 import { agCard, agGrid } from './agcard.js';
-import { api, esc, icon, field, modal, toast, busy, can, uuid, jakartaNow, confirmBox } from './core.js';
+import { api, esc, icon, field, modal, toast, busy, can, uuid, jakartaNow, confirmBox, photoPicker, photoUrl } from './core.js';
 import { combo, multiPick } from './foodrescue.js';
 
 /* Rapat dan Diskusi: tab Rapat dan Diskusi (rencana, mulai, presensi kode 6 digit, notula) dan Riwayat */
@@ -14,7 +14,7 @@ const tautan = (v) => (/^https?:\/\//i.test(v) ? `<a href="${esc(v)}" target="_b
 
 /* Narasi ajakan WhatsApp (disalin pengguna) */
 function narasi(r, SC) {
-  const out = ['Aloha Food Heros! 👋', '', `Kita akan mengadakan *${r.title}* (${r.jenis}).`, '', `📅 ${tgl(r.act_date)}`, `⏰ ${r.start_time} WIB (${r.durasi} menit)`, `📍 ${r.format}: ${r.lokasi}`, `👥 Peserta: ${scopeText(r, SC)}`, '', 'Point of Discussion:', ...r.pod.map((p) => `- ${p}`)];
+  const out = ['Aloha Food Heroes! 👋', '', `Kita akan mengadakan *${r.title}* (${r.jenis}).`, '', `📅 ${tgl(r.act_date)}`, `⏰ ${r.start_time} WIB (${r.durasi} menit)`, `📍 ${r.format}: ${r.lokasi}`, `👥 Peserta: ${scopeText(r, SC)}`, '', 'Point of Discussion:', ...r.pod.map((p) => `- ${p}`)];
   if (r.ambil_keputusan) out.push('', 'Keputusan yang akan diambil:', ...r.putusan.map((p) => `- ${p}`));
   if (r.lampiran) out.push('', `📎 Lampiran atau Materi: ${r.lampiran}`);
   out.push('', 'Mohon hadir tepat waktu ya. Presensi dengan kode 6 digit dari pemimpin rapat, diisi di Rangkulan (Homepage atau menu Rapat dan Diskusi). Presensi lewat 5 menit dari jam patokan dihitung terlambat. Sampai jumpa! 🙌');
@@ -65,19 +65,20 @@ function formRapat(cfg, r, done) {
   });
 }
 
-function formNotula(r, done) {
+function formNotula(r, cfg, done) {
   const key = uuid();
   const m = modal('Notula Rapat', `<div class="alert err" id="ne" hidden></div><div class="alert info small">Notula harus diisi hari ini. Setelah disimpan, rapat berstatus Selesai dan tidak dapat diubah notulis.</div><div class="fgrid" style="margin-top:10px">
     ${field('Ringkasan Pembahasan', '<textarea class="in" id="nr" rows="6" maxlength="4000"></textarea>', { req: 1, cls: 'full' })}
     ${r.ambil_keputusan ? `<div class="full"><label class="f">Hasil Keputusan <span class="req">*</span></label>${r.putusan.map((p, i) => `<div style="margin-bottom:8px"><div class="small"><b>${i + 1}.</b> ${esc(p)}</div><textarea class="in" data-h="${i}" rows="2" maxlength="1000" placeholder="Putusan yang diambil"></textarea></div>`).join('')}</div>` : ''}
     <div class="full"><label class="f">Tindak Lanjut</label><div id="ntl"></div><button type="button" class="btn ghost" id="ntla">${icon('plus')} Tambah tindak lanjut</button></div>
-    ${field('Catatan', '<textarea class="in" id="nc" rows="3" maxlength="2000"></textarea>', { cls: 'full' })}</div>`, { size: 'wide', footer: '<button class="btn ghost" data-close>Batal</button><button class="btn" id="nsv">Simpan Notula</button>' });
+    ${field('Catatan', '<textarea class="in" id="nc" rows="3" maxlength="2000"></textarea>', { cls: 'full' })}${field('Foto Rapat', '<div id="nf"></div>', { cls: 'full', hint: '1 foto, maks. 3 MB' })}</div>`, { size: 'wide', footer: '<button class="btn ghost" data-close>Batal</button><button class="btn" id="nsv">Simpan Notula</button>' });
   const $ = (s) => m.el.querySelector(s); const tl = [];
-  const row = () => { const d = document.createElement('div'); d.style.cssText = 'display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:6px;margin-bottom:6px'; d.innerHTML = `<input class="in" placeholder="Tugas" maxlength="300"><input class="in" placeholder="Penanggung jawab" maxlength="150"><input class="in" type="date"><button type="button" class="ib" aria-label="Hapus">${icon('x')}</button>`; d.querySelector('button').onclick = () => { tl.splice(tl.indexOf(d), 1); d.remove(); }; tl.push(d); $('#ntl').appendChild(d); };
-  $('#ntla').onclick = row;
+  const row = () => { const d = document.createElement('div'); d.style.cssText = 'display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:6px;margin-bottom:6px'; d.innerHTML = `<input class="in" placeholder="Tugas" maxlength="300"><div></div><input class="in" type="date"><button type="button" class="ib" aria-label="Hapus">${icon('x')}</button>`; d.pj = combo(d.children[1], { items: cfg.rp.map((n) => [n, n]), placeholder: 'Pilih penanggung jawab' }); d.querySelector('button').onclick = () => { tl.splice(tl.indexOf(d), 1); d.remove(); }; tl.push(d); $('#ntl').appendChild(d); };
+  $('#ntla').onclick = row; const fp = photoPicker($('#nf'), { max: 1, kind: 'rapat', label: 'Unggah foto rapat' });
   $('#nsv').onclick = (e) => busy(e.target, async () => {
     const er = $('#ne'); er.hidden = true;
-    const body = { ringkasan: $('#nr').value, keputusan: [...m.el.querySelectorAll('[data-h]')].map((t) => ({ hasil: t.value })), tindak_lanjut: tl.map((d) => { const i = d.querySelectorAll('input'); return { tugas: i[0].value, pj: i[1].value, tenggat: i[2].value }; }), catatan: $('#nc').value };
+    const body = { ringkasan: $('#nr').value, keputusan: [...m.el.querySelectorAll('[data-h]')].map((t) => ({ hasil: t.value })), tindak_lanjut: tl.map((d) => { const i = d.querySelectorAll('input'); return { tugas: i[0].value, pj: d.pj.get(), tenggat: i[i.length - 1].value }; }), catatan: $('#nc').value, foto: fp.get() };
+    if (fp.uploading()) { er.hidden = false; er.textContent = 'Tunggu hingga unggahan foto selesai'; return; }
     try { await api(`/rapat/${r.id}/notula`, { method: 'POST', body, key }); toast('Notula tersimpan, rapat selesai'); m.close(); done(); } catch (x) { er.hidden = false; er.textContent = x.message; }
   });
 }
@@ -99,14 +100,14 @@ function detail(r, cfg, done) {
       ['Rencana putusan', r.ambil_keputusan ? ul(r.putusan) : 'Tidak mengambil keputusan'], ['Lampiran atau Materi', r.lampiran ? tautan(r.lampiran) : ''], ['Kehadiran', `${r.hadir.length} dari ${r.peserta_total} undangan`]])}
     ${r.mine ? `<div class="alert ok small">Anda sudah presensi pukul ${esc(r.mine.jam)} (${esc(r.mine.status)}).</div>` : ''}${r.can_presensi ? kodeBox(r) : ''}
     ${r.hadir.length ? `<h4 style="margin:14px 0 6px">Daftar Hadir</h4>${r.hadir.map((h) => `<div class="small">${esc(h.name)} · ${esc(h.jam)} · <span class="${h.status === 'Tepat Waktu' ? '' : 'muted'}">${esc(h.status)}</span></div>`).join('')}` : ''}
-    ${r.status === 'Selesai' ? `<h4 style="margin:14px 0 6px">Notula</h4>${kv([['Ringkasan', esc(n.ringkasan || '').replace(/\n/g, '<br>')], ...(n.keputusan || []).map((k) => [`Putusan: ${k.putusan}`, esc(k.hasil)]), ['Tindak lanjut', (n.tindak_lanjut || []).length ? ul(n.tindak_lanjut.map((t) => `${t.tugas} — ${t.pj}${t.tenggat ? ` (tenggat ${t.tenggat})` : ''}`)) : ''], ['Catatan', esc(n.catatan || '')]])}` : r.tidak_selesai ? '<div class="alert err small" style="margin-top:12px">Notula tidak diisi pada hari pelaksanaan, rapat tidak selesai.</div>' : ''}`;
+    ${r.status === 'Selesai' ? `<h4 style="margin:14px 0 6px">Notula</h4>${kv([['Ringkasan', esc(n.ringkasan || '').replace(/\n/g, '<br>')], ...(n.keputusan || []).map((k) => [`Putusan: ${k.putusan}`, esc(k.hasil)]), ['Tindak lanjut', (n.tindak_lanjut || []).length ? ul(n.tindak_lanjut.map((t) => `${t.tugas} — ${t.pj}${t.tenggat ? ` (tenggat ${t.tenggat})` : ''}`)) : ''], ['Catatan', esc(n.catatan || '')], ['Foto rapat', n.foto ? `<img src="${photoUrl(n.foto)}" alt="Foto rapat" style="max-width:100%;max-height:320px;border-radius:8px">` : '']])}` : r.tidak_selesai ? '<div class="alert err small" style="margin-top:12px">Notula tidak diisi pada hari pelaksanaan, rapat tidak selesai.</div>' : ''}`;
   const m = modal(r.title, body, { size: 'wide', footer: bt.join('') });
   const $ = (s) => m.el.querySelector(s); const reload = () => { m.close(); done(); };
   if (r.can_presensi) bindKode(m.el, reload);
   if ($('#dw')) $('#dw').onclick = () => salin(narasi(r, SC));
   if ($('#dm')) $('#dm').onclick = (e) => busy(e.target, async () => { try { await api(`/rapat/${r.id}/mulai`, { method: 'POST', key: uuid() }); toast('Rapat dimulai'); reload(); } catch (x) { toast(x.message, 'err'); } });
   if ($('#da')) $('#da').onclick = async (e) => { if (await confirmBox({ title: 'Akhiri rapat?', message: 'Kode presensi ditutup dan tidak dapat dipakai lagi.', confirmText: 'Akhiri' })) busy(e.target, async () => { try { await api(`/rapat/${r.id}/akhir`, { method: 'POST' }); reload(); } catch (x) { toast(x.message, 'err'); } }); };
-  if ($('#dn')) $('#dn').onclick = () => { m.close(); formNotula(r, done); };
+  if ($('#dn')) $('#dn').onclick = () => { m.close(); formNotula(r, cfg, done); };
 }
 
 async function render(el, view) {
