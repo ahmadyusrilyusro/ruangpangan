@@ -20,7 +20,8 @@ const P = (key, aspek, label, unit, def, tipe = 'fib') => ({ key, aspek, label, 
 const PARAMS = [
   ...['S', 'C', 'M'].flatMap((a) => { const j = TYPE_ASPEK(a).toLowerCase(); return [P(`hadir_${a}`, a, `Hadir di aktivitas ${j} (menurut laporan)`, 'per aktivitas', 8), P(`tidak_hadir_${a}`, a, `Penugasan langsung: ditugaskan tapi tidak hadir (${j})`, 'per kejadian', -5),
     P(`tidak_hadir_tanpa_konf_${a}`, a, `Penugasan konfirmatif: tidak hadir tanpa konfirmasi (${j})`, 'per kejadian', -5), P(`tidak_hadir_konf_${a}`, a, `Penugasan konfirmatif: tidak hadir dengan konfirmasi di Rangkulan (${j})`, 'per kejadian', -3), P(`konf_tidak_datang_${a}`, a, `Konfirmasi hadir tapi tidak datang (${j}), tambahan`, 'per kejadian', -5)]; }),
-  P('akademik_isi', 'C', 'Mengisi survei Kemitraan Akademik (Pemenuhan Responden)', 'per survei', 3), P('dampak_per_100rb', 'S', 'Dampak rupiah dari project yang diikuti', 'poin per Rp100.000', 1, 'rate'), P('dampak_maks', 'S', 'Batas poin dampak rupiah', 'maksimal per aktivitas', 13),
+  P('akademik_isi', 'C', 'Mengisi survei Kemitraan Akademik (Pemenuhan Responden)', 'per survei', 3), P('akademik_p1', 'P', 'Survei Akademik: kecepatan lapor kelompok tercepat', 'per survei', 3), P('akademik_p2', 'P', 'Survei Akademik: kecepatan lapor kelompok tengah', 'per survei', 2), P('akademik_p3', 'P', 'Survei Akademik: kecepatan lapor kelompok terakhir', 'per survei', 1), P('akademik_tidak', 'P', 'Survei Akademik: tidak mengisi sampai aktivitas ditutup', 'per survei', -2),
+  P('akademik_pct1', 'P', 'Survei Akademik: persentase kelompok tercepat', '%', 30, 'pct'), P('akademik_pct2', 'P', 'Survei Akademik: persentase kelompok tengah (sisanya terakhir)', '%', 40, 'pct'), P('dampak_per_100rb', 'S', 'Dampak rupiah dari project yang diikuti', 'poin per Rp100.000', 1, 'rate'), P('dampak_maks', 'S', 'Batas poin dampak rupiah', 'maksimal per aktivitas', 13),
   P('bondong', 'M', 'Hadir Bondong (terverifikasi)', 'per Bondong', 3), P('ucapan', 'M', 'Ucapan ulang tahun atau perayaan', 'per ucapan', 1),
   P('koordinator_lunik', 'T', 'Koordinator kepanitiaan Lunik', 'per aktivitas', 3), P('koordinator_balak', 'T', 'Koordinator kepanitiaan Balak', 'per aktivitas', 13),
   P('tugas_sekretaris_bendahara', 'T', 'Balak: Sekretaris dan Bendahara', 'per aktivitas', 8), P('tugas_moderator_acara', 'T', 'Balak: Moderator dan Acara', 'per aktivitas', 8), P('tugas_perlengkapan', 'T', 'Balak: Perlengkapan', 'per aktivitas', 8),
@@ -56,6 +57,7 @@ function validate(values) {
     out[p.key] = n;
   }
   if (out.pct_p1 + out.pct_p2 > 100) throw bad('Persentase kelompok tercepat dan tengah tidak boleh melebihi 100%');
+  if (out.akademik_pct1 + out.akademik_pct2 > 100) throw bad('Persentase survei akademik tercepat dan tengah tidak boleh melebihi 100%');
   return out;
 }
 const KUARTAL_ID = (date) => `${date.slice(0, 4)}-Q${Math.floor((+date.slice(5, 7) - 1) / 3) + 1}`;
@@ -124,7 +126,14 @@ async function desired(Pm) {
     process({ src: 'kg', id: a.id, aspek: aspekOfGrp(a.grp), date: a.act_date, panitia: a.panitia, jobs: safeJson(a.jobs, {}), attended: hadir, assigned: new Set(ps.filter((p) => p.assigned).map((p) => norm(p.name))), coordNo: cNo && hadirNos.has(cNo) ? cNo : (a.rep_no && hadirNos.has(a.rep_no) ? a.rep_no : null), rupiah: 0, projek: false, mode: a.mode });
   }
 
-  try { for (const f of await q('SELECT activity_id,member_no,name,created_at FROM akd_fills')) add({ kuartal: KUARTAL_ID(String(f.created_at).slice(0, 10)), member_no: f.member_no, aspek: 'C', variabel: 'akademik_isi', sumber: 'akademik', ref: String(f.activity_id), name: f.name }); } catch (_) { /* modul akademik belum ada */ }
+  try { /* Survei Akademik: Collaborative (langsung), kecepatan lapor Passionate (baseline 60 anggota, urutan klik), penalti bila tidak mengisi setelah ditutup */
+    const BASE = 60, t1 = Math.round((BASE * Pm.akademik_pct1) / 100), t2 = Math.round((BASE * (Pm.akademik_pct1 + Pm.akademik_pct2)) / 100); const rank = new Map();
+    for (const f of await q('SELECT activity_id,member_no,name,created_at FROM akd_fills ORDER BY created_at,id')) { const k = f.activity_id, r = rank.get(k) || 0; rank.set(k, r + 1); const kuartal = KUARTAL_ID(String(f.created_at).slice(0, 10)), ref = String(k);
+      add({ kuartal, member_no: f.member_no, aspek: 'C', variabel: 'akademik_isi', sumber: 'akademik', ref, name: f.name }); add({ kuartal, member_no: f.member_no, aspek: 'P', variabel: r < t1 ? 'akademik_p1' : r < t2 ? 'akademik_p2' : 'akademik_p3', sumber: 'akademik', ref, name: f.name }); }
+    const filled = new Set((await q('SELECT activity_id,member_no FROM akd_fills')).map((f) => `${f.activity_id}|${f.member_no}`));
+    for (const a of await q("SELECT id,deadline,status,closed_at FROM akd_activities WHERE bentuk='Pemenuhan Responden'")) { if (a.status !== 'Ditutup' && a.deadline >= today) continue; const kuartal = KUARTAL_ID(a.status === 'Ditutup' && a.closed_at ? String(a.closed_at).slice(0, 10) : a.deadline);
+      for (const m of aksanara) if (!filled.has(`${a.id}|${m.member_no}`)) add({ kuartal, member_no: m.member_no, aspek: 'P', variabel: 'akademik_tidak', sumber: 'akademik', ref: String(a.id), name: m.name }); }
+  } catch (_) { /* modul akademik belum ada */ }
 
   /* --- kecepatan konfirmasi (perspective P): dihitung setelah jam patokan aktivitas konfirmatif --- */
   const cut1 = Pm.pct_p1, cut2 = Pm.pct_p1 + Pm.pct_p2;

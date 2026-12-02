@@ -49,11 +49,11 @@ module.exports = function akademikRouter({ WRITE, ADMIN, idem }) {
     const closed = req.query.status === 'closed'; const rows = (await q('SELECT * FROM akd_activities ORDER BY deadline DESC, id DESC')).filter((x) => isOpen(x) !== closed);
     if (!closed) rows.reverse(); res.json({ rows: await Promise.all(rows.map((x) => view(x, req.user, false))) });
   });
-  r.get('/akd/poin', ADMIN, async (req, res) => res.json({ poin: (await PO.params()).akademik_isi }));
+  const AK = ['akademik_isi', 'akademik_p1', 'akademik_p2', 'akademik_p3', 'akademik_tidak', 'akademik_pct1', 'akademik_pct2'];
+  r.get('/akd/poin', ADMIN, async (req, res) => { const p = await PO.params(); res.json({ values: Object.fromEntries(AK.map((k) => [k, p[k]])) }); });
   r.put('/akd/poin', ADMIN, async (req, res) => {
-    const n = Number(req.body.poin); if (req.body.poin === '' || req.body.poin == null || !PO.FIB_ALL.includes(n) || n < 0) throw bad('Skor harus bilangan Fibonacci (0, 1, 2, 3, 5, 8, 13, 21, 34, 55)');
-    let saved = {}; try { saved = JSON.parse((await getSettings()).impacts_params || '{}'); } catch (_) { /* bawaan */ } saved.akademik_isi = n; await setSetting('impacts_params', JSON.stringify(saved));
-    await audit(req.user, 'UBAH', 'otorisasi menu', 'skor akademik', String(n), req.ip); res.json({ ok: true, poin: n }); // poin yang sudah tercatat tetap; "Hitung ulang" di Papan IMPACTS untuk menerapkan ke riwayat
+    const inc = req.body.values || {}; const out = PO.validate({ ...(await PO.params()), ...Object.fromEntries(AK.filter((k) => k in inc).map((k) => [k, inc[k]])) }); await setSetting('impacts_params', JSON.stringify(out));
+    await audit(req.user, 'UBAH', 'otorisasi menu', 'skor akademik', JSON.stringify(Object.fromEntries(AK.map((k) => [k, out[k]]))), req.ip); res.json({ ok: true }); // poin yang sudah tercatat tetap; "Hitung ulang" di Papan IMPACTS untuk menerapkan ke riwayat
   });
   r.get('/akd/:id', async (req, res) => {
     if (!/^\d+$/.test(req.params.id)) throw new HttpError(404, 'Aktivitas tidak ditemukan'); const x = await q1('SELECT * FROM akd_activities WHERE id=?', req.params.id); if (!x) throw new HttpError(404, 'Aktivitas tidak ditemukan'); res.json(await view(x, req.user, true));
