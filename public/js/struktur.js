@@ -22,9 +22,11 @@ async function shell(el, org, buildHead, draw, afterLoad) {
   el.innerHTML = `<div class="toolbar">${buildHead(() => all)}<div class="sp"></div>${can('admin') ? '<button class="btn" id="addm">Tambah Anggota</button>' : ''}</div><div id="sv"></div>`;
   const periodSel = () => el.querySelector('#kp')?.value || '';
   el.querySelector('#addm')?.addEventListener('click', () => openForm('struktur', m, null, load, { org, status: 'Aktif', ...(org === 'Ruang Pangan' ? { period: periodSel() } : {}) }));
-  el.addEventListener('error', (e) => { const i = e.target; if (i?.matches?.('.pav img')) i.replaceWith(document.createTextNode(i.parentElement.dataset.ini)); }, true);
-  el.addEventListener('click', async (e) => { const a = e.target.closest('.pcard[data-id],.pcard[data-no]'); if (!a) return; if (a.dataset.no) return openAvail(a.dataset.no, { id: a.dataset.id, reload: render, edit: async () => openForm('struktur', m, await api('/dir/struktur/' + a.dataset.id), load) }); const row = (await api('/dir/struktur/' + a.dataset.id)); openForm('struktur', m, row, load); });
-  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches?.('.pcard[data-id],.pcard[data-no]')) e.target.click(); });
+  const onErr = (e) => { const i = e.target; if (i?.matches?.('.pav img')) i.replaceWith(document.createTextNode(i.parentElement.dataset.ini)); };
+  const onClick = async (e) => { const a = e.target.closest('.pcard[data-id],.pcard[data-no]'); if (!a) return; if (a.dataset.no) return openAvail(a.dataset.no, { id: a.dataset.id, reload: render, edit: async () => openForm('struktur', m, await api('/dir/struktur/' + a.dataset.id), load) }); const row = (await api('/dir/struktur/' + a.dataset.id)); openForm('struktur', m, row, load); };
+  const onKey = (e) => { if (e.key === 'Enter' && e.target.matches?.('.pcard[data-id],.pcard[data-no]')) e.target.click(); };
+  el._off?.(); el.addEventListener('error', onErr, true); el.addEventListener('click', onClick); el.addEventListener('keydown', onKey); // elemen tab dipakai ulang: lepas pendengar lama agar kartu tidak terbuka berlapis
+  el._off = () => { el.removeEventListener('error', onErr, true); el.removeEventListener('click', onClick); el.removeEventListener('keydown', onKey); };
   return { load, render };
 }
 
