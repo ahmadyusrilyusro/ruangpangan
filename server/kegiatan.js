@@ -28,7 +28,7 @@ const DDL = [
   'CREATE INDEX IF NOT EXISTS ix_kg_act ON kg_activities(grp, status, act_date)',
   `CREATE TABLE IF NOT EXISTS kg_participants(id SERIAL PRIMARY KEY, activity_id INTEGER NOT NULL REFERENCES kg_activities(id) ON DELETE CASCADE, name TEXT NOT NULL, assigned INTEGER NOT NULL DEFAULT 0, hadir INTEGER NOT NULL DEFAULT 0, UNIQUE(activity_id, name))`,
 ];
-DDL.push('ALTER TABLE kg_activities ADD COLUMN IF NOT EXISTS start_time TEXT');
+DDL.push('ALTER TABLE kg_activities ADD COLUMN IF NOT EXISTS start_time TEXT', 'ALTER TABLE kg_activities ADD COLUMN IF NOT EXISTS lapor_tanpa_presensi INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE kg_activities ADD COLUMN IF NOT EXISTS lapor_izin_alasan TEXT');
 DDL.push("ALTER TABLE kg_activities ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'langsung'");
 DDL.push("ALTER TABLE kg_activities ADD COLUMN IF NOT EXISTS panitia TEXT NOT NULL DEFAULT 'Lunik'", "ALTER TABLE kg_activities ADD COLUMN IF NOT EXISTS jobs TEXT NOT NULL DEFAULT '{}'");
 onInit(() => tx(async () => { for (const s of DDL) await run(s); }));

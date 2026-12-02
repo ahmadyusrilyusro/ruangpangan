@@ -266,10 +266,17 @@ export async function attachPresensi(host, { src, id, showLapor, onReport }) {
     let s = null; try { s = await papi(`/aktivitas/${src}/${id}/status`); } catch { /* tampil abu-abu */ }
     const qr = s?.can_operate ? `<button class="btn ${s.opened && s.can_open ? 'ghost' : ''}" id="pq" ${s.can_open ? '' : 'disabled'} style="${s.can_open && !s.opened ? G : s.can_open ? '' : GR}">${icon('eye')} ${s.opened ? 'Tampilkan QR Presensi' : 'Buka QR Presensi'}</button>` : '';
     const note = !s ? '' : s.can_operate && !s.start ? 'Jam patokan belum diisi. Hubungi admin yang berhak mengubah jam patokan.' : s.can_operate && !s.can_open && !s.opened ? `QR dibuka pukul ${s.opens_at} (30 menit sebelum jam patokan ${s.start}).` : '';
-    const ok = !!s?.lapor_ok;
-    host.innerHTML = `${note ? `<span class="small muted" style="flex:1;min-width:160px">${esc(note)}</span>` : ''}${qr}${showLapor ? `<button class="btn" id="lp" ${ok ? '' : 'disabled'} style="${ok ? G : GR}" ${ok ? '' : 'title="Presensi dulu sebelum melapor"'}>Lapor Aktivitas</button>` : ''}`;
+    const ok = !!s?.lapor_ok; const grant = s?.can_grant ? `<button class="btn ghost" id="pg">Izinkan lapor tanpa presensi</button>` : '';
+    host.innerHTML = `${note ? `<span class="small muted" style="flex:1;min-width:160px">${esc(note)}</span>` : ''}${grant}${qr}${showLapor ? `<button class="btn" id="lp" ${ok ? '' : 'disabled'} style="${ok ? G : GR}" ${ok ? '' : 'title="Presensi dulu sebelum melapor"'}>Lapor Aktivitas</button>` : ''}`;
+    host.querySelector('#pg')?.addEventListener('click', () => izinLapor(src, id, draw));
     host.querySelector('#pq')?.addEventListener('click', () => operatorScreen({ ...s }, draw));
     host.querySelector('#lp')?.addEventListener('click', () => { if (ok) onReport(); });
   };
   await draw();
+}
+
+/* admin: izinkan lapor tanpa presensi untuk aktivitas yang terlewat (alasan wajib, tercatat di jejak audit) */
+function izinLapor(src, id, onDone) {
+  const m = modal('Izinkan Lapor Tanpa Presensi', `<div class="alert err" id="ie" hidden></div><p class="small muted" style="margin-top:0">Untuk aktivitas yang tanggalnya sudah lewat dan QR-nya tidak pernah dibuka. Laporannya akan ditandai "Dilaporkan tanpa presensi".</p>${field('Alasan', '<input class="in" id="ia" maxlength="300" placeholder="mis. Lupa membuka QR, aktivitas sudah berjalan">', { req: 1 })}`, { footer: '<button class="btn ghost" data-close>Batal</button><button class="btn" id="is">Izinkan</button>' });
+  m.el.querySelector('#is').onclick = (e) => busy(e.target, async () => { const er = m.el.querySelector('#ie'); er.hidden = true; try { await papi(`/admin/izin-lapor/${src}/${id}`, { method: 'POST', body: { alasan: m.el.querySelector('#ia').value } }); toast('Izin lapor tanpa presensi tersimpan'); m.close(); onDone(); } catch (x) { er.hidden = false; er.textContent = x.message; } });
 }

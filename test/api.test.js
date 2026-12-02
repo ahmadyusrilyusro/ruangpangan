@@ -1350,3 +1350,17 @@ test('presensi: pengganti dapat membuka QR untuk Food Rescue, Food Drive Terima,
     assert.equal((await F('POST', u + '/sesi', null, dev)).status, 400, kind + ' wajib konfirmasi'); assert.equal((await F('POST', u + '/sesi', { confirm_pengganti: true }, dev)).status, 200, kind + ' buka');
   }
 });
+
+test('presensi: admin mengizinkan lapor tanpa presensi untuk aktivitas yang terlewat', async () => {
+  const adminC = cookie; const kc = (await call('GET', '/api/kg/config?grp=event_internal')).body; const db = require('../server/db'); const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+  const mk = async (d) => { const a = (await call('POST', '/api/kg/agendas', { grp: 'event_internal', title: 'Uji Izin Lapor ' + d, act_date: d, start_time: '09:00', coordinator: kc.koordinator[0], members: [] })).body; await db.run('UPDATE kg_activities SET created_at=? WHERE id=?', d + 'T08:00:00', a.id); return a.id; }; // dibuat tepat waktu (bukan backdate)
+  const old = await mk('2026-11-01'), now = await mk(today);
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'staff1', password: 'password1' }); const ck = cookie; cookie = adminC;
+  const F = async (m, u, body, c) => { const r = await fetch(base + '/api/presensi' + u, { method: m, headers: { 'content-type': 'application/json', cookie: c, 'x-device-id': 'd'.repeat(32) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => ({})) }; };
+  const u = `/aktivitas/kg/${old}`; let st = (await F('GET', u + '/status', null, ck)).body; assert.equal(st.lapor_ok, false); assert.equal(st.can_grant, false, 'bukan admin');
+  assert.equal((await F('POST', `/admin/izin-lapor/kg/${old}`, { alasan: 'x' }, ck)).status, 403);
+  st = (await F('GET', u + '/status', null, adminC)).body; assert.equal(st.can_grant, true);
+  assert.equal((await F('POST', `/admin/izin-lapor/kg/${old}`, {}, adminC)).status, 400, 'alasan wajib'); assert.equal((await F('POST', `/admin/izin-lapor/kg/${now}`, { alasan: 'x' }, adminC)).status, 400, 'hanya yang tanggalnya lewat');
+  assert.equal((await F('POST', `/admin/izin-lapor/kg/${old}`, { alasan: 'Lupa membuka QR' }, adminC)).status, 200);
+  st = (await F('GET', u + '/status', null, ck)).body; assert.equal(st.lapor_ok, true, 'setelah izin, pelapor boleh melapor'); assert.equal((await F('GET', u + '/status', null, adminC)).body.can_grant, false);
+});
