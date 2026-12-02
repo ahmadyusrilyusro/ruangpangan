@@ -36,12 +36,12 @@ module.exports = function akademikRouter({ WRITE, ADMIN, idem }) {
   const canClose = (user, x) => user.role === 'admin' || x.created_by === user.id;
   const view = async (x, user, detail) => {
     const creator = x.created_by ? await q1('SELECT member_no FROM users WHERE id=?', x.created_by) : null; const need = await members(); // pembuat ikut daftar dan wajib mengisi
-    const fills = await q('SELECT member_no,name,proof,created_at FROM akd_fills WHERE activity_id=? ORDER BY created_at', x.id); const done = new Set(fills.map((f) => f.member_no)); const resp = x.bentuk === BENTUK[0];
+    const fills = await q('SELECT member_no,name,proof,created_at FROM akd_fills WHERE activity_id=? ORDER BY created_at, id', x.id); const done = new Set(fills.map((f) => f.member_no)); const resp = x.bentuk === BENTUK[0];
     const me = user.member_no || ''; const eligible = resp && !!me && need.some((m) => m.member_no === me); const open = isOpen(x); const manage = canClose(user, x);
     const out = { id: x.id, code: x.code, bentuk: x.bentuk, title: x.title, research_title: x.research_title, requester: x.requester, university: x.university, faculty: x.faculty, major: x.major, expected: x.expected, duration: x.duration, deadline: x.deadline, survey_url: x.survey_url, description: x.description,
       status: open ? 'Dibuka' : 'Ditutup', closed_manual: x.status === 'Ditutup', closed_at: x.closed_at, can_close: open && manage, can_edit: open && manage, can_delete: user.role === 'admin', created_by: x.created_by, can_fill: resp && open && eligible && !done.has(me), filled_by_me: resp && !!me && done.has(me), is_creator: x.created_by === user.id,
       progress: resp ? { total: need.length, filled: need.filter((m) => done.has(m.member_no)).length } : null };
-    if (detail && resp) { out.sudah = need.filter((m) => done.has(m.member_no)).map((m) => ({ name: m.name, proof: manage || m.member_no === me ? fills.find((f) => f.member_no === m.member_no).proof : null })); const belum = need.filter((m) => !done.has(m.member_no)).map((m) => m.name); const K = require('./konfirmasi'); out.belum = belum; out.belum_grup = K.groupByDept(belum, await K.aksanaraInfo()); }
+    if (detail && resp) { out.sudah = fills.filter((f) => need.some((m) => m.member_no === f.member_no)).map((f) => ({ name: f.name, proof: manage || f.member_no === me ? f.proof : null })); const belum = need.filter((m) => !done.has(m.member_no)).map((m) => m.name); const K = require('./konfirmasi'); out.belum = belum; out.belum_grup = K.groupByDept(belum, await K.aksanaraInfo()); }
     return out;
   };
   r.get('/akd/config', async (req, res) => res.json({ bentuk: BENTUK, can_add: await AKSES.canAdd(req.user, 'kemitraan'), poin: (await PO.params()).akademik_isi }));
