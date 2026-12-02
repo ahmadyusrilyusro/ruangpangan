@@ -13,7 +13,7 @@ export const narasi = (a) => `Aloha Food Heroes! 👋
 
 Tedapat permohonan responden penelitian yang bisa kita bantu, dengan detail:
 • Judul Penelitian: ${a.research_title}
-• Pemohon: ${a.requester} (${kampus(a)})${a.expected ? `\n• Target responden: ${a.expected} orang` : ''}
+• Pemohon: ${a.requester} (${kampus(a)})${a.expected ? `\n• Target responden: ${a.expected} orang` : ''}${a.duration ? `\n• Perkiraan durasi pengisian: ± ${a.duration} menit` : ''}
 
 ⏰ *Batas pengisian: ${tgl(a.deadline)}, pukul 23.59 WIB*
 
@@ -40,6 +40,7 @@ function form(cfg, a, done) {
     ${field('Nama Pemohon', `<input class="in" id="kp" maxlength="120" value="${esc(a?.requester || '')}">`, { req: 1 })}${field('Universitas', `<input class="in" id="ku" maxlength="120" value="${esc(a?.university || '')}">`, { req: 1 })}
     ${field('Fakultas', `<input class="in" id="kf" maxlength="120" value="${esc(a?.faculty || '')}">`)}${field('Jurusan', `<input class="in" id="kj" maxlength="120" value="${esc(a?.major || '')}">`)}
     ${field('Ekspektasi Jumlah Responden', `<input class="in" type="number" min="0" id="ke" value="${a?.expected || ''}">`, { cls: '' })}
+    <div data-r="1">${field('Durasi Pengisian (menit)', `<input class="in" type="number" min="0" max="600" id="kx" placeholder="mis. 10" value="${a?.duration || ''}">`, { hint: 'Perkiraan waktu yang dibutuhkan untuk mengisi.' })}</div>
     ${field('Tanggal Survei Terakhir', `<input class="in" type="date" id="kd" min="${jakartaNow().date}" value="${esc(a?.deadline || '')}">`, { req: 1, hint: 'Aktivitas ditutup otomatis setelah tanggal ini pukul 23.59 WIB.' })}
     <div class="full" data-r="1">${field('Tautan Formulir Survei', `<input class="in" type="url" id="kl" maxlength="500" placeholder="https://" value="${esc(a?.survey_url || '')}">`, { req: 1 })}</div>
     ${field('Keterangan', `<textarea class="in" id="kn" rows="3" maxlength="1000">${esc(a?.description || '')}</textarea>`, { cls: 'full' })}</div>`, { size: 'wide', footer: '<button class="btn ghost" data-close>Batal</button><button class="btn" id="ks">Simpan</button>' });
@@ -49,7 +50,7 @@ function form(cfg, a, done) {
   $('#kb').onchange = sync; sync();
   $('#ks').onclick = (e) => busy(e.target, async () => {
     const er = $('#ae'); er.hidden = true; const v = (i) => $(i).value;
-    const body = { bentuk, title: v('#kt'), research_title: v('#kr'), requester: v('#kp'), university: v('#ku'), faculty: v('#kf'), major: v('#kj'), expected: v('#ke'), deadline: v('#kd'), survey_url: v('#kl'), description: v('#kn') };
+    const body = { bentuk, title: v('#kt'), research_title: v('#kr'), requester: v('#kp'), university: v('#ku'), faculty: v('#kf'), major: v('#kj'), expected: v('#ke'), duration: v('#kx'), deadline: v('#kd'), survey_url: v('#kl'), description: v('#kn') };
     try { const out = a ? await api('/akd/' + a.id, { method: 'PUT', body }) : await api('/akd', { method: 'POST', body, key }); toast('Aktivitas tersimpan'); m.close(); done(); if (!a && out.bentuk === cfg.bentuk[0]) narasiModal(out); } catch (x) { er.hidden = false; er.textContent = x.message; }
   });
 }
@@ -68,11 +69,11 @@ function fillModal(a, done) {
 async function detail(id, cfg, reload) {
   let a; try { a = await api('/akd/' + id); } catch (x) { toast(x.message, 'error'); return; }
   const resp = a.bentuk === RESP;
-  const rows = resp ? [['Bentuk', esc(a.bentuk)], ['Judul Aktivitas', `<b>${esc(a.title)}</b>`], ['Judul Penelitian', esc(a.research_title)], ['Nama Pemohon', esc(a.requester)], ['Universitas', esc(a.university)], ['Fakultas', esc(a.faculty)], ['Jurusan', esc(a.major)], ['Ekspektasi responden', a.expected ? a.expected + ' orang' : ''], ['Tanggal Survei Terakhir', `${tgl(a.deadline)}, 23.59 WIB`], ['Formulir Survei', `<a href="${esc(a.survey_url)}" target="_blank" rel="noopener noreferrer">${esc(a.survey_url)}</a>`], ['Keterangan', esc(a.description)]]
+  const rows = resp ? [['Bentuk', esc(a.bentuk)], ['Judul Aktivitas', `<b>${esc(a.title)}</b>`], ['Judul Penelitian', esc(a.research_title)], ['Nama Pemohon', esc(a.requester)], ['Universitas', esc(a.university)], ['Fakultas', esc(a.faculty)], ['Jurusan', esc(a.major)], ['Ekspektasi responden', a.expected ? a.expected + ' orang' : ''], ['Perkiraan durasi pengisian', a.duration ? '± ' + a.duration + ' menit' : ''], ['Tanggal Survei Terakhir', `${tgl(a.deadline)}, 23.59 WIB`], ['Formulir Survei', `<a href="${esc(a.survey_url)}" target="_blank" rel="noopener noreferrer">${esc(a.survey_url)}</a>`], ['Keterangan', esc(a.description)]]
     : [['Bentuk', esc(a.bentuk)], ['Judul Aktivitas', `<b>${esc(a.title)}</b>`], ['Nama Pemohon', esc(a.requester)], ['Universitas', esc(a.university)], ['Fakultas', esc(a.faculty)], ['Jurusan', esc(a.major)], ['Jumlah peserta', a.expected ? a.expected + ' orang' : ''], ['Tanggal Kunjungan', tgl(a.deadline)], ['Keterangan', esc(a.description)]];
   const lists = resp ? `<div style="margin:14px 0 6px"><b>Progres pengisian</b></div>${bar(a.progress)}
     <div style="margin-top:12px"><b class="small">Sudah mengisi (${a.sudah.length})</b><div style="margin-top:4px">${a.sudah.map((s) => `<span class="badge b-ok" style="margin:2px">${esc(s.name)}${s.proof ? ` · <a href="${photoUrl(s.proof)}" target="_blank" rel="noopener">bukti</a>` : ''}</span>`).join('') || '<span class="muted small">Belum ada</span>'}</div></div>
-    <div style="margin-top:10px"><b class="small">Belum mengisi (${a.belum.length})</b><div style="margin-top:4px">${a.belum.map((n) => `<span class="badge b-gray" style="margin:2px">${esc(n)}</span>`).join('') || '<span class="muted small">Semua sudah mengisi</span>'}</div></div>` : '';
+    <div style="margin-top:10px"><b class="small">Belum mengisi (${a.belum.length})</b><div style="margin-top:4px">${a.belum_grup.map((g) => `<div class="rl-d">${esc(g.dept)}</div><ol class="rl-ol">${g.names.map((n) => `<li>${esc(n)}</li>`).join('')}</ol>`).join('') || '<span class="muted small">Semua sudah mengisi</span>'}</div></div>` : '';
   const m = modal(`Detail Aktivitas · ${esc(a.status)}`, `${kv(rows)}${a.closed_manual ? '<div class="small muted">Ditutup manual.</div>' : ''}${lists}`,
     { size: 'wide', footer: `${resp && a.is_creator ? '<button class="btn ghost" id="dw">Salin Narasi WhatsApp</button>' : ''}${a.can_edit ? '<button class="btn ghost" id="de">Ubah</button>' : ''}${a.can_delete ? '<button class="btn danger" id="dd">Hapus</button>' : ''}${a.can_close ? '<button class="btn ghost" id="dc">Tutup Aktivitas</button>' : ''}${resp && a.can_fill ? `<a class="btn ghost" href="${esc(a.survey_url)}" target="_blank" rel="noopener noreferrer">Buka Survei</a><button class="btn" id="df">Sudah Isi</button>` : ''}${resp && a.filled_by_me ? '<span class="badge b-ok">Anda sudah mengisi</span>' : ''}` });
   const $ = (s) => m.el.querySelector(s);
@@ -82,7 +83,7 @@ async function detail(id, cfg, reload) {
 }
 
 const cards = (rows) => agGrid(rows.map((a) => agCard({ id: a.id, title: esc(a.title), badges: `<span class="badge ${a.status === 'Dibuka' ? 'b-ok' : 'b-gray'}">${a.status}</span><span class="badge b-gray">${esc(a.bentuk)}</span>${a.filled_by_me ? '<span class="badge b-ok">Anda sudah mengisi</span>' : a.can_fill ? '<span class="badge b-warn">Menunggu isian Anda</span>' : ''}`,
-  date: (a.bentuk === RESP ? 'Batas pengisian: ' : 'Kunjungan: ') + tgl(a.deadline), lines: [['Pemohon', `${a.requester} · ${a.university}`], ...(a.research_title ? [['Penelitian', a.research_title]] : [])], extra: a.progress ? bar(a.progress) : '' })));
+  date: (a.bentuk === RESP ? 'Batas pengisian: ' : 'Kunjungan: ') + tgl(a.deadline), lines: [['Pemohon', `${a.requester} · ${a.university}`], ...(a.duration ? [['Durasi', `± ${a.duration} menit`]] : []), ...(a.research_title ? [['Penelitian', a.research_title]] : [])], extra: a.progress ? bar(a.progress) : '' })));
 
 async function page(el, closed) {
   el.innerHTML = '<div class="skeleton">Memuat…</div>';

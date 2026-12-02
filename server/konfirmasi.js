@@ -66,4 +66,4 @@ function router({ WRITE, ADMIN }) {
   });
   return r;
 }
-module.exports = { router, attach, pending };
+module.exports = { router, attach, pending, aksanaraInfo, groupByDept };
