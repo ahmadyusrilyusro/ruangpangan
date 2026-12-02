@@ -1,15 +1,16 @@
 import { api, esc, jakartaNow } from './core.js';
 import { statusBadge } from './konfirmasi.js';
 
-/* penanda per jenis: project = bulat hijau, partnership = bintang emas, event = hati merah, ulang tahun = kue pink */
+/* penanda per jenis: project = bulat hijau, partnership = bintang emas, event = hati merah, ulang tahun = kue pink, routine = toa coklat */
 const SVG = (c, d, w = 12) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="${c}" aria-hidden="true"><path d="${d}"/></svg>`;
 const MARK = {
   project: ['Project', SVG('#2B6B5C', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z')],
   partnership: ['Partnership', SVG('#E0A800', 'M12 2.5l2.95 6.2 6.8.9-5 4.7 1.25 6.7L12 17.7 5.99 21l1.25-6.7-5-4.7 6.8-.9z')],
   event: ['Event', SVG('#E02F3F', 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z')],
   birthday: ['Ulang tahun', SVG('#EC5FA6', 'M12 2c.8 1.1 1.5 1.9 1.5 2.8a1.5 1.5 0 0 1-3 0C10.5 3.9 11.2 3.1 12 2zM11 7h2v2h5a2 2 0 0 1 2 2v2.6c-.9.5-1.4 1-2.2 1s-1.3-.6-2.3-.6-1.6.6-2.5.6-1.4-.6-2.5-.6-1.6.6-2.5.6-1.3-.6-2.3-.6S5 14.1 4 13.6V11a2 2 0 0 1 2-2h5V7zM4 15.5c.9.5 1.5 1 2.4 1s1.4-.6 2.5-.6 1.6.6 2.5.6 1.4-.6 2.5-.6 1.6.6 2.5.6 1.4-.6 2.4-1V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4.5z')],
+  routine: ['Routine', SVG('#8B5A2B', 'M18 11v2h4v-2h-4zm-2 6.61c.96.71 2.21 1.65 3.2 2.39.4-.53.8-1.07 1.2-1.6-.99-.74-2.24-1.68-3.2-2.4-.4.54-.8 1.08-1.2 1.61zM20.4 5.6c-.4-.53-.8-1.07-1.2-1.6-.99.74-2.24 1.68-3.2 2.4.4.53.8 1.07 1.2 1.6.96-.72 2.21-1.65 3.2-2.4zM4 9c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2h1v4h2v-4h1l5 3V6L8 9H4zm11.5 3c0-1.33-.58-2.53-1.5-3.35v6.69c.92-.81 1.5-2.01 1.5-3.34z')],
 };
-const ORDER = ['project', 'partnership', 'event', 'birthday'];
+const ORDER = ['project', 'partnership', 'event', 'routine', 'birthday'];
 function confetti(host) { const c = document.createElement('div'); c.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9999;overflow:hidden'; c.innerHTML = Array.from({ length: 36 }, (_, i) => `<i style="position:absolute;left:${Math.random() * 100}%;top:-5%;font-style:normal;font-size:${16 + Math.random() * 14}px;animation:cf ${1.8 + Math.random() * 1.4}s ease-in forwards;animation-delay:${Math.random() * .4}s">${['🎉', '🎂', '🎈', '✨', '💖'][i % 5]}</i>`).join(''); if (!document.getElementById('cfk')) { const st = document.createElement('style'); st.id = 'cfk'; st.textContent = '@keyframes cf{to{transform:translateY(110vh) rotate(540deg);opacity:.2}}'; document.head.appendChild(st); } document.body.appendChild(c); setTimeout(() => c.remove(), 3600); }
 const todayJkt = () => jakartaNow().date;
 
