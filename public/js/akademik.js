@@ -9,15 +9,16 @@ const RESP = 'Pemenuhan Responden';
 const link = (a) => `${location.origin}/#/kemitraan/akademik?id=${a.id}`;
 const kampus = (a) => [a.university, a.faculty, a.major].filter(Boolean).join(', ');
 
-export const narasi = (a) => `Halo Ruang Pangan! 👋
+export const narasi = (a) => `Aloha Food Heroes! 👋
 
-Ada permohonan responden penelitian untuk anggota kita:
-📌 *${a.research_title}*
+Tedapat permohonan responden penelitian yang bisa kita bantu, dengan detail:
+Judul Penelitian: ${a.research_title}
 Pemohon: ${a.requester} (${kampus(a)})${a.expected ? `\nTarget responden: ${a.expected} orang` : ''}
-⏰ Batas pengisian: ${tgl(a.deadline)}, pukul 23.59 WIB
+
+⏰ *Batas pengisian: ${tgl(a.deadline)}, pukul 23.59 WIB*
 
 1️⃣ Isi survei di sini: ${a.survey_url}
-2️⃣ Setelah selesai, buka kartu aktivitas di Rangkulan, klik *Sudah Isi*, lalu unggah tangkapan layar bukti selesai: ${link(a)}
+2️⃣ Setelah selesai, buka kartu aktivitas di Rangkulan, klik Sudah Isi, lalu unggah tangkapan layar bukti selesai: ${link(a)}
 
 Yang sudah mengisi mendapat poin Collaborative. Mohon kesediaan teman-teman, terima kasih! 🙏`;
 
