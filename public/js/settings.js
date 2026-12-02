@@ -17,7 +17,7 @@ async function akses(el) {
   const draw = async () => {
     let d; try { d = await api('/akses'); } catch (e) { el.innerHTML = `<div class="card empty"><b>Gagal memuat</b>${esc(e.message)}</div>`; return; }
     el.innerHTML = `<div class="alert info small">Semua pengguna dapat <b>melihat</b> menu sesuai kewenangannya. <b>Menambah</b> data hanya untuk nama yang dicantumkan di bawah (administrator selalu boleh). <b>Mengubah dan menghapus</b> hanya administrator.</div>
-      <div class="card flush mt"><div class="table-wrap"><table class="t"><thead><tr><th>Menu</th><th>Boleh menambah</th><th></th></tr></thead><tbody>${d.menus.map((m) => `<tr><td><b>${esc(m.label)}</b></td><td>${m.users.length ? m.users.map((u) => `<span class="badge b-gray" style="margin:2px">${esc(u.name)}</span>`).join('') : '<span class="muted">Administrator saja</span>'}</td><td><button class="btn ghost" data-m="${m.id}">Atur</button></td></tr>`).join('')}</tbody></table></div></div>`;
+      <div class="card flush mt"><div class="table-wrap"><table class="t"><thead><tr><th>Menu</th><th>Boleh menambah / memakai</th><th></th></tr></thead><tbody>${d.menus.map((m) => `<tr><td><b>${esc(m.label)}</b></td><td>${m.users.length ? m.users.map((u) => `<span class="badge b-gray" style="margin:2px">${esc(u.name)}</span>`).join('') : '<span class="muted">Administrator saja</span>'}</td><td><button class="btn ghost" data-m="${m.id}">Atur</button></td></tr>`).join('')}</tbody></table></div></div>`;
     el.onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; const m = d.menus.find((x) => x.id === b.dataset.m); form(m, d.users); };
   };
   const form = (m, users) => {

@@ -1357,8 +1357,9 @@ test('presensi: admin mengizinkan lapor tanpa presensi untuk aktivitas yang terl
   const old = await mk('2026-11-01'), now = await mk(today);
   cookie = ''; await call('POST', '/api/auth/login', { username: 'staff1', password: 'password1' }); const ck = cookie; cookie = adminC;
   const F = async (m, u, body, c) => { const r = await fetch(base + '/api/presensi' + u, { method: m, headers: { 'content-type': 'application/json', cookie: c, 'x-device-id': 'd'.repeat(32) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => ({})) }; };
-  const u = `/aktivitas/kg/${old}`; let st = (await F('GET', u + '/status', null, ck)).body; assert.equal(st.lapor_ok, false); assert.equal(st.can_grant, false, 'bukan admin');
+  const u = `/aktivitas/kg/${old}`; let st = (await F('GET', u + '/status', null, ck)).body; assert.equal(st.lapor_ok, false); assert.equal(st.can_grant, false, 'belum diberi akses');
   assert.equal((await F('POST', `/admin/izin-lapor/kg/${old}`, { alasan: 'x' }, ck)).status, 403);
+  const sid = (await call('GET', '/api/users')).body.rows.find((x) => x.username === 'staff1').id; assert.equal((await call('PUT', '/api/akses/izin_lapor', { user_ids: [sid] })).status, 200); assert.equal((await F('GET', u + '/status', null, ck)).body.can_grant, true, 'staff1 diberi akses'); assert.equal((await call('PUT', '/api/akses/izin_lapor', { user_ids: [] })).status, 200); assert.equal((await F('GET', u + '/status', null, ck)).body.can_grant, false);
   st = (await F('GET', u + '/status', null, adminC)).body; assert.equal(st.can_grant, true);
   assert.equal((await F('POST', `/admin/izin-lapor/kg/${old}`, {}, adminC)).status, 400, 'alasan wajib'); assert.equal((await F('POST', `/admin/izin-lapor/kg/${now}`, { alasan: 'x' }, adminC)).status, 400, 'hanya yang tanggalnya lewat');
   assert.equal((await F('POST', `/admin/izin-lapor/kg/${old}`, { alasan: 'Lupa membuka QR' }, adminC)).status, 200);
