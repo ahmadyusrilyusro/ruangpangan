@@ -99,6 +99,7 @@ export async function aktivitas(el) {
       ${a.sesi ? `<span class="small muted">${a.sesi.hadir} hadir · patokan ${esc(a.sesi.patokan)}</span>` : ''}</div></div></div>`;
   el.innerHTML = head('Presensi – Aktivitas', sub) + (d.rows.length ? `<div class="pa-list">${d.rows.map(card).join('')}</div>` : '<div class="card empty"><b>Belum ada aktivitas</b>Aktivitas yang direncanakan dalam 2 minggu ke depan tampil di sini. Aktivitas ditambahkan lewat menu Food Rescue, Food Drive, Delegasi, Kemitraan, Pendanaan, atau Event.</div>');
   const find = (v) => d.rows.find((a) => `${a.src}:${a.id}` === v);
+  try { await (await import('./rapat.js')).presensiRapat(el, reload); } catch (_) { /* rapat tidak wajib tampil */ }
   el.onclick = (e) => { const b = e.target.closest('[data-op],[data-sc]'); if (!b) return; if (b.dataset.op) operatorScreen(find(b.dataset.op), reload); else scanScreen(find(b.dataset.sc), reload); };
 }
 

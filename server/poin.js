@@ -31,6 +31,8 @@ const PARAMS = [
   P('pct_p1', 'P', 'Persentase anggota kelompok tercepat', '%', 30, 'pct'), P('pct_p2', 'P', 'Persentase anggota kelompok tengah (sisanya kelompok terakhir)', '%', 40, 'pct'), P('tidak_konfirmasi', 'P', 'Tidak konfirmasi sampai aktivitas berlangsung', 'per aktivitas', -2),
   P('tepat_waktu', 'P', 'Presensi tepat waktu', 'per presensi', 3), P('terlambat', 'P', 'Presensi terlambat', 'per presensi', -2), P('tidak_presensi', 'P', 'Terlapor hadir tetapi tidak presensi', 'per kejadian', -5),
   P('sekret', 'P', 'Kunjungan ke sekret', 'per hari', 3), P('kas_lunas', 'P', 'Uang kas lunas pada kuartal berjalan', 'per kuartal', 5), P('kas_belum', 'P', 'Uang kas belum lunas pada kuartal berjalan', 'per kuartal', -5),
+  P('rapat_hadir', 'A', 'Hadir rapat (presensi kode)', 'per rapat', 3), P('rapat_tepat_waktu', 'P', 'Rapat: presensi tepat waktu (maks. 5 menit dari jam patokan)', 'per presensi', 3), P('rapat_terlambat', 'P', 'Rapat: presensi terlambat', 'per presensi', -2),
+  P('rapat_peran', 'T', 'Pemimpin rapat dan notulis (rapat selesai dengan notula)', 'per rapat', 3),
   P('innovative_default', 'I', 'Nilai bawaan per variabel bila belum dinilai', 'per variabel (5 variabel)', 3),
 ];
 const PKEY = new Map(PARAMS.map((p) => [p.key, p]));
@@ -126,6 +128,12 @@ async function desired(Pm) {
     process({ src: 'kg', id: a.id, aspek: aspekOfGrp(a.grp), date: a.act_date, panitia: a.panitia, jobs: safeJson(a.jobs, {}), attended: hadir, assigned: new Set(ps.filter((p) => p.assigned).map((p) => norm(p.name))), coordNo: cNo && hadirNos.has(cNo) ? cNo : (a.rep_no && hadirNos.has(a.rep_no) ? a.rep_no : null), rupiah: 0, projek: false, mode: a.mode });
   }
 
+  try { /* Rapat dan Diskusi: hadir (A) dan presensi (P) menurut kode; pemimpin dan notulis (T) hanya bila notula sudah diisi */
+    const rp = await q('SELECT id,act_date,pemimpin,notulis,status FROM rapat'); const rh = await q('SELECT rapat_id,member_no,name,status FROM rapat_hadir WHERE member_no IS NOT NULL'); const R = new Map(rp.map((x) => [x.id, x]));
+    for (const h of rh) { const a = R.get(h.rapat_id); if (!a) continue; const kuartal = KUARTAL_ID(a.act_date), ref = 'rp:' + a.id;
+      add({ kuartal, member_no: h.member_no, aspek: 'A', variabel: 'rapat_hadir', sumber: 'rapat', ref, name: h.name }); add({ kuartal, member_no: h.member_no, aspek: 'P', variabel: h.status === 'Tepat Waktu' ? 'rapat_tepat_waktu' : 'rapat_terlambat', sumber: 'rapat', ref, name: h.name }); }
+    for (const a of rp) if (a.status === 'Selesai') for (const n of new Set([a.pemimpin, a.notulis])) add({ kuartal: KUARTAL_ID(a.act_date), member_no: no(n), aspek: 'T', variabel: 'rapat_peran', sumber: 'rapat', ref: 'rp:' + a.id, name: n });
+  } catch (_) { /* modul rapat belum ada */ }
   try { /* Survei Akademik: Collaborative (langsung), kecepatan lapor Passionate (baseline 60 anggota, urutan klik), penalti bila tidak mengisi setelah ditutup */
     const BASE = 60, t1 = Math.round((BASE * Pm.akademik_pct1) / 100), t2 = Math.round((BASE * (Pm.akademik_pct1 + Pm.akademik_pct2)) / 100); const rank = new Map();
     for (const f of await q('SELECT activity_id,member_no,name,created_at FROM akd_fills ORDER BY created_at,id')) { const k = f.activity_id, r = rank.get(k) || 0; rank.set(k, r + 1); const kuartal = KUARTAL_ID(String(f.created_at).slice(0, 10)), ref = String(k);

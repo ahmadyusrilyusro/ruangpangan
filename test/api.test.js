@@ -896,7 +896,7 @@ test('Papan IMPACTS: buku poin dari laporan dan presensi, parameter Fibonacci, h
   assert.ok(rin(row(await board(), a), /Hadir di aktivitas project/).subtotal >= 8, 'Goes to School dihitung ke Social Oriented');
   await DB.run("UPDATE impacts_poin SET aspek='C' WHERE ref=? AND variabel='hadir'", 'kg:' + mk4.body.id); await require('../server/poin').sync(true); assert.equal((await DB.q1("SELECT aspek FROM impacts_poin WHERE ref=? AND variabel='hadir' LIMIT 1", 'kg:' + mk4.body.id)).aspek, 'S', 'perspective baris lama dikoreksi otomatis saat sinkronisasi');
   // parameter Fibonacci; poin lama terkunci sampai Hitung ulang
-  const set = (await call('GET', '/api/impacts/settings')).body; assert.ok(set.groups.find((g) => g.aspek === 'A').items.length === 0); const vals = Object.fromEntries(set.groups.flatMap((g) => g.items.map((v) => [v.key, v.value])));
+  const set = (await call('GET', '/api/impacts/settings')).body; assert.ok(set.groups.find((g) => g.aspek === 'A').items.map((v) => v.key).join() === 'rapat_hadir'); const vals = Object.fromEntries(set.groups.flatMap((g) => g.items.map((v) => [v.key, v.value])));
   assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, hadir_C: 4 } })).status, 400, 'bukan Fibonacci'); assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, pct_p1: 70, pct_p2: 40 } })).status, 400, 'total persen > 100'); assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, tepat_waktu: 'abc' } })).status, 400);
   assert.equal((await call('PUT', '/api/impacts/settings', { values: { ...vals, hadir_C: 13 } })).status, 200); assert.equal(row(await board(), a).C, ra2.C, 'riwayat tidak berubah saat parameter diubah');
   assert.equal((await call('POST', '/api/impacts/hitung-ulang', { kuartal: '2026-Q4' })).status, 200); assert.equal(rin(row(await board(), a), /Hadir di aktivitas partnership/).subtotal, 26, 'Hitung ulang memakai parameter baru (13 × 2 aktivitas)');
@@ -1399,4 +1399,32 @@ test('kemitraan akademik: Pemenuhan Responden, tutup manual/otomatis, isi survei
   await login(us[1]); assert.equal((await call('POST', `/api/akd/${o2.id}/fill`, { proof })).status, 400, 'lewat tenggat');
   /* kalender agenda memuat tanggal terakhir (bintang Partnership) */
   await DB.run("UPDATE akd_activities SET deadline=? WHERE id=?", DB.todayStr(), id); const cal = (await call('GET', '/api/agenda/calendar?month=' + DB.todayStr().slice(0, 7))).body.items.find((x) => x.link === '#/kemitraan/akademik?id=' + id); assert.ok(cal && cal.type === 'partnership');
+});
+
+test('Rapat dan Diskusi: rencana, mulai, presensi kode 6 digit, notula, poin', async () => {
+  const DB = require('../server/db'); const PO = require('../server/poin'); const hari = DB.todayStr();
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const cfg = (await call('GET', '/api/rapat/config')).body; assert.ok(cfg.people.includes('Devi Permatasari')); const adminC = cookie;
+  const body = { scopes: ['ruangpangan'], title: 'Rapat Koordinasi', jenis: 'Rutin', act_date: hari, start_time: '00:00', durasi: 60, format: 'Daring', lokasi: 'https://meet.example/abc', pemimpin: 'Devi Permatasari', notulis: 'Devi Permatasari', pod: ['Evaluasi'], ambil_keputusan: true, putusan: ['Tentukan jadwal'] };
+  assert.equal((await call('POST', '/api/rapat', { ...body, scopes: [] })).status, 400); assert.equal((await call('POST', '/api/rapat', { ...body, pod: [] })).status, 400); assert.equal((await call('POST', '/api/rapat', { ...body, ambil_keputusan: true, putusan: [] })).status, 400);
+  assert.equal((await call('POST', '/api/rapat', { ...body, scopes: ['tim'], teams: [] })).status, 400); assert.equal((await call('POST', '/api/rapat', { ...body, lampiran: 'bukan-tautan' })).status, 400);
+  const c = await call('POST', '/api/rapat', body); assert.equal(c.status, 201); const id = c.body.id; assert.equal(c.body.status_tampil, 'Direncanakan'); assert.equal(c.body.kode, null);
+  assert.equal((await call('POST', `/api/rapat/${id}/hadir`, { kode: '000000' })).status, 400, 'belum dimulai');
+  /* Devi (notulis) memulai; kode 6 digit tampil untuk pengelola */
+  await call('POST', '/api/auth/login', { username: 'devipermatasari', password: 'bertumbuh' }); const m = await call('POST', `/api/rapat/${id}/mulai`, {}); assert.equal(m.status, 200); assert.match(m.body.kode, /^\d{6}$/); assert.equal(m.body.hadir.length, 1);
+  const kode = m.body.kode; assert.equal((await call('POST', `/api/rapat/${id}/mulai`, {})).status, 400, 'sudah dimulai');
+  /* anggota lain: kode salah ditolak, kode benar tercatat dengan stempel waktu; kode tidak terlihat peserta biasa */
+  const other = await DB.q1("SELECT u.username FROM users u JOIN org_members o ON o.member_no=u.member_no WHERE u.role<>'admin' AND u.role<>'alumni' AND u.username<>'devipermatasari' AND o.org='Ruang Pangan' AND o.period LIKE 'Aksanara%' AND o.status='Aktif' LIMIT 1");
+  await call('POST', '/api/auth/login', { username: other.username, password: 'bertumbuh' }); const v = (await call('GET', '/api/rapat?view=berlangsung')).body.rows.find((x) => x.id === id); assert.ok(v && v.can_presensi); assert.equal(v.kode, null);
+  assert.equal((await call('POST', `/api/rapat/${id}/hadir`, { kode: kode === '999999' ? '000000' : '999999' })).status, 400);
+  const h = await call('POST', `/api/rapat/${id}/hadir`, { kode }); assert.equal(h.status, 200); assert.ok(h.body.mine.status === 'Tepat Waktu' || h.body.mine.status === 'Terlambat'); assert.equal((await call('POST', `/api/rapat/${id}/hadir`, { kode })).status, 400, 'sudah presensi');
+  assert.equal((await call('POST', `/api/rapat/${id}/notula`, { ringkasan: 'x', keputusan: [{ hasil: 'y' }] })).status, 403, 'bukan notulis');
+  /* notula: hanya notulis; hasil putusan wajib */
+  await call('POST', '/api/auth/login', { username: 'devipermatasari', password: 'bertumbuh' });
+  assert.equal((await call('POST', `/api/rapat/${id}/notula`, { ringkasan: 'Ringkas', keputusan: [] })).status, 400); const n = await call('POST', `/api/rapat/${id}/notula`, { ringkasan: 'Ringkas', keputusan: [{ hasil: 'Jumat' }], tindak_lanjut: [{ tugas: 'Kirim undangan', pj: 'Devi', tenggat: hari }] });
+  assert.equal(n.status, 200); assert.equal(n.body.status_tampil, 'Selesai'); assert.equal((await call('POST', `/api/rapat/${id}/hadir`, { kode })).status, 400, 'presensi ditutup');
+  assert.equal((await call('GET', '/api/rapat?view=riwayat')).body.rows.some((x) => x.id === id), true); assert.equal((await call('GET', '/api/rapat?view=aktif')).body.rows.some((x) => x.id === id), false);
+  /* poin: hadir (A), presensi (P), peran (T); ubah/hapus hanya admin */
+  await PO.sync(true); const rows = await DB.q("SELECT variabel,aspek FROM impacts_poin WHERE sumber='rapat'"); assert.ok(rows.some((x) => x.variabel === 'rapat_hadir' && x.aspek === 'A')); assert.ok(rows.some((x) => x.variabel === 'rapat_peran' && x.aspek === 'T')); assert.ok(rows.some((x) => /^rapat_(tepat_waktu|terlambat)$/.test(x.variabel) && x.aspek === 'P'));
+  assert.equal((await call('DELETE', `/api/rapat/${id}`)).status, 403); cookie = adminC; assert.equal((await call('DELETE', `/api/rapat/${id}`)).status, 200);
 });
