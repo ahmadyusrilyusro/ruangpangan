@@ -111,7 +111,7 @@ test/    api.test.js
 - **Papan IMPACTS**: dikunci sementara. Halaman tampil buram dengan tulisan "Sedang maintenance" dan ikon palu (`public/js/maintenance.js`); halaman asli ada di `public/js/impacts.js` dan tinggal dikembalikan di `PAGES` (main.js).
 - **Berdampak → Project**: Food Rescue (Aktivitas, Riwayat) · Food Drive (Terima, Manajemen Stok, Distribusi, Riwayat) · Food Sustainability & Campaign (Food Creative Campaign, Food Back to Nature, Gleaning, Riwayat).
 - **Berdampak → Partnership**: Direktori Mitra (jenis-jenis mitra) · Tetamu (Delegasi, Pemateri, Riwayat) · Kemitraan (Aktivitas, Akademik, Media, Riwayat) · Pendanaan (Pengajuan Sponsorship, Program Pendanaan & Inkubasi, Penggalangan Dana, Riwayat).
-- **Bertumbuh → Event**: Ruang Pangan Event · Acquisition & Recruitment · Memori dan Perayaan (masing-masing Aktivitas dan Riwayat).
+- **Bertumbuh → Event**: Ruang Pangan Event (tab Event · Acquisition dan Recruitment · Riwayat gabungan) · Memori dan Perayaan (Aktivitas dan Riwayat).
 - **Bertumbuh → Struktur Organisasi & Alumni** (satu menu): tab Yayasan Harmoni Dampak Lestari, Ruang Pangan, Direktori Alumni.
 - **Bertumbuh → Personalia**: Direktori Dokumen dan Aset (Dokumen, Aset, Aset Digital) · Direktori Kebendaharaan (Mutasi, Uang Kas). **Publikasi dan Dokumentasi**: Manajemen Konten. Aset Digital, Kebendaharaan, dan Manajemen Konten masih berupa halaman "Segera hadir".
 - Alamat lama (mis. `#/terima`, `#/stok`, `#/delegasi`, `#/alumni`) tetap bekerja lewat ALIAS di `main.js`. **Agenda** tidak ada di sidebar; dibuka dari kalender Homepage. Dua agenda contoh dibuat sekali saat pertama dijalankan (`SEED_SAMPLE_AGENDA=0` menonaktifkannya).
