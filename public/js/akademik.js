@@ -12,8 +12,8 @@ const kampus = (a) => [a.university, a.faculty, a.major].filter(Boolean).join(',
 export const narasi = (a) => `Aloha Food Heroes! 👋
 
 Tedapat permohonan responden penelitian yang bisa kita bantu, dengan detail:
-Judul Penelitian: ${a.research_title}
-Pemohon: ${a.requester} (${kampus(a)})${a.expected ? `\nTarget responden: ${a.expected} orang` : ''}
+• Judul Penelitian: ${a.research_title}
+• Pemohon: ${a.requester} (${kampus(a)})${a.expected ? `\n• Target responden: ${a.expected} orang` : ''}
 
 ⏰ *Batas pengisian: ${tgl(a.deadline)}, pukul 23.59 WIB*
 
