@@ -305,9 +305,18 @@ function narasi(a) { // judul bagian dibungkus *…* agar tebal di WhatsApp
   L.push('', '*Terima kasih kepada :*', ...(thanks.length ? thanks.map((n, i) => `${i + 1}. ${n}`) : ['-']), '', '*Dilaporkan dan Dikoordinasikan oleh*', a.coordinator);
   return L.join('\n');
 }
+
+/* kode aktivitas di semua menu sama dengan Presensi: memakai kode agenda (FRG/FDG) bila laporan berasal dari agenda */
+async function useAgendaCode(rows) {
+  const ids = rows.map((r) => r.id).filter(Boolean); if (!ids.length) return;
+  const m = new Map(); for (const g of await q(`SELECT activity_id,code FROM fr_agendas WHERE activity_id IN (${ids.map(() => '?').join(',')}) ORDER BY id DESC`, ...ids)) m.set(g.activity_id, g.code);
+  for (const r of rows) if (m.has(r.id)) { r.report_code = r.code; r.code = m.get(r.id); }
+}
+
 async function load(id) {
   const a = await q1('SELECT a.*, u.name AS created_by_name FROM fr_activities a LEFT JOIN users u ON u.id=a.created_by WHERE a.id=?', id); if (!a) throw new HttpError(404, 'Aktivitas tidak ditemukan');
   const ps = await q('SELECT * FROM fr_act_projects WHERE activity_id=? ORDER BY seq', id); const ls = ps.length ? await q(`SELECT * FROM fr_act_lines WHERE act_project_id IN (${ps.map(() => '?').join(',')}) ORDER BY id`, ...ps.map((p) => p.id)) : [];
+  await useAgendaCode([a]);
   a.volunteers = JSON.parse(a.volunteers || '[]'); a.collab = JSON.parse(a.collab || '[]');
   a.penerima = a.ben_text || (a.beneficiary_id ? (await q1('SELECT name FROM beneficiaries WHERE id=?', a.beneficiary_id))?.name : null) || null;
   const agj = await q1('SELECT id,start_time,lapor_tanpa_presensi,lapor_izin_alasan FROM fr_agendas WHERE activity_id=?', id); a.agenda_id = agj ? agj.id : null; a.tanpa_presensi = agj && agj.lapor_tanpa_presensi ? agj.lapor_izin_alasan || 'izin admin' : null; a.start_time = agj ? agj.start_time : null;
@@ -400,6 +409,7 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
       (SELECT string_agg(project_name, ' + ' ORDER BY seq) FROM fr_act_projects WHERE activity_id=x.id) projects,
       (SELECT COALESCE(SUM(people),0) FROM fr_act_projects WHERE activity_id=x.id) people, (SELECT COALESCE(SUM(kg),0) FROM fr_act_projects WHERE activity_id=x.id) kg,
       (SELECT COALESCE(SUM(rupiah),0) FROM fr_act_projects WHERE activity_id=x.id) rupiah FROM fr_activities x ${w} ORDER BY x.act_date DESC, x.id DESC LIMIT ${limit} OFFSET ${(p - 1) * limit}`, ...a);
+    await useAgendaCode(rows);
     res.json({ rows, total, page: p, pages: Math.max(1, Math.ceil(total / limit)), limit });
   });
   r.get('/fr/activities/:id', async (req, res) => { if (!/^\d+$/.test(req.params.id)) throw new HttpError(404, 'Aktivitas tidak ditemukan'); res.json(await load(req.params.id)); });
