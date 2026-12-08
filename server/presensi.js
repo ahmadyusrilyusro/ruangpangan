@@ -293,6 +293,15 @@ module.exports = function presensiRouter({ ADMIN, idem }) {
   });
 
   /* admin: isi atau ubah jam patokan aktivitas (termasuk yang sudah dilaporkan); sesi presensi ikut diperbarui; status presensi hasil QR dapat dinilai ulang */
+  /* hapus kartu Riwayat presensi (admin, alasan wajib, tercatat di audit): satu presensi kesekretariatan, atau seluruh presensi satu aktivitas (sesi tetap ada) */
+  r.delete('/presensi/admin/riwayat/sekret/:code', ADMIN, async (req, res) => {
+    const alasan = alasanOf(req); const row = await q1('SELECT code,tgl,name,tujuan FROM presensi_sekret WHERE code=?', req.params.code); if (!row) throw new HttpError(404, 'Presensi tidak ditemukan');
+    await run('DELETE FROM presensi_sekret WHERE code=?', row.code); await audit(req.user, 'PRESENSI_HAPUS_SEKRET', 'presensi', row.code, `${row.tgl} · ${row.name} · ${alasan}`, req.ip); await require('./poin').sync(true); res.json({ ok: true });
+  });
+  r.delete('/presensi/admin/riwayat/:src/:id', ADMIN, async (req, res) => {
+    const alasan = alasanOf(req); const s = await q1('SELECT id,code,title FROM presensi_sesi WHERE src=? AND act_id=?', req.params.src, req.params.id); if (!s) throw new HttpError(404, 'Presensi aktivitas tidak ditemukan');
+    await run('DELETE FROM presensi_aktivitas WHERE sesi_id=?', s.id); await audit(req.user, 'PRESENSI_HAPUS_SEMUA_ADMIN', 'presensi', s.code, `${s.title} · ${alasan}`, req.ip); await require('./poin').sync(true); res.json({ ok: true });
+  });
   r.put('/presensi/admin/patokan/:src/:id', ADMIN, async (req, res) => {
     const act = await actInfo(req.params.src, req.params.id); const hm = str(req.body.start_time, 5); if (!TIME_RE.test(hm)) throw bad('Jam patokan tidak valid (format JJ:MM)'); const alasan = alasanOf(req); let n = 0;
     await tx(async () => {
