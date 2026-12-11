@@ -1124,7 +1124,7 @@ test('Kalender bertipe dan Rayakan ulang tahun', async () => {
   assert.equal((await call('GET', '/api/notifications')).body.agenda.some((x) => x.id === 'ultah'), true);
   assert.equal(cal.kartu, true, 'yang berulang tahun bisa mengunduh kartunya sendiri'); assert.equal((await call('GET', '/api/ultah/kartu/' + cal.userId)).status, 400, 'tanpa foto seremoni: pesan jelas, bukan 403');
   cookie = ''; await call('POST', '/api/auth/login', { username: 'ultahB', password: 'sandi12345' });
-  assert.equal((await call('GET', '/api/agenda/calendar?month=' + bln)).body.items.find((x) => x.userId === cal.userId).kartu, false, 'anggota biasa tanpa izin PIC tidak melihat tombol'); assert.equal((await call('GET', '/api/ultah/kartu/' + cal.userId)).status, 403);
+  assert.equal((await call('GET', '/api/agenda/calendar?month=' + bln)).body.items.find((x) => x.userId === cal.userId).kartu, true, 'semua anggota bisa melihat poster (ikon mata)'); assert.equal((await call('GET', '/api/ultah/kartu/' + cal.userId)).status, 400, 'poster dapat dilihat siapa saja (di sini 400 karena foto seremoni belum ada)');
   cookie = adminC;
   assert.equal((await call('GET', '/api/agenda/calendar?month=' + bln)).body.items.find((x) => x.userId === cal.userId).kartu, true, 'admin melihat tombol kartu'); assert.equal((await call('GET', '/api/ultah/kartu/' + cal.userId)).status, 400);
 });
