@@ -60,6 +60,14 @@ async function sekretConfig() {
 
 /* ---------- aktivitas: sumber (kg = Kegiatan umum, fr = Food Rescue/Food Drive) ---------- */
 const SRC = ['kg', 'fr'];
+/* Pengaturan admin: berapa menit sebelum jam patokan QR presensi boleh dibuka, per jenis aktivitas (settings: presensi_buka_<kunci>; kosong = bawaan 30). */
+const BUKA_FR = [['fr_rescue', 'Food Rescue', 'Food'], ['fr_terima', 'Food Drive – Terima dan Pilah', 'Food'], ['fr_distribusi', 'Food Drive – Distribusi', 'Food']];
+const rumpunOf = (g) => (/^sust_/.test(g) ? 'Sustainability' : /^kemitraan_/.test(g) ? 'Kemitraan' : /^pendanaan_/.test(g) ? 'Pendanaan' : /^event_/.test(g) ? 'Event' : 'Umum');
+const bukaItems = () => [...BUKA_FR, ...Object.entries(GROUPS).map(([g, v]) => ['kg_' + g, v[0], rumpunOf(g)])];
+const BUKA_BAWAAN = () => Number(process.env.QR_OPEN_MENIT) || 30;
+async function bukaMenit(kunci) { const v = (await getSettings())['presensi_buka_' + kunci]; return v === undefined || v === '' || !Number.isInteger(Number(v)) ? BUKA_BAWAAN() : Number(v); }
+const bukaConfig = async () => { const st = await getSettings(); return bukaItems().map(([kunci, label, rumpun]) => { const v = st['presensi_buka_' + kunci]; return { kunci, label, rumpun, menit: v === undefined || v === '' ? null : Number(v) }; }); };
+
 async function actInfo(src, id) {
   if (!SRC.includes(src) || !/^\d+$/.test(String(id))) throw new HttpError(404, 'Aktivitas tidak ditemukan');
   const a = src === 'kg'
@@ -67,7 +75,7 @@ async function actInfo(src, id) {
     : await q1('SELECT g.id,g.code,g.kind,g.agenda_date act_date,g.start_time,g.coordinator,g.status,p.name title FROM fr_agendas g JOIN fr_projects p ON p.id=g.project_id WHERE g.id=?', id);
   if (!a) throw new HttpError(404, 'Aktivitas tidak ditemukan');
   const KIND = { rescue: 'Food Rescue', terima: 'Food Drive – Terima dan Pilah', distribusi: 'Food Drive – Distribusi' };
-  return { src, id: a.id, code: a.code, title: a.title, date: a.act_date, start: a.start_time || null, coordinator: a.coordinator, status: a.status, label: src === 'kg' ? GROUPS[a.grp]?.[0] || 'Kegiatan' : KIND[a.kind] || 'Food Rescue' };
+  return { src, id: a.id, code: a.code, title: a.title, date: a.act_date, start: a.start_time || null, coordinator: a.coordinator, status: a.status, kunci: src === 'kg' ? 'kg_' + a.grp : 'fr_' + (a.kind || 'rescue'), label: src === 'kg' ? GROUPS[a.grp]?.[0] || 'Kegiatan' : KIND[a.kind] || 'Food Rescue' };
 }
 /* pemegang QR: koordinator, Vice President department koordinator (cadangan), admin, dan nama tambahan yang ditetapkan admin per aktivitas */
 async function canOperate(user, act, al) {
@@ -193,7 +201,8 @@ module.exports = function presensiRouter({ ADMIN, idem }) {
     if (act.status !== 'Direncanakan') throw bad('Aktivitas ini sudah dilaporkan');
     if (act.date !== todayStr()) throw bad('Presensi hanya dapat dibuka pada hari pelaksanaan aktivitas');
     if (!act.start || !TIME_RE.test(act.start)) throw bad('Jam patokan aktivitas belum diisi. Minta admin atau pembuat aktivitas mengisinya lewat Ubah aktivitas.');
-    if (nowStr().slice(0, 16) < `${act.date}T${opensAt(act.start)}`) throw bad(`QR presensi baru dapat dibuka mulai pukul ${opensAt(act.start)} (30 menit sebelum jam patokan ${act.start})`);
+    const mb = await bukaMenit(act.kunci), oat = opensAt(act.start, mb);
+    if (nowStr().slice(0, 16) < `${act.date}T${oat}`) throw bad(`QR presensi baru dapat dibuka mulai pukul ${oat} (${mb} menit sebelum jam patokan ${act.start})`);
     const patokan = `${act.date}T${act.start}:00`;
     const out = await tx(async () => {
       let s = await sesiOf(act.src, act.id); const t = nowStr();
@@ -209,7 +218,7 @@ module.exports = function presensiRouter({ ADMIN, idem }) {
   /* status tombol di detail aktivitas: Buka QR Presensi (30 menit sebelum jam patokan) dan syarat Lapor */
   r.get('/presensi/aktivitas/:src/:id/status', async (req, res) => {
     const act = await actInfo(req.params.src, req.params.id); const s = await sesiOf(act.src, act.id);
-    const mine = s ? !!(await q1('SELECT 1 x FROM presensi_aktivitas WHERE sesi_id=? AND user_id=?', s.id, req.user.id)) : false; const ok = !!act.start && TIME_RE.test(act.start); const oa = ok ? opensAt(act.start) : null;
+    const mine = s ? !!(await q1('SELECT 1 x FROM presensi_aktivitas WHERE sesi_id=? AND user_id=?', s.id, req.user.id)) : false; const ok = !!act.start && TIME_RE.test(act.start); const oa = ok ? opensAt(act.start, await bukaMenit(act.kunci)) : null;
     res.json({ src: act.src, id: act.id, title: act.title, label: act.label, code: act.code, date: act.date, start: ok ? act.start : null, can_operate: await canRun(req.user, act) || !s, pengganti: !(await canOperate(req.user, act)), opens_at: oa, can_open: ok && act.status === 'Direncanakan' && act.date === todayStr() && nowStr().slice(0, 16) >= `${act.date}T${oa}`, opened: !!s, mine, lapor_ok: await reportOk(req.user, act.src, act.id), can_grant: (await require('./akses').canAdd(req.user, 'izin_lapor')) && act.status === 'Direncanakan' && act.date < todayStr() && !s && !(await q1(act.src === 'kg' ? 'SELECT 1 x FROM kg_activities WHERE id=? AND lapor_tanpa_presensi=1' : 'SELECT 1 x FROM fr_agendas WHERE id=? AND lapor_tanpa_presensi=1', act.id)) });
   });
   /* admin: izinkan lapor tanpa presensi untuk aktivitas yang terlewat (tanggal sudah lewat, QR tidak pernah dibuka); alasan wajib */
@@ -313,6 +322,14 @@ module.exports = function presensiRouter({ ADMIN, idem }) {
     await require('./poin').sync(true); res.json({ ok: true, diubah: n });
   });
   /* ===== Admin: lokasi sekret, pemegang QR tambahan, perangkat ===== */
+  r.get('/presensi/buka-config', ADMIN, async (req, res) => res.json({ rows: await bukaConfig(), bawaan: BUKA_BAWAAN() }));
+  r.put('/presensi/buka-config', ADMIN, async (req, res) => {
+    const nilai = req.body?.nilai; if (!nilai || typeof nilai !== 'object' || Array.isArray(nilai)) throw bad('Data tidak valid');
+    const ok = new Set(bukaItems().map((x) => x[0])); const ubah = [];
+    for (const [k, v] of Object.entries(nilai)) { if (!ok.has(k)) throw bad('Jenis aktivitas tidak dikenal'); const n = Number(v); if (v === '' || v === null || !Number.isInteger(n) || n < 0 || n > 720) throw bad('Menit harus bilangan bulat 0–720'); ubah.push([k, n]); }
+    for (const [k, n] of ubah) await setSetting('presensi_buka_' + k, n);
+    await audit(req.user, 'UBAH', 'presensi', 'jendela buka QR', ubah.map(([k, n]) => `${k}=${n}`).join(', ') || '–', req.ip); res.json({ rows: await bukaConfig() });
+  });
   r.get('/presensi/config', ADMIN, async (req, res) => res.json(await sekretConfig()));
   r.put('/presensi/config', ADMIN, async (req, res) => {
     const lat = numIn(req.body.lat, 'Lintang', -90, 90), lng = numIn(req.body.lng, 'Bujur', -180, 180), rad = Math.round(numIn(req.body.radius_m, 'Radius (meter)', 50, 50000));

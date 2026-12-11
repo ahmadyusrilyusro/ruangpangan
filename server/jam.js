@@ -16,5 +16,5 @@ async function assertPresensi(user, src, actId) {
   if (!(await reportOk(user, src, actId))) throw new HttpError(400, 'Presensi dulu sebelum membuat laporan. Koordinator membuka QR di detail aktivitas (Buka QR Presensi), anggota lain memindai QR tersebut. Jika koordinator batal hadir, laporan dapat dibuat orang lain setelah presensi dan konfirmasi keikutsertaan.');
 }
 const openBefore = () => Number(process.env.QR_OPEN_MENIT) || 30; // QR presensi baru dapat dibuka 30 menit sebelum jam patokan (QR_OPEN_MENIT hanya untuk tes)
-const opensAt = (start) => { const [h, m] = start.split(':').map(Number); const t = Math.max(0, h * 60 + m - openBefore()); return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
+const opensAt = (start, menit) => { const [h, m] = start.split(':').map(Number); const t = Math.max(0, h * 60 + m - (Number.isInteger(menit) ? menit : openBefore())); return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
 module.exports = { jam, assertPresensi, reportOk, opensAt, TIME_RE };
