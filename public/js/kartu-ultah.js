@@ -2,6 +2,7 @@ import { photoUrl } from './core.js';
 import { tgl, load } from './story.js';
 
 /* Kartu ucapan ulang tahun (1125×2000), digambar di browser (canvas) dari template + nama panggilan, departemen, tanggal, dan foto seremoni profil. */
+const UKURAN = 31.8; // ukuran huruf departemen, nama panggilan, dan tanggal sama (mengecil otomatis bila tidak muat)
 export async function makeKartu({ nama, dept, tanggal, photo }, { photoSrc } = {}) {
   await Promise.all(['700 30px Poppins', '400 40px Anaktoria'].map((f) => document.fonts.load(f)));
   const [tpl, img] = await Promise.all([load('/img/kartu-ulang-tahun.webp'), load(photoSrc || photoUrl(photo))]);
@@ -11,12 +12,12 @@ export async function makeKartu({ nama, dept, tanggal, photo }, { photoSrc } = {
   const s = Math.max(pw / img.width, ph / img.height), w = img.width * s, h = img.height * s; x.drawImage(img, px + (pw - w) / 2, py + (ph - h) * 0.2, w, h); x.restore();
   const fit = (t, maxW, sz, wt, min = 18, fam = 'Poppins') => { while (sz > min) { x.font = `${wt} ${sz}px ${fam}`; if (x.measureText(t).width <= maxW) break; sz -= 1; } x.font = `${wt} ${sz}px ${fam}`; return sz; };
   const miring = (t, X, Y, maxW, sz, align) => { x.save(); x.fillStyle = '#316C4D'; x.textAlign = align; x.textBaseline = 'alphabetic'; x.translate(X, Y); x.transform(1, 0, -0.2, 1, 0, 0); fit(t, maxW, sz, 700); x.fillText(t, 0, 0); x.restore(); }; // Poppins miring (italic semu)
-  miring(dept || '', 886, 611, 390, 40, 'right');
-  miring(tgl(tanggal), 208, 1636, 680, 32, 'left');
+  miring(dept || '', 886, 611, 390, UKURAN, 'right');
+  miring(tgl(tanggal), 208, 1636, 680, UKURAN, 'left');
   // "Wish you all the best, <nama>!⭐" (kalimat dasar sudah di template)
-  x.save(); x.fillStyle = '#2B6B5C'; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; const sz = fit(nama || '', 245, 52, 400, 26, 'Anaktoria'); x.fillText(nama || '', 584, 716);
+  x.save(); x.fillStyle = '#2B6B5C'; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; const sz = fit(nama || '', 245, UKURAN, 400, 20, 'Anaktoria'); x.fillText(nama || '', 584, 716);
   const e = 584 + x.measureText(nama || '').width; x.fillText('!', e + 1, 716); const ex = x.measureText('!').width; x.restore();
-  const R = Math.round(Math.max(sz, 28) * 0.5), sx = e + 1 + ex + 10 + R, sy = 716 - Math.round(sz * 0.3); x.save(); x.fillStyle = '#F5B82E'; x.strokeStyle = '#E39A12'; x.lineWidth = 2; x.beginPath();
+  const R = Math.round(Math.max(sz, 28) * 0.55), sx = e + 1 + ex + 10 + R, sy = 716 - Math.round(sz * 0.3); x.save(); x.fillStyle = '#F5B82E'; x.strokeStyle = '#E39A12'; x.lineWidth = 2; x.beginPath();
   for (let i = 0; i < 10; i++) { const r = i % 2 ? R * 0.45 : R, a = -Math.PI / 2 + (i * Math.PI) / 5; x[i ? 'lineTo' : 'moveTo'](sx + r * Math.cos(a), sy + r * Math.sin(a)); } x.closePath(); x.fill(); x.stroke(); x.restore();
   return new Promise((ok) => c.toBlob(ok, 'image/png'));
 }
