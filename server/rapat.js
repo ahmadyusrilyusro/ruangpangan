@@ -32,6 +32,10 @@ const rpNames = async () => (await q(`SELECT DISTINCT name FROM org_members WHER
 const teams = async () => (await q(`SELECT DISTINCT team FROM org_members WHERE ${AKS} AND team IS NOT NULL AND team<>'' ORDER BY team`)).map((x) => x.team);
 const depts = async () => (await q(`SELECT DISTINCT division FROM org_members WHERE ${AKS} AND division IS NOT NULL AND division<>'' AND position<>'President' ORDER BY division`)).map((x) => x.division);
 const patokanOf = (r) => `${r.act_date}T${r.start_time}:00`;
+/* Pengaturan admin: berapa menit sebelum jam patokan rapat boleh dimulai, per jenis (settings: presensi_buka_rp_<jenis>; bawaan 0 = tepat jam patokan). */
+const RP_KUNCI = { Kepanitiaan: 'rp_kepanitiaan', Rutin: 'rp_rutin', 'Lain-lain': 'rp_lain' };
+async function mulaiMenit(jenis) { const k = RP_KUNCI[jenis]; const v = k && await q1('SELECT value FROM settings WHERE key=?', 'presensi_buka_' + k); const n = v ? Number(v.value) : 0; return Number.isInteger(n) && n >= 0 ? n : 0; }
+const bukaAt = (r, menit) => new Date(ms(patokanOf(r)) - menit * 60e3).toISOString().slice(0, 19);
 const kodeAktif = (r) => r.status === 'Berlangsung' && !r.akhir_at && !!r.kode && ms(nowStr()) < ms(r.mulai_at) + KODE_JAM * 3600e3;
 const statusHadir = (r, at) => (ms(at) <= ms(patokanOf(r)) + LATE_MIN * 60e3 ? 'Tepat Waktu' : 'Terlambat');
 
@@ -51,6 +55,7 @@ async function pesertaOf(r) {
 const parse = (x) => ({ ...x, scopes: js(x.scopes, []), teams: js(x.teams, []), depts: js(x.depts, []), adhoc: js(x.adhoc, []), pod: js(x.pod, []), putusan: js(x.putusan, []), notula: js(x.notula, {}), ambil_keputusan: !!x.ambil_keputusan });
 
 async function view(r, user, al, hadirAll) {
+  const mb = r.status === 'Direncanakan' ? await mulaiMenit(r.jenis) : 0;
   const peserta = await pesertaOf(r); const hadir = hadirAll.filter((h) => h.rapat_id === r.id);
   const isPeserta = [...al].some((n) => peserta.has(n)); const isNotulis = al.has(r.notulis); const isPemimpin = al.has(r.pemimpin);
   const kelola = user.role === 'admin' || r.created_by === user.id || isNotulis || isPemimpin; // boleh memulai dan mengakhiri rapat
@@ -60,7 +65,7 @@ async function view(r, user, al, hadirAll) {
   return { ...rest, peserta_total: peserta.size, peserta_names: [...peserta, r.pemimpin, r.notulis].filter((n, i, a) => a.indexOf(n) === i).sort(), hadir: hadir.map((h) => ({ name: h.name, status: h.status, jam: h.scan_at.slice(11, 16) })), mine: mine ? { status: mine.status, jam: mine.scan_at.slice(11, 16) } : null,
     status_tampil: tidakSelesai ? 'Tidak Selesai' : r.status, tidak_selesai: tidakSelesai, is_peserta: isPeserta || isNotulis || isPemimpin, is_notulis: isNotulis,
     kode: kelola && aktif ? r.kode : null, kode_aktif: aktif,
-    can_mulai: kelola && r.status === 'Direncanakan' && r.act_date === today && now >= patokanOf(r), can_akhir: kelola && aktif, can_notula: isNotulis && r.status === 'Berlangsung' && r.act_date === today,
+    can_mulai: kelola && r.status === 'Direncanakan' && r.act_date === today && now >= bukaAt(r, mb), can_akhir: kelola && aktif, can_notula: isNotulis && r.status === 'Berlangsung' && r.act_date === today,
     can_presensi: aktif && !mine && (isPeserta || isNotulis || isPemimpin) };
 }
 
@@ -110,7 +115,7 @@ module.exports = function rapatRouter({ ADMIN, idem }) {
 
   r.post('/rapat/:id/mulai', idem, async (req, res) => {
     const x = await load(req.params.id); const v = await view(x, req.user, await FR.aliases(req.user), []);
-    if (!v.can_mulai) throw bad(x.status !== 'Direncanakan' ? 'Rapat sudah dimulai' : x.act_date !== todayStr() ? 'Rapat hanya dapat dimulai pada hari pelaksanaan' : nowStr() < patokanOf(x) ? `Rapat dapat dimulai mulai jam patokan (${x.start_time})` : 'Hanya pembuat kartu, pemimpin rapat, atau notulis yang dapat memulai rapat');
+    if (!v.can_mulai) throw bad(x.status !== 'Direncanakan' ? 'Rapat sudah dimulai' : x.act_date !== todayStr() ? 'Rapat hanya dapat dimulai pada hari pelaksanaan' : nowStr() < bukaAt(x, await mulaiMenit(x.jenis)) ? `Rapat dapat dimulai mulai pukul ${bukaAt(x, await mulaiMenit(x.jenis)).slice(11, 16)} (jam patokan ${x.start_time})` : 'Hanya pembuat kartu, pemimpin rapat, atau notulis yang dapat memulai rapat');
     const kode = String(crypto.randomInt(0, 1000000)).padStart(6, '0'); const t = nowStr();
     await tx(async () => { await run("UPDATE rapat SET status='Berlangsung', kode=?, mulai_at=?, mulai_by=?, updated_at=? WHERE id=?", kode, t, req.user.id, t, x.id);
       await run('INSERT INTO rapat_hadir(rapat_id,user_id,member_no,name,scan_at,status) VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING', x.id, req.user.id, req.user.member_no || null, req.user.name, t, statusHadir(x, t)); }); // pemulai otomatis tercatat hadir

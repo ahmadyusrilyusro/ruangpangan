@@ -1325,7 +1325,7 @@ test('presensi: Buka QR Presensi hanya 30 menit sebelum jam patokan; status tomb
     const st = (await call('GET', `/api/presensi/aktivitas/kg/${fut.id}/status`)).body; assert.equal(st.opens_at, '08:30'); assert.equal(st.can_open, false); assert.equal(st.can_operate, true); assert.equal(st.opened, false); assert.equal(st.lapor_ok, false, 'admin pun harus membuka QR dulu');
     { // pengaturan admin: menit buka QR per jenis aktivitas (kelompok khusus agar tidak memengaruhi tes lain)
       const fm = (await call('POST', '/api/kg/agendas', { grp: 'event_memori', title: 'Uji Jendela Jenis', act_date: '2099-01-05', start_time: '09:00', coordinator: kc.koordinator[0], members: [] })).body;
-      const g = (await call('GET', '/api/presensi/buka-config')).body; assert.equal(g.bawaan, 30); assert.equal(g.rows.length, 17); assert.ok(g.rows.every((x) => x.menit === null));
+      const g = (await call('GET', '/api/presensi/buka-config')).body; assert.equal(g.bawaan, 30); assert.equal(g.rows.length, 20); assert.ok(g.rows.every((x) => x.menit === null));
       assert.equal((await call('PUT', '/api/presensi/buka-config', { nilai: { kg_event_memori: -1 } })).status, 400); assert.equal((await call('PUT', '/api/presensi/buka-config', { nilai: { kg_event_memori: 30.5 } })).status, 400); assert.equal((await call('PUT', '/api/presensi/buka-config', { nilai: { xx: 10 } })).status, 400);
       assert.equal((await call('PUT', '/api/presensi/buka-config', { nilai: { kg_event_memori: 60 } })).status, 200);
       assert.equal((await call('GET', `/api/presensi/aktivitas/kg/${fm.id}/status`)).body.opens_at, '08:00', 'jendela per jenis dipakai');
@@ -1449,6 +1449,16 @@ test('Rapat dan Diskusi: rencana, mulai, presensi kode 6 digit, notula, poin', a
   assert.equal((await call('POST', '/api/rapat', { ...body, scopes: ['dept'], depts: [] })).status, 400); assert.ok(cfg.depts.length === 5); const dp = await call('POST', '/api/rapat', { ...body, scopes: ['dept'], depts: [cfg.depts[0]] }); assert.equal(dp.status, 201); assert.ok(dp.body.peserta_total > 1 && dp.body.peserta_total < 40);
   const c = await call('POST', '/api/rapat', body); assert.equal(c.status, 201); const id = c.body.id; assert.equal(c.body.status_tampil, 'Direncanakan'); assert.equal(c.body.kode, null);
   assert.equal((await call('POST', `/api/rapat/${id}/hadir`, { kode: '000000' })).status, 400, 'belum dimulai');
+  { // jendela mulai rapat per jenis (Pengaturan › Presensi)
+    const jk = new Date(Date.now() + 7 * 36e5 + 30 * 6e4).toISOString().slice(11, 16);
+    if (jk > '00:35' && jk < '23:50') {
+      const rr = await call('POST', '/api/rapat', { ...body, jenis: 'Kepanitiaan', title: 'Uji jendela mulai', start_time: jk }); assert.equal(rr.status, 201); assert.equal(rr.body.can_mulai, false, 'bawaan: baru bisa tepat jam patokan');
+      assert.equal((await call('POST', `/api/rapat/${rr.body.id}/mulai`, {})).status, 400);
+      assert.equal((await call('PUT', '/api/presensi/buka-config', { nilai: { rp_kepanitiaan: 60 } })).status, 200);
+      assert.equal(((await call('GET', '/api/rapat')).body.rows || []).find((x) => x.id === rr.body.id)?.can_mulai, true, 'jendela 60 menit membuka mulai rapat');
+      await call('PUT', '/api/presensi/buka-config', { nilai: { rp_kepanitiaan: 0 } });
+    }
+  }
   /* Devi (notulis) memulai; kode 6 digit tampil untuk pengelola */
   await call('POST', '/api/auth/login', { username: 'devipermatasari', password: 'bertumbuh' }); const m = await call('POST', `/api/rapat/${id}/mulai`, {}); assert.equal(m.status, 200); assert.match(m.body.kode, /^\d{6}$/); assert.equal(m.body.hadir.length, 1);
   const kode = m.body.kode; assert.equal((await call('POST', `/api/rapat/${id}/mulai`, {})).status, 400, 'sudah dimulai');

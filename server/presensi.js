@@ -63,10 +63,11 @@ const SRC = ['kg', 'fr'];
 /* Pengaturan admin: berapa menit sebelum jam patokan QR presensi boleh dibuka, per jenis aktivitas (settings: presensi_buka_<kunci>; kosong = bawaan 30). */
 const BUKA_FR = [['fr_rescue', 'Food Rescue', 'Food'], ['fr_terima', 'Food Drive – Terima dan Pilah', 'Food'], ['fr_distribusi', 'Food Drive – Distribusi', 'Food']];
 const rumpunOf = (g) => (/^sust_/.test(g) ? 'Sustainability' : /^kemitraan_/.test(g) ? 'Kemitraan' : /^pendanaan_/.test(g) ? 'Pendanaan' : /^event_/.test(g) ? 'Event' : 'Umum');
-const bukaItems = () => [...BUKA_FR, ...Object.entries(GROUPS).map(([g, v]) => ['kg_' + g, v[0], rumpunOf(g)])];
+const BUKA_RP = [['rp_kepanitiaan', 'Rapat dan Diskusi – Kepanitiaan', 'Routine'], ['rp_rutin', 'Rapat dan Diskusi – Rutin', 'Routine'], ['rp_lain', 'Rapat dan Diskusi – Lain-lain', 'Routine']]; // bawaan 0 menit (mulai tepat jam patokan); dibaca server/rapat.js
+const bukaItems = () => [...BUKA_FR, ...Object.entries(GROUPS).map(([g, v]) => ['kg_' + g, v[0], rumpunOf(g)]), ...BUKA_RP];
 const BUKA_BAWAAN = () => Number(process.env.QR_OPEN_MENIT) || 30;
 async function bukaMenit(kunci) { const v = (await getSettings())['presensi_buka_' + kunci]; return v === undefined || v === '' || !Number.isInteger(Number(v)) ? BUKA_BAWAAN() : Number(v); }
-const bukaConfig = async () => { const st = await getSettings(); return bukaItems().map(([kunci, label, rumpun]) => { const v = st['presensi_buka_' + kunci]; return { kunci, label, rumpun, menit: v === undefined || v === '' ? null : Number(v) }; }); };
+const bukaConfig = async () => { const st = await getSettings(); return bukaItems().map(([kunci, label, rumpun]) => { const v = st['presensi_buka_' + kunci]; return { kunci, label, rumpun, bawaan: kunci.startsWith('rp_') ? 0 : BUKA_BAWAAN(), menit: v === undefined || v === '' ? null : Number(v) }; }); };
 
 async function actInfo(src, id) {
   if (!SRC.includes(src) || !/^\d+$/.test(String(id))) throw new HttpError(404, 'Aktivitas tidak ditemukan');
