@@ -18,6 +18,14 @@ function quarterList() {
 }
 const round1 = PO.round1;
 
+/* hak melihat rincian: sendiri; TL: TM di timnya; VP: TM+TL di departemennya; President: TM+TL+VP; anggota Yayasan dan admin: semua */
+async function viewerRule(user) {
+  if (user.role === 'admin') return () => true;
+  const al = [...await aliases(user)]; const rows = await q(`SELECT org,position,division,team,period,name FROM org_members WHERE status='Aktif' AND (member_no=? OR name IN (${al.map(() => '?').join(',')}))`, user.member_no || '', ...al);
+  if (rows.some((r) => r.org === 'Yayasan')) return () => true;
+  const me = rows.find((r) => r.org === 'Ruang Pangan' && String(r.period || '').startsWith('Aksanara')); const code = { President: 'P', 'Vice President': 'VP', 'Team Leader': 'TL', 'Team Member': 'TM' }[me && me.position];
+  return (r) => r.me || (code === 'P' && ['TM', 'TL', 'VP'].includes(r.posisi)) || (code === 'VP' && ['TM', 'TL'].includes(r.posisi) && !!me.division && r.departemen === me.division) || (code === 'TL' && r.posisi === 'TM' && !!me.team && r.tim === me.team);
+}
 async function board(kuartal, user) {
   const Pm = await PO.params(); const seen = new Set(); const members = [];
   for (const m of await q("SELECT name,position,division,team,member_no FROM org_members WHERE org='Ruang Pangan' AND period LIKE 'Aksanara%' AND status='Aktif' ORDER BY sort_no, id")) if (!seen.has(m.name)) { seen.add(m.name); members.push(m); }
@@ -33,6 +41,7 @@ async function board(kuartal, user) {
     return { name: m.name, posisi: POS[m.position] || m.position || '', departemen: m.division || '', tim: m.team || '', ...sc, total: round1(Object.values(sc).reduce((s, v) => s + v, 0)), rincian: rincian.filter((x) => x.subtotal !== 0 || x.aspek === 'I'), me: al.has(m.name) };
   }).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'id'));
   let rank = 0, prev = null; rows.forEach((r, i) => { if (r.total !== prev) { rank = i + 1; prev = r.total; } r.rank = rank; }); // poin sama = peringkat sama
+  const can = await viewerRule(user); for (const r of rows) { r.bisa_detail = !!can(r); if (!r.bisa_detail) r.rincian = null; } // rincian hanya dikirim untuk yang berhak dilihat
   return rows;
 }
 

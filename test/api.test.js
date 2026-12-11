@@ -941,12 +941,12 @@ test('Papan IMPACTS: buku poin dari laporan dan presensi, parameter Fibonacci, h
 test('Kegiatan umum: penugasan, laporan kehadiran, riwayat', async () => {
   cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
   const cfg = (await call('GET', '/api/kg/config')).body; assert.equal(cfg.can_manage, true); assert.ok(cfg.koordinator.length >= 1);
-  const mk = (o = {}) => call('POST', '/api/kg/agendas', { grp: 'event_internal', title: 'Welcoming Party', act_date: '2026-12-05', coordinator: cfg.koordinator[0], members: cfg.people.slice(0, 2), ...o });
+  const mk = (o = {}) => call('POST', '/api/kg/agendas', { grp: 'event_internal', title: 'Welcoming Party', act_date: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), coordinator: cfg.koordinator[0], members: cfg.people.slice(0, 2), ...o });
   assert.equal((await mk({ grp: 'ngawur' })).status, 400); assert.equal((await mk({ coordinator: 'Bukan Anggota' })).status, 400); assert.equal((await mk({ title: '' })).status, 400);
-  const a = await mk(); assert.equal(a.status, 201); assert.match(a.body.code, /^EVT-2026-/);
+  const a = await mk(); assert.equal(a.status, 201); assert.match(a.body.code, /^EVT-\d{4}-/);
   assert.equal((await call('GET', '/api/kg/agendas?grp=event_internal')).body.rows.some((g) => g.id === a.body.id), true);
   assert.equal((await call('GET', '/api/kg/agendas?grp=delegasi')).body.rows.length, 0);
-  assert.equal((await call('PUT', `/api/kg/agendas/${a.body.id}`, { title: 'Welcoming Party 2', act_date: '2026-12-06', coordinator: cfg.koordinator[0], members: [] })).status, 200);
+  assert.equal((await call('PUT', `/api/kg/agendas/${a.body.id}`, { title: 'Welcoming Party 2', act_date: new Date(Date.now() + 31 * 864e5).toISOString().slice(0, 10), coordinator: cfg.koordinator[0], members: [] })).status, 200);
   assert.equal((await call('POST', `/api/kg/agendas/${a.body.id}/report`, { hadir: [], note: 'x' })).status, 400);
   assert.equal((await call('POST', `/api/kg/agendas/${a.body.id}/report`, { hadir: [cfg.koordinator[0]], note: 'x' })).status, 400); // bukan koordinator/regu: wajib konfirmasi ikut serta (confirm_joined)
   const hari = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); const adminC = cookie;
@@ -1458,4 +1458,20 @@ test('Rapat dan Diskusi: rencana, mulai, presensi kode 6 digit, notula, poin', a
   /* poin: hadir (A), presensi (P), peran (T); ubah/hapus hanya admin */
   await PO.sync(true); const rows = await DB.q("SELECT variabel,aspek FROM impacts_poin WHERE sumber='rapat'"); assert.ok(rows.some((x) => x.variabel === 'rapat_hadir' && x.aspek === 'A')); assert.ok(rows.some((x) => x.variabel === 'rapat_peran' && x.aspek === 'T')); assert.ok(rows.some((x) => /^rapat_(tepat_waktu|terlambat)$/.test(x.variabel) && x.aspek === 'P'));
   assert.equal((await call('DELETE', `/api/rapat/${id}`)).status, 403); cookie = adminC; assert.equal((await call('DELETE', `/api/rapat/${id}`)).status, 200);
+});
+
+test('Papan IMPACTS: akses rincian menurut peran (sendiri, TL, VP, President, Yayasan, admin)', async () => {
+  const DB = require('../server/db'); await DB.run("UPDATE users SET role='reguler' WHERE member_no IN ('HDLRP2002','HDLRP2005')");
+  const org = await DB.q("SELECT name,member_no,position,division,team FROM org_members WHERE org='Ruang Pangan' AND period LIKE 'Aksanara%' AND status='Aktif' AND member_no IS NOT NULL");
+  const tm = org.find((o) => o.position === 'Team Member' && o.team && org.some((x) => x.position === 'Team Leader' && x.team === o.team)); const tl = org.find((o) => o.position === 'Team Leader' && o.team === tm.team);
+  const vp = org.find((o) => o.position === 'Vice President' && o.division === tm.division); const vp2 = org.find((o) => o.position === 'Vice President' && o.division !== tm.division); const pr = org.find((o) => o.position === 'President');
+  const as = async (username, pw = 'bertumbuh') => { cookie = ''; assert.equal((await call('POST', '/api/auth/login', { username, password: pw })).status, 200); const rows = (await call('GET', '/api/impacts?kuartal=2026-Q4')).body.rows; return { rows, seen: rows.filter((r) => r.bisa_detail).map((r) => r.name) }; };
+  const un = async (o) => (await DB.q1('SELECT username FROM users WHERE member_no=?', o.member_no)).username; const by = Object.fromEntries(org.map((o) => [o.name, o]));
+  const a = await as(await un(tm)); assert.deepEqual(a.seen, [tm.name], 'anggota biasa: hanya dirinya'); assert.ok(a.rows.filter((r) => !r.bisa_detail).every((r) => r.rincian === null), 'rincian orang lain tidak dikirim'); assert.ok(a.rows.every((r) => typeof r.total === 'number'), 'angka tabel tetap terlihat');
+  const b = await as(await un(tl)); assert.ok(b.seen.includes(tl.name) && b.seen.includes(tm.name)); assert.ok(b.seen.every((n) => n === tl.name || (by[n].position === 'Team Member' && by[n].team === tl.team)), 'TL: TM di timnya saja');
+  const c = await as(await un(vp)); assert.ok(c.seen.includes(vp.name) && c.seen.includes(tm.name) && c.seen.includes(tl.name)); assert.ok(!c.seen.includes(vp2.name) && !c.seen.includes(pr.name)); assert.ok(c.seen.every((n) => n === vp.name || (['Team Member', 'Team Leader'].includes(by[n].position) && by[n].division === vp.division)), 'VP: TM dan TL di departemennya');
+  const d = await as(await un(pr)); assert.ok(d.seen.includes(vp.name) && d.seen.includes(vp2.name) && d.seen.includes(tm.name) && d.seen.includes(tl.name) && d.seen.includes(pr.name)); assert.equal(d.seen.length, d.rows.filter((r) => ['VP', 'TL', 'TM'].includes(r.posisi)).length + 1, 'President: TM, TL, VP, dan dirinya (President lain tidak)');
+  const y = await as((await DB.q1("SELECT username FROM users WHERE member_no='HDLRP2002'")).username); assert.equal(y.seen.length, y.rows.length, 'Yayasan: semua');
+  const ad = await as('admin', 'rahasia123'); assert.equal(ad.seen.length, ad.rows.length, 'admin: semua');
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
 });
