@@ -5,7 +5,7 @@ import { modal, toast, photoUrl, esc } from './core.js';
    kind = jenis laporan; photo = kolom foto bersama penerima manfaat (Food Drive Distribusi hanya punya photo_receive); judul = true bila judul "Apresiasi kepada:" harus dicetak di atas template lama. */
 const TEMPLATES = [
   { project: 'Bread Rescue x Holland Bakery', kind: 'rescue', photo: 'photo_group', img: '/img/story-bread-rescue.webp', judul: true, rp: { x: 557, y: 1346, size: 88, align: 'center', prefix: 'Rp', maxW: 900 }, names: { x: 80, w: 950 } },
-  { project: 'Fruit Drive x Sunpride', kind: 'distribusi', photo: 'photo_receive', img: '/img/story-fruit-drive.webp', judul: false, rp: { x: 384, y: 1343, size: 72, align: 'left', prefix: '', maxW: 640 }, names: { x: 103, w: 920 } },
+  { project: 'Fruit Drive x Sunpride', kind: 'distribusi', photo: 'photo_receive', img: '/img/story-fruit-drive.webp', judul: false, rp: { x: 557, y: 1346, size: 88, align: 'center', prefix: 'Rp', maxW: 900 }, names: { x: 103, w: 920 } },
 ];
 const templateOf = (a) => Array.isArray(a.projects) ? TEMPLATES.find((t) => a.kind === t.kind && !!a[t.photo] && a.projects.some((p) => p.project_name === t.project)) : undefined;
 export const storyEligible = (a) => !!templateOf(a);
