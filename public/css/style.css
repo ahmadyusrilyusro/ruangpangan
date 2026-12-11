@@ -1,6 +1,7 @@
 @font-face{font-family:Poppins;font-weight:400;font-style:normal;font-display:swap;src:url(/vendor/poppins-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Poppins;font-weight:500;font-style:normal;font-display:swap;src:url(/vendor/poppins-latin-500-normal.woff2) format("woff2")}
 @font-face{font-family:Poppins;font-weight:600;font-style:normal;font-display:swap;src:url(/vendor/poppins-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Anaktoria;font-weight:400;font-style:normal;font-display:swap;src:url(/vendor/anaktoria.woff2) format("woff2")}
 @font-face{font-family:Poppins;font-weight:700;font-style:normal;font-display:swap;src:url(/vendor/poppins-latin-700-normal.woff2) format("woff2")}
 :root{--primary:#2B6B5C;--primary-d:#1F5246;--primary-l:#E8F0ED;--secondary:#7FA37A;--secondary-l:#EDF3EC;--accent:#C9B76D;--accent-l:#F6F1DE;--bg:#F7F8F5;--card:#fff;--text:#26352F;--muted:#718078;--border:#E5E9E3;--error:#C65B52;--error-l:#FAECEA;--warn:#D69A42;--warn-l:#FBF2E1;--r:10px;--sw:252px}
 *{box-sizing:border-box}
