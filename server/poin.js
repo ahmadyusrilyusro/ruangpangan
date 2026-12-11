@@ -31,6 +31,8 @@ const PARAMS = [
   P('pct_p1', 'P', 'Persentase anggota kelompok tercepat', '%', 30, 'pct'), P('pct_p2', 'P', 'Persentase anggota kelompok tengah (sisanya kelompok terakhir)', '%', 40, 'pct'), P('tidak_konfirmasi', 'P', 'Tidak konfirmasi sampai aktivitas berlangsung', 'per aktivitas', -2),
   P('tepat_waktu', 'P', 'Presensi tepat waktu', 'per presensi', 3), P('terlambat', 'P', 'Presensi terlambat', 'per presensi', -2), P('tidak_presensi', 'P', 'Terlapor hadir tetapi tidak presensi', 'per kejadian', -5),
   P('sekret', 'P', 'Kunjungan ke sekret', 'per hari', 3), P('kas_lunas', 'P', 'Uang kas lunas pada kuartal berjalan', 'per kuartal', 5), P('kas_belum', 'P', 'Uang kas belum lunas pada kuartal berjalan', 'per kuartal', -5),
+  P('konten_script', 'A', 'Manajemen Konten: menyelesaikan tahap Script (PIC script)', 'per konten', 3), P('konten_design', 'A', 'Manajemen Konten: menyelesaikan tahap Design (PIC design)', 'per konten', 5), P('konten_upload', 'A', 'Manajemen Konten: menyelesaikan tahap Upload (PIC upload)', 'per konten', 3),
+  P('konten_terbit', 'A', 'Manajemen Konten: konten sampai Done (PIC utama)', 'per konten', 5), P('konten_telat', 'A', 'Manajemen Konten: tahap diselesaikan setelah tenggat (pengurang)', 'per tahap', -2),
   P('rapat_hadir', 'A', 'Hadir rapat (presensi kode)', 'per rapat', 3), P('rapat_tepat_waktu', 'P', 'Rapat: presensi tepat waktu (maks. 5 menit dari jam patokan)', 'per presensi', 3), P('rapat_terlambat', 'P', 'Rapat: presensi terlambat', 'per presensi', -2),
   P('frm_isi', 'C', 'Formulir Internal: mengisi formulir', 'per formulir', 3), P('frm_p1', 'P', 'Formulir Internal: kecepatan isi kelompok tercepat', 'per formulir', 3), P('frm_p2', 'P', 'Formulir Internal: kecepatan isi kelompok tengah', 'per formulir', 2), P('frm_p3', 'P', 'Formulir Internal: kecepatan isi kelompok terakhir', 'per formulir', 1),
   P('frm_tidak', 'P', 'Formulir Internal: tidak mengisi sampai ditutup', 'per formulir', -2), P('frm_c_tidak', 'C', 'Formulir Internal: tidak mengisi sampai ditutup (Collaborative)', 'per formulir', 0),
@@ -156,6 +158,14 @@ async function desired(Pm) {
     for (const fm of forms.values()) { if (fm.status !== 'Ditutup' && fm.deadline >= today) continue; const kuartal = KUARTAL_ID(fm.status === 'Ditutup' && fm.closed_at ? String(fm.closed_at).slice(0, 10) : fm.deadline);
       for (const m of fm.nos) if (!filled.has(`${fm.id}|${m}`)) { add({ kuartal, member_no: m, aspek: 'P', variabel: 'frm_tidak', sumber: 'formulir', ref: String(fm.id) }); if (Pm.frm_c_tidak) add({ kuartal, member_no: m, aspek: 'C', variabel: 'frm_c_tidak', sumber: 'formulir', ref: String(fm.id) }); } }
   } catch (_) { /* modul formulir belum ada */ }
+
+  try { /* Manajemen Konten (Poin A): tiap tahap yang diselesaikan PIC-nya, konten Done untuk PIC utama, dan pengurang bila lewat tenggat */
+    const j = (s) => { try { return JSON.parse(s); } catch { return {}; } };
+    for (const x of await q('SELECT id,pic,pic_utama,due,tgl_akhir,selesai FROM konten_item')) { const pic = j(x.pic), due = j(x.due);
+      for (const [st, d] of Object.entries(j(x.selesai))) { const n = st === 'done' ? x.pic_utama : pic[st]; const m = n && d ? no(n) : null; if (!m) continue; const kuartal = KUARTAL_ID(d), ref = `${x.id}:${st}`;
+        add({ kuartal, member_no: m, aspek: 'A', variabel: st === 'done' ? 'konten_terbit' : 'konten_' + st, sumber: 'konten', ref, name: n }); const dl = st === 'upload' ? x.tgl_akhir : due[st];
+        if (st !== 'done' && dl && d > dl) add({ kuartal, member_no: m, aspek: 'A', variabel: 'konten_telat', sumber: 'konten', ref, name: n }); } }
+  } catch (_) { /* modul konten belum ada */ }
 
   /* --- kecepatan konfirmasi (perspective P): dihitung setelah jam patokan aktivitas konfirmatif --- */
   const cut1 = Pm.pct_p1, cut2 = Pm.pct_p1 + Pm.pct_p2;

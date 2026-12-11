@@ -6,6 +6,7 @@ const { q, q1, run, tx, onInit, nextCode, nowStr, todayStr, audit } = require('.
 const { HttpError, bad, str, req: need, oneOf, dateOnly } = require('./logic');
 const AKSES = require('./akses');
 const FR = require('./foodrescue');
+const PO = require('./poin');
 
 const STAGES = ['plan', 'script', 'design', 'upload', 'done'];
 const BENTUK = ['video', 'non_video'];
@@ -29,13 +30,14 @@ onInit(() => tx(async () => {
   await run(`CREATE TABLE IF NOT EXISTS konten_config(id INTEGER PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL)`);
   await run(`CREATE TABLE IF NOT EXISTS konten_item(id SERIAL PRIMARY KEY, code TEXT UNIQUE NOT NULL, jenis_id TEXT NOT NULL, jenis_nama TEXT NOT NULL, title TEXT NOT NULL, bentuk TEXT NOT NULL, ukuran TEXT NOT NULL,
     platforms TEXT NOT NULL DEFAULT '[]', project_id INTEGER REFERENCES kg_activities(id) ON DELETE SET NULL, brief TEXT NOT NULL DEFAULT '', tgl_akhir TEXT NOT NULL, stages TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'plan',
-    pic_utama TEXT NOT NULL, pic TEXT NOT NULL DEFAULT '{}', due TEXT NOT NULL DEFAULT '{}', evid TEXT NOT NULL DEFAULT '{}', caption TEXT NOT NULL DEFAULT '', done_at TEXT, created_by INTEGER REFERENCES users(id), created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`);
+    pic_utama TEXT NOT NULL, pic TEXT NOT NULL DEFAULT '{}', due TEXT NOT NULL DEFAULT '{}', evid TEXT NOT NULL DEFAULT '{}', selesai TEXT NOT NULL DEFAULT '{}', caption TEXT NOT NULL DEFAULT '', done_at TEXT, created_by INTEGER REFERENCES users(id), created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`);
+  await run("ALTER TABLE konten_item ADD COLUMN IF NOT EXISTS selesai TEXT NOT NULL DEFAULT '{}'"); // tanggal tiap tahap diselesaikan (dasar Poin A)
   await run('CREATE INDEX IF NOT EXISTS ix_konten_item ON konten_item(status, tgl_akhir)');
   await run('INSERT OR IGNORE INTO konten_config(id,data,updated_at) VALUES(1,?,?)', JSON.stringify(DEFAULT), nowStr());
 }));
 
 const js = (s, d) => { try { return JSON.parse(s || ''); } catch { return d; } };
-const parse = (x) => ({ ...x, platforms: js(x.platforms, []), stages: js(x.stages, []), pic: js(x.pic, {}), due: js(x.due, {}), evid: js(x.evid, {}) });
+const parse = (x) => ({ ...x, platforms: js(x.platforms, []), stages: js(x.stages, []), pic: js(x.pic, {}), due: js(x.due, {}), evid: js(x.evid, {}), selesai: js(x.selesai, {}) });
 const config = async () => ({ ...DEFAULT, ...js((await q1('SELECT data FROM konten_config WHERE id=1'))?.data, {}) });
 const addDays = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const url = (v, label) => { let u = str(v, 1000); if (u && !/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) u = 'https://' + u.replace(/^\/+/, ''); if (!/^https?:\/\/[^\s\/]+\.[^\s\/]+(\S*)$/i.test(u)) throw bad(`${label} tidak valid. Tempel tautan yang bisa dibuka, mis. docs.google.com/…`); return u; }; // awalan https:// ditambahkan otomatis bila tidak ada
@@ -128,17 +130,17 @@ module.exports = function kontenRouter({ WRITE, ADMIN, idem }) {
     await tx(async () => {
       const x = await load(req.params.id); if (!planner && !(await mine(req.user, x))) throw new HttpError(403, 'Hanya PIC kartu ini atau perencana yang dapat menggesernya');
       const ke = oneOf(str(req.body?.ke), x.stages, 'Tahap tujuan'); const from = x.stages.indexOf(x.status), to = x.stages.indexOf(ke); if (to === from) throw bad('Kartu sudah berada di tahap itu');
-      const evid = { ...x.evid }; let done_at = x.done_at;
+      const evid = { ...x.evid }; const selesai = { ...x.selesai }; let done_at = x.done_at;
       if (to > from) {
         if (to !== from + 1) throw bad('Kartu hanya dapat maju satu tahap yang dipakai');
         const need1 = ke === 'design' && !x.stages.includes('script') ? null : BUKTI[ke]; const key = need1?.[0];
         if (need1) { const u = str(req.body?.url) ? url(req.body.url, need1[1]) : evid[key]?.url; if (!u) throw bad(`${need1[1]} wajib diisi sebelum kartu digeser`); evid[key] = { url: u, by: req.user.name, at: nowStr() }; }
-        if (ke === 'done') done_at = nowStr();
-      } else { if (!planner) throw new HttpError(403, 'Hanya perencana yang dapat menggeser kartu mundur'); done_at = null; }
-      await run('UPDATE konten_item SET status=?, evid=?, done_at=?, updated_at=? WHERE id=?', ke, JSON.stringify(evid), done_at, nowStr(), x.id); await audit(req.user, 'PINDAH', 'manajemen konten', x.id, `${x.status} → ${ke}`, req.ip);
+        if (x.status !== 'plan') selesai[x.status] = todayStr(); if (ke === 'done') { done_at = nowStr(); selesai.done = todayStr(); }
+      } else { if (!planner) throw new HttpError(403, 'Hanya perencana yang dapat menggeser kartu mundur'); done_at = null; for (const k of Object.keys(selesai)) if (x.stages.indexOf(k) >= to) delete selesai[k]; }
+      await run('UPDATE konten_item SET status=?, evid=?, selesai=?, done_at=?, updated_at=? WHERE id=?', ke, JSON.stringify(evid), JSON.stringify(selesai), done_at, nowStr(), x.id); await audit(req.user, 'PINDAH', 'manajemen konten', x.id, `${x.status} → ${ke}`, req.ip);
       out = await view(await load(x.id), req.user, planner);
     });
-    res.json(out);
+    await PO.sync(true).catch(() => {}); res.json(out);
   });
   r.post('/konten/items/:id/caption', WRITE, async (req, res) => {
     const x = await load(req.params.id); const planner = await isPlanner(req.user); if (!planner && !(await mine(req.user, x))) throw new HttpError(403, 'Hanya PIC kartu ini atau perencana yang dapat membuat caption');
@@ -155,3 +157,13 @@ module.exports = function kontenRouter({ WRITE, ADMIN, idem }) {
   return r;
 };
 module.exports.stagesOf = stagesOf;
+/* pengingat lonceng: tahap yang sedang menjadi tanggung jawab pengguna (PIC tahap) dan tenggatnya hari ini, besok, atau sudah lewat */
+module.exports.reminders = async (user) => {
+  const al = await FR.aliases(user); const today = todayStr(), besok = addDays(today, 1); const out = [];
+  for (const x of (await q("SELECT * FROM konten_item WHERE status<>'done' ORDER BY tgl_akhir,id")).map(parse)) {
+    const st = x.status === 'plan' ? x.stages[1] : x.status; if (!['script', 'design', 'upload'].includes(st) || !al.has(x.pic[st])) continue;
+    const d = x.due[st] || (st === 'upload' ? x.tgl_akhir : null); if (!d || d > besok) continue; const nm = st[0].toUpperCase() + st.slice(1);
+    out.push({ id: x.id, project_name: x.title, agenda_date: d, role: `PIC ${nm}`, label: d < today ? `Terlambat (${nm})` : d === today ? `Tenggat ${nm} hari ini` : `Tenggat ${nm} besok`, link: '#/konten' });
+  }
+  return out;
+};
