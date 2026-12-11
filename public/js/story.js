@@ -13,8 +13,8 @@ export const storyEligible = (a) => !!templateOf(a);
 const dot = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const dec = (n) => { const [x, y] = String(Math.round(n * 100) / 100).split('.'); return dot(x) + (y ? ',' + y : ''); };
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'], BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-const tgl = (v) => { const d = new Date(v + 'T00:00:00Z'); return `${HARI[d.getUTCDay()]}, ${d.getUTCDate()} ${BLN[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
-const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Gagal memuat gambar template atau foto')); i.src = src; });
+export const tgl = (v) => { const d = new Date(v + 'T00:00:00Z'); return `${HARI[d.getUTCDay()]}, ${d.getUTCDate()} ${BLN[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+export const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Gagal memuat gambar template atau foto')); i.src = src; });
 
 export async function makeStory(a, { photoSrc } = {}) {
   const tp = templateOf(a); if (!tp) throw new Error('Laporan ini tidak punya template story');

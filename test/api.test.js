@@ -1540,3 +1540,9 @@ test('Formulir Internal: buat, isi, tenggat, hasil terbatas, poin', async () => 
   assert.equal((await call('POST', `/api/formulir/${c2.body.id}/isi`, { answers: { q1: 'x' } })).status, 400, 'sudah ditutup');
   assert.equal((await call('DELETE', `/api/formulir/${id}`)).status, 200); await call('DELETE', `/api/formulir/${c2.body.id}`);
 });
+
+test('kartu ucapan ulang tahun: menu otorisasi tersedia, anggota tidak dikenal 404', async () => {
+  const ak = (await call('GET', '/api/akses')).body; assert.ok(ak.menus.some((m) => m.id === 'ucapan_ultah'));
+  assert.equal((await call('GET', '/api/ultah/kartu/999999')).status, 404);
+  assert.equal((await call('GET', '/api/ultah/kartu/abc')).status, 404);
+});
