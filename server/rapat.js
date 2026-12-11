@@ -153,3 +153,4 @@ module.exports = function rapatRouter({ ADMIN, idem }) {
   return r;
 };
 module.exports.LATE_MIN = LATE_MIN;
+module.exports.pesertaOf = pesertaOf; module.exports.SCOPES = SCOPES; module.exports.teams = teams; module.exports.depts = depts;

@@ -1508,3 +1508,27 @@ test('Papan IMPACTS: akses rincian menurut peran (sendiri, TL, VP, President, Ya
   const ad = await as('admin', 'rahasia123'); assert.equal(ad.seen.length, ad.rows.length, 'admin: semua');
   cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
 });
+
+test('Formulir Internal: buat, isi, tenggat, hasil terbatas, poin', async () => {
+  const DB = require('../server/db'); const PO = require('../server/poin');
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' }); const adminC = cookie;
+  const cfg = (await call('GET', '/api/formulir/config')).body; assert.ok(cfg.people.includes('Devi Permatasari')); assert.equal(cfg.can_add, true);
+  const qs = [{ type: 'paragraph', label: 'Apa ekspektasi Anda?', required: true }, { type: 'single', label: 'Hadir?', options: ['Ya', 'Tidak'], required: false }, { type: 'scale', label: 'Semangat', required: false }];
+  const body = { scopes: ['adhoc'], adhoc: ['Devi Permatasari'], title: 'Ekspektasi Catalyst', deadline: DB.todayStr(), viewers: [], questions: qs };
+  assert.equal((await call('POST', '/api/formulir', { ...body, questions: [] })).status, 400); assert.equal((await call('POST', '/api/formulir', { ...body, questions: [{ type: 'single', label: 'x', options: ['a'] }] })).status, 400); assert.equal((await call('POST', '/api/formulir', { ...body, deadline: '2020-01-01' })).status, 400);
+  const c = await call('POST', '/api/formulir', body); assert.equal(c.status, 201); const id = c.body.id; assert.equal(c.body.can_results, true);
+  const other = await DB.q1("SELECT u.username FROM users u JOIN org_members o ON o.member_no=u.member_no WHERE u.role<>'admin' AND u.role<>'alumni' AND u.username<>'devipermatasari' AND o.org='Ruang Pangan' AND o.period LIKE 'Aksanara%' AND o.status='Aktif' LIMIT 1");
+  await call('POST', '/api/auth/login', { username: other.username, password: 'bertumbuh' }); assert.equal((await call('GET', `/api/formulir/${id}`)).status, 403, 'bukan responden'); assert.equal((await call('GET', '/api/formulir?status=open')).body.rows.some((x) => x.id === id), false);
+  assert.equal((await call('POST', '/api/formulir', body)).status, 403, 'belum diberi otorisasi menambah');
+  await call('POST', '/api/auth/login', { username: 'devipermatasari', password: 'bertumbuh' }); const v = (await call('GET', `/api/formulir/${id}`)).body; assert.equal(v.can_fill, true); assert.equal(v.can_results, false); assert.equal((await call('GET', `/api/formulir/${id}/hasil`)).status, 403);
+  assert.equal((await call('POST', `/api/formulir/${id}/isi`, { answers: {} })).status, 400, 'wajib diisi'); assert.equal((await call('POST', `/api/formulir/${id}/isi`, { answers: { q1: 'x', q2: 'Mungkin' } })).status, 400, 'opsi tidak valid'); assert.equal((await call('POST', `/api/formulir/${id}/isi`, { answers: { q1: 'x', q3: 9 } })).status, 400, 'skala');
+  assert.equal((await call('POST', `/api/formulir/${id}/isi`, { answers: { q1: 'Belajar banyak', q2: 'Ya', q3: 5 } })).status, 201); assert.equal((await call('POST', `/api/formulir/${id}/isi`, { answers: { q1: 'lagi' } })).status, 400, 'sekali saja');
+  cookie = adminC; const h = (await call('GET', `/api/formulir/${id}/hasil`)).body; assert.equal(h.fills.length, 1); assert.equal(h.fills[0].answers.q1, 'Belajar banyak'); assert.equal(h.belum.length, 0);
+  assert.equal(((await call('GET', '/api/agenda/calendar?month=' + DB.todayStr().slice(0, 7))).body.items || []).some((x) => x.kind === 'Batas Pengisian Formulir' && x.type === 'routine'), true, 'tampil di kalender');
+  await PO.sync(true); const rows = await DB.q("SELECT variabel,aspek FROM impacts_poin WHERE sumber='formulir' AND ref=?", String(id)); assert.ok(rows.some((x) => x.variabel === 'frm_isi' && x.aspek === 'C')); assert.ok(rows.some((x) => /^frm_p[123]$/.test(x.variabel) && x.aspek === 'P'));
+  // tenggat lewat tanpa mengisi: pengurang P
+  const c2 = await call('POST', '/api/formulir', { ...body, title: 'Lewat', adhoc: ['Devi Permatasari'] }); await DB.run("UPDATE frm_forms SET deadline='2026-12-01' WHERE id=?", c2.body.id); await PO.sync(true);
+  assert.ok((await DB.q("SELECT 1 x FROM impacts_poin WHERE sumber='formulir' AND ref=? AND variabel='frm_tidak'", String(c2.body.id))).length >= 1, 'tidak mengisi = pengurang');
+  assert.equal((await call('POST', `/api/formulir/${c2.body.id}/isi`, { answers: { q1: 'x' } })).status, 400, 'sudah ditutup');
+  assert.equal((await call('DELETE', `/api/formulir/${id}`)).status, 200); await call('DELETE', `/api/formulir/${c2.body.id}`);
+});

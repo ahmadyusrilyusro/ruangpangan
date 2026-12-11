@@ -8,7 +8,7 @@ const SECTIONS = [
     { group: 'Partnership', icon: 'handshake', items: [['mitra', 'Direktori Mitra', 'briefcase'], ['tetamu', 'Tetamu', 'megaphone'], ['kemitraan', 'Kemitraan', 'users'], ['pendanaan', 'Pendanaan', 'coins']] }] },
   { title: 'Bertumbuh', items: [
     { group: 'Event', icon: 'calendar', items: [['event_internal', 'Ruang Pangan Event', 'calendar'], ['event_memori', 'Memori dan Perayaan', 'heart']] },
-    { group: 'Routine', icon: 'newspaper', items: [['rapat', 'Rapat dan Diskusi', 'users'], ['konten', 'Manajemen Konten', 'file']] },
+    { group: 'Routine', icon: 'newspaper', items: [['rapat', 'Rapat dan Diskusi', 'users'], ['formulir', 'Formulir Internal', 'file'], ['konten', 'Manajemen Konten', 'file']] },
     { group: 'Personalia', icon: 'briefcase', items: [['keanggotaan', 'Direktori Keanggotaan', 'sitemap'], ['dokumen', 'Direktori Dokumen dan Aset', 'file'], ['kebendaharaan', 'Direktori Kebendaharaan', 'wallet']] }] },
 ];
 const HIDDEN = [['agenda', 'Agenda', 'calendar'], ['profile', 'Profil', 'user'],  ['settings', 'Pengaturan', 'sliders', 'admin']]; // dibuka dari menu pengguna (kanan atas), tidak ada di sidebar
@@ -23,7 +23,7 @@ const dir = (key, sub) => () => import('./directory.js').then((m) => ({ default:
 const comp = (k) => () => import('./composite.js').then((m) => ({ default: m[k] }));
 const PAGES = { home: () => import('./home.js'), foodrescue: comp('foodrescue'), fooddrive: comp('fooddrive'), sustainability: comp('sustainability'),
   mitra: comp('mitra'), tetamu: comp('tetamu'), kemitraan: comp('kemitraan'), pendanaan: comp('pendanaan'), event_internal: comp('event_internal'), event_memori: comp('event_memori'),
-  keanggotaan: comp('keanggotaan'), rapat: comp('rapat'), dokumen: comp('dokumen'), kebendaharaan: comp('kebendaharaan'), konten: comp('konten'), agenda: comp('agenda'),
+  keanggotaan: comp('keanggotaan'), rapat: comp('rapat'), formulir: comp('formulir'), dokumen: comp('dokumen'), kebendaharaan: comp('kebendaharaan'), konten: comp('konten'), agenda: comp('agenda'),
   profile: () => import('./profile.js'), settings: () => import('./settings.js'),
   impacts: comp('impacts') }; // Peringkat dikunci sementara (maintenance; halaman asli: ./impacts.js); Penilaian Innovative aktif
 const app = document.getElementById('app');

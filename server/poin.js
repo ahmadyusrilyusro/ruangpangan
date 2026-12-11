@@ -32,6 +32,8 @@ const PARAMS = [
   P('tepat_waktu', 'P', 'Presensi tepat waktu', 'per presensi', 3), P('terlambat', 'P', 'Presensi terlambat', 'per presensi', -2), P('tidak_presensi', 'P', 'Terlapor hadir tetapi tidak presensi', 'per kejadian', -5),
   P('sekret', 'P', 'Kunjungan ke sekret', 'per hari', 3), P('kas_lunas', 'P', 'Uang kas lunas pada kuartal berjalan', 'per kuartal', 5), P('kas_belum', 'P', 'Uang kas belum lunas pada kuartal berjalan', 'per kuartal', -5),
   P('rapat_hadir', 'A', 'Hadir rapat (presensi kode)', 'per rapat', 3), P('rapat_tepat_waktu', 'P', 'Rapat: presensi tepat waktu (maks. 5 menit dari jam patokan)', 'per presensi', 3), P('rapat_terlambat', 'P', 'Rapat: presensi terlambat', 'per presensi', -2),
+  P('frm_isi', 'C', 'Formulir Internal: mengisi formulir', 'per formulir', 3), P('frm_p1', 'P', 'Formulir Internal: kecepatan isi kelompok tercepat', 'per formulir', 3), P('frm_p2', 'P', 'Formulir Internal: kecepatan isi kelompok tengah', 'per formulir', 2), P('frm_p3', 'P', 'Formulir Internal: kecepatan isi kelompok terakhir', 'per formulir', 1),
+  P('frm_tidak', 'P', 'Formulir Internal: tidak mengisi sampai ditutup', 'per formulir', -2), P('frm_c_tidak', 'C', 'Formulir Internal: tidak mengisi sampai ditutup (Collaborative)', 'per formulir', 0),
   P('rapat_notula_telat', 'C', 'Pemimpin rapat dan notulis: notula tidak diisi pada hari pelaksanaan (diisi susulan atau tidak diisi)', 'per rapat', -3),
   P('rapat_peran', 'T', 'Pemimpin rapat dan notulis (rapat selesai dengan notula)', 'per rapat', 3),
   P('innovative_default', 'I', 'Nilai bawaan per variabel bila belum dinilai', 'per variabel (5 variabel)', 3),
@@ -146,6 +148,14 @@ async function desired(Pm) {
     for (const a of await q("SELECT id,deadline,status,closed_at FROM akd_activities WHERE bentuk='Pemenuhan Responden'")) { if (a.status !== 'Ditutup' && a.deadline >= today) continue; const kuartal = KUARTAL_ID(a.status === 'Ditutup' && a.closed_at ? String(a.closed_at).slice(0, 10) : a.deadline);
       for (const m of aksanara) if (!filled.has(`${a.id}|${m.member_no}`)) { add({ kuartal, member_no: m.member_no, aspek: 'P', variabel: 'akademik_tidak', sumber: 'akademik', ref: String(a.id), name: m.name }); if (Pm.akademik_c_tidak) add({ kuartal, member_no: m.member_no, aspek: 'C', variabel: 'akademik_c_tidak', sumber: 'akademik', ref: String(a.id), name: m.name }); } }
   } catch (_) { /* modul akademik belum ada */ }
+  try { /* Formulir Internal: mengisi (C), kecepatan (P; ambang menurut jumlah responden dan persentase survei akademik), tidak mengisi sampai ditutup (P, C) */
+    const rank = new Map(); const fills = await q('SELECT form_id,member_no,created_at FROM frm_fills ORDER BY created_at,id'); const filled = new Set(fills.filter((f) => f.member_no).map((f) => `${f.form_id}|${f.member_no}`));
+    const forms = new Map(); for (const f of await q('SELECT * FROM frm_forms')) { const j = (s) => { try { return JSON.parse(s); } catch { return []; } }; const o = { ...f, scopes: j(f.scopes), depts: j(f.depts), teams: j(f.teams), adhoc: j(f.adhoc) }; o.nos = [...new Set([...await require('./formulir').target(o)].map(no).filter(Boolean))]; forms.set(f.id, o); }
+    for (const f of fills) { const fm = forms.get(f.form_id); if (!f.member_no || !fm) continue; const r = rank.get(f.form_id) || 0; rank.set(f.form_id, r + 1); const N = Math.max(fm.nos.length, 1), t1 = Math.round((N * Pm.akademik_pct1) / 100), t2 = Math.round((N * (Pm.akademik_pct1 + Pm.akademik_pct2)) / 100); const kuartal = KUARTAL_ID(String(f.created_at).slice(0, 10)), ref = String(f.form_id);
+      add({ kuartal, member_no: f.member_no, aspek: 'C', variabel: 'frm_isi', sumber: 'formulir', ref }); add({ kuartal, member_no: f.member_no, aspek: 'P', variabel: r < t1 ? 'frm_p1' : r < t2 ? 'frm_p2' : 'frm_p3', sumber: 'formulir', ref }); }
+    for (const fm of forms.values()) { if (fm.status !== 'Ditutup' && fm.deadline >= today) continue; const kuartal = KUARTAL_ID(fm.status === 'Ditutup' && fm.closed_at ? String(fm.closed_at).slice(0, 10) : fm.deadline);
+      for (const m of fm.nos) if (!filled.has(`${fm.id}|${m}`)) { add({ kuartal, member_no: m, aspek: 'P', variabel: 'frm_tidak', sumber: 'formulir', ref: String(fm.id) }); if (Pm.frm_c_tidak) add({ kuartal, member_no: m, aspek: 'C', variabel: 'frm_c_tidak', sumber: 'formulir', ref: String(fm.id) }); } }
+  } catch (_) { /* modul formulir belum ada */ }
 
   /* --- kecepatan konfirmasi (perspective P): dihitung setelah jam patokan aktivitas konfirmatif --- */
   const cut1 = Pm.pct_p1, cut2 = Pm.pct_p1 + Pm.pct_p2;

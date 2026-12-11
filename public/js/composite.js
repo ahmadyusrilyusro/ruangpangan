@@ -33,6 +33,8 @@ export const kebendaharaan = composite({ base: 'kebendaharaan', title: 'Direktor
   tabs: [{ id: 'mutasi', label: 'Mutasi', load: later('Mutasi', 'Catatan mutasi keuangan.') }, { id: 'kas', label: 'Uang Kas', load: () => import('./kas.js') }] });
 export const rapat = composite({ base: 'rapat', title: 'Rapat dan Diskusi', sub: 'Rencanakan rapat, presensi dengan kode 6 digit, dan tulis notula di hari yang sama.',
   tabs: [{ id: 'rapat', label: 'Rapat dan Diskusi', load: () => import('./rapat.js') }, { id: 'riwayat', label: 'Riwayat', load: () => import('./rapat.js').then((m) => ({ default: m.riwayat })) }] });
+export const formulir = composite({ base: 'formulir', title: 'Formulir Internal', sub: 'Formulir pengganti Google Form untuk anggota Ruang Pangan: isi sebelum tenggat, dapat poin Collaborative dan kecepatan.',
+  tabs: [{ id: 'formulir', label: 'Formulir', load: () => import('./formulir.js') }, { id: 'riwayat', label: 'Riwayat', load: () => import('./formulir.js').then((m) => ({ default: m.riwayat })) }] });
 export const konten = soon('Manajemen Konten', 'Perencanaan, produksi, dan arsip konten publikasi dan dokumentasi Ruang Pangan.');
 /* Agenda: project, event, dan jadwal kegiatan. Tidak ada di sidebar; dibuka dari Homepage. */
 export const agenda = composite({ base: 'agenda', title: 'Agenda', sub: 'Project, event, dan jadwal kegiatan Ruang Pangan.',
