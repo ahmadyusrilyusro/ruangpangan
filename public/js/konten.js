@@ -11,6 +11,7 @@ const LOGO = {
   linkedin: svg('<rect x="3" y="3" width="18" height="18" rx="3.5" fill="#0a66c2"/><path d="M8 10.5V16M8 7.6v.1M11.6 16v-5.5m0 2.3c0-1.4 1-2.4 2.3-2.4s2.1 1 2.1 2.4V16" stroke="#fff" stroke-width="1.8" fill="none"/>'),
 };
 const logos = (ps, cfg) => ps.map((p) => `<span title="${esc(cfg.platforms.find((x) => x.id === p)?.nama || p)}">${LOGO[p] || ''}</span>`).join('');
+const ordP = (a) => [...a].sort((x, y) => (x.id === 'youtube') - (y.id === 'youtube'));
 const S = { cfg: null, items: [], pics: [], projects: [], planner: false, admin: false, arsip: false, mon: jakartaNow().date.slice(0, 7), f: { q: '', pic: '', jenis: '', platform: '' } };
 const today = () => jakartaNow().date;
 const dueOf = (x) => { const s = x.status === 'plan' ? x.stages[1] : x.status; return s && s !== 'done' ? { st: s, d: x.due[s] || (s === 'upload' ? x.tgl_akhir : null) } : { st: null, d: null }; };
@@ -25,7 +26,7 @@ const visible = () => S.items.filter((x) => (!S.f.q || x.title.toLowerCase().inc
 function toolbar() {
   const o = (list, v, ph) => `<option value="">${ph}</option>` + list.map(([a, b]) => `<option value="${esc(a)}" ${a === v ? 'selected' : ''}>${esc(b)}</option>`).join('');
   return `<div class="kt-bar"><input class="in" id="kq" placeholder="Cari judul konten" value="${esc(S.f.q)}"><select class="in" id="kpic">${o(S.pics.map((p) => [p, p]), S.f.pic, 'PIC: semua')}</select>
-    <select class="in" id="kj">${o(S.cfg.jenis.map((j) => [j.id, j.nama]), S.f.jenis, 'Jenis: semua')}</select><select class="in" id="kpl">${o(S.cfg.platforms.map((p) => [p.id, p.nama]), S.f.platform, 'Platform: semua')}</select>
+    <select class="in" id="kj">${o(S.cfg.jenis.map((j) => [j.id, j.nama]), S.f.jenis, 'Jenis: semua')}</select><select class="in" id="kpl">${o(ordP(S.cfg.platforms).map((p) => [p.id, p.nama]), S.f.platform, 'Platform: semua')}</select>
     <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="karsip" ${S.arsip ? 'checked' : ''}> Tampilkan arsip</label>
     <span style="flex:1"></span>${S.planner ? `<button class="btn" id="kadd">${icon('plus')} Rencana konten</button>` : ''}</div>`;
 }
@@ -112,28 +113,26 @@ function formKonten(x, redraw) {
     ${field('Judul konten', `<input class="in" id="kt" maxlength="150" value="${esc(cur.title || '')}">`, { req: 1 })}
     ${field('Bentuk', `<div class="kt-opt">${[['video', 'Video'], ['non_video', 'Non video']].map(([v, l]) => `<label><input type="radio" name="kb" value="${v}" ${cur.bentuk === v ? 'checked' : ''}> ${l}</label>`).join('')}</div>`, { req: 1 })}
     ${field('Ukuran', `<div class="kt-opt">${cfg.ukuran.filter((u) => u.aktif || u.id === cur.ukuran).map((u) => `<label><input type="radio" name="ku" value="${esc(u.id)}" ${cur.ukuran === u.id ? 'checked' : ''}> ${esc(u.nama)}</label>`).join('')}</div>`, { req: 1 })}
-    <div class="full" id="kplw">${field('Platform upload', `<div class="kt-opt">${cfg.platforms.filter((p) => p.aktif || cur.platforms.includes(p.id)).map((p) => `<label><input type="checkbox" name="kp" value="${p.id}" ${cur.platforms.includes(p.id) ? 'checked' : ''}> ${LOGO[p.id] || ''} ${esc(p.nama)}</label>`).join('')}</div>`, { req: 1 })}</div>
+    <div class="full" id="kplw">${field('Platform upload', `<div class="kt-opt">${ordP(cfg.platforms).filter((p) => p.aktif || cur.platforms.includes(p.id)).map((p) => `<label><input type="checkbox" name="kp" value="${p.id}" ${cur.platforms.includes(p.id) ? 'checked' : ''}> ${LOGO[p.id] || ''} ${esc(p.nama)}</label>`).join('')}</div>`, { req: 1 })}</div>
     <div class="full" id="kprw"></div>
     <div id="ksw"><label class="kt-opt"><input type="checkbox" id="kns" ${cur.stages.includes('script') ? 'checked' : ''}> Perlu script</label></div>
-    ${field('<span id="kdl">Tanggal upload</span>'.replace(/<[^>]+>/g, ''), `<input class="in" type="date" id="kd" value="${esc(cur.tgl_akhir)}">`, { req: 1 })}
-    <div class="full" id="kst"></div>
     ${field('PIC utama', pickPic('kpu', cur.pic_utama), { req: 1, hint: 'Bawaan: PIC script (atau PIC design bila tanpa script).' })}
-    ${field('Arahan/brief', `<textarea class="in" id="kbr" rows="3" maxlength="3000">${esc(cur.brief || '')}</textarea>`, { cls: 'full' })}</div>`,
+    ${field('Arahan/brief', `<textarea class="in" id="kbr" rows="3" maxlength="3000">${esc(cur.brief || '')}</textarea>`, { cls: 'full' })}<div class="full kt-tahap" id="kst"></div></div>`,
     { size: 'wide', footer: `<button class="btn ghost" data-close>Batal</button><button class="btn" id="ksv">${x ? 'Simpan perubahan' : 'Simpan ke Plan'}</button>` });
   const $ = (s) => m.el.querySelector(s); const J = () => cfg.jenis.find((j) => j.id === $('#kjn').value); let touched = {};
   const paint = () => { const j = J(); const ns = j.script === 'wajib' || (j.script === 'pilihan' && $('#kns').checked);
     $('#kplw').hidden = !j.upload; $('#ksw').hidden = j.script !== 'pilihan';
     $('#kprw').innerHTML = j.project === 'none' ? '' : field(`Project terkait${j.project === 'wajib' ? '' : ' (opsional)'}`, `<select class="in" id="kpr"><option value="">${j.project === 'wajib' ? 'Pilih kartu project' : 'Tidak ada'}</option>${S.projects.map((p) => `<option value="${p.id}" ${cur.project_id === p.id ? 'selected' : ''}>${esc(p.title)} (${esc(p.act_date)})</option>`).join('')}</select>`, { req: j.project === 'wajib', hint: j.project === 'wajib' ? 'Buat kartu project lebih dulu di menu kegiatan terkait.' : '' });
-    const t = $('#kd').value; const rows = [...(ns ? ['script'] : []), 'design', ...(j.upload ? ['upload'] : [])];
-    $('#kst').innerHTML = `<div class="kt-sg"><b>Tahap</b><b>PIC tahap</b><b>Tenggat</b>${rows.map((s) => `<span>${STG[s]}</span>${pickPic('kp_' + s, cur.pic[s])}${s === 'upload' ? `<span class="small muted">${esc(t)}</span>` : `<input class="in" type="date" id="kdu_${s}" value="${esc(touched[s] ?? cur.due[s] ?? (t ? addDays(t, -(s === 'script' ? j.off_script : j.off_design)) : ''))}">`}`).join('')}</div><div class="small muted">Done tanpa PIC sendiri: kartu masuk Done saat ${j.upload ? 'tautan postingan' : 'tautan berkas'} diisi.</div>`;
-    const lab = [...m.el.querySelectorAll('label.f')].find((l) => /^Tanggal (upload|selesai)/.test(l.textContent)); if (lab) lab.firstChild.textContent = j.upload ? 'Tanggal upload' : 'Tanggal selesai';
-    m.el.querySelectorAll('[id^=kdu_]').forEach((n) => { n.onchange = () => { touched[n.id.slice(4)] = n.value; }; });
+    const rows = [...(ns ? ['script'] : []), 'design', ...(j.upload ? ['upload'] : [])]; const last = j.upload ? 'upload' : 'design'; const base = touched[last] ?? cur.due[last] ?? cur.tgl_akhir;
+    const off = (o) => addDays(base, -(o === 'script' ? j.off_script : j.off_design)); const dv = (s) => touched[s] ?? cur.due[s] ?? (s === last ? base : off(s));
+    $('#kst').innerHTML = `<div class="kt-sg"><b>Tahap</b><b>PIC tahap</b><b>Tenggat</b>${rows.map((s) => `<span>${STG[s]}</span>${pickPic('kp_' + s, cur.pic[s])}<input class="in" type="date" id="kdu_${s}" value="${esc(dv(s))}">`).join('')}</div><div class="small">Tenggat Script dan Design terisi otomatis dari tenggat ${j.upload ? 'Upload' : 'Design'} dan bisa diubah. Done tanpa PIC sendiri: kartu masuk Done saat ${j.upload ? 'tautan postingan' : 'tautan berkas'} diisi.</div>`;
+    m.el.querySelectorAll('[id^=kdu_]').forEach((n) => { n.onchange = () => { const s = n.id.slice(4); touched[s] = n.value; if (s === last) for (const o of rows) if (o !== last && touched[o] == null) m.el.querySelector('#kdu_' + o).value = addDays(n.value, -(o === 'script' ? j.off_script : j.off_design)); }; });
     m.el.querySelectorAll('[id^=kp_]').forEach((n) => { n.onchange = () => { if (!$('#kpu').value || $('#kpu').dataset.auto) { const p = $('#kp_script')?.value || $('#kp_design')?.value; $('#kpu').value = p || ''; $('#kpu').dataset.auto = 1; } }; }); };
-  $('#kjn').onchange = () => { touched = {}; paint(); }; $('#kns').onchange = paint; $('#kd').onchange = () => { touched = {}; paint(); }; paint();
+  $('#kjn').onchange = () => { touched = {}; paint(); }; $('#kns').onchange = paint; paint();
   $('#ksv').onclick = (e) => busy(e.currentTarget, async () => {
     const j = J(); const er = $('#ke'); er.hidden = true; const g = (n) => [...m.el.querySelectorAll(`[name=${n}]:checked`)].map((i) => i.value); const pic = {}, due = {};
     for (const s of ['script', 'design', 'upload']) if ($('#kp_' + s)) { pic[s] = $('#kp_' + s).value; if ($('#kdu_' + s)) due[s] = $('#kdu_' + s).value; }
-    const body = { jenis_id: j.id, title: $('#kt').value, bentuk: g('kb')[0], ukuran: g('ku')[0], platforms: j.upload ? g('kp') : [], project_id: $('#kpr')?.value || null, need_script: !!$('#kp_script'), tgl_akhir: $('#kd').value, pic, due, pic_utama: $('#kpu').value, brief: $('#kbr').value };
+    const body = { jenis_id: j.id, title: $('#kt').value, bentuk: g('kb')[0], ukuran: g('ku')[0], platforms: j.upload ? g('kp') : [], project_id: $('#kpr')?.value || null, need_script: !!$('#kp_script'), pic, due, pic_utama: $('#kpu').value, brief: $('#kbr').value };
     try { await api(x ? '/konten/items/' + x.id : '/konten/items', { method: x ? 'PUT' : 'POST', body, key }); m.close(); toast('Rencana konten tersimpan'); await load(); redraw(); } catch (z) { er.hidden = false; er.textContent = z.message; }
   });
 }
@@ -148,7 +147,7 @@ export async function adminPanel(el) {
       <label>Project <select class="in" data-f="project">${sel([['none', 'Tidak dipakai'], ['opsional', 'Opsional'], ['wajib', 'Wajib']], j.project)}</select></label>
       <label>Script H- <input class="in" type="number" min="0" max="60" data-f="off_script" value="${j.off_script}" style="width:70px"></label><label>Design H- <input class="in" type="number" min="0" max="60" data-f="off_design" value="${j.off_design}" style="width:70px"></label></div>
       <textarea class="in" data-f="caption" rows="2" placeholder="Templat caption: {judul}, {platform}, {project}">${esc(j.caption)}</textarea></div>`).join('')}<button class="btn ghost" id="kaj">${icon('plus')} Tambah jenis</button>
-    <h4>Platform upload</h4><div class="kt-opt">${P.map((p, i) => `<label><input type="checkbox" data-p="${i}" ${p.aktif ? 'checked' : ''}> ${LOGO[p.id] || ''} ${esc(p.nama)}</label>`).join('')}</div>
+    <h4>Platform upload</h4><div class="kt-opt">${P.map((p, i) => [p, i]).sort(([x], [y]) => (x.id === 'youtube') - (y.id === 'youtube')).map(([p, i]) => `<label><input type="checkbox" data-p="${i}" ${p.aktif ? 'checked' : ''}> ${LOGO[p.id] || ''} ${esc(p.nama)}</label>`).join('')}</div>
     <h4>Ukuran</h4><div class="kt-opt">${U.map((u, i) => `<label><input type="checkbox" data-u="${i}" ${u.aktif ? 'checked' : ''}> ${esc(u.nama)}</label>`).join('')}</div>
     <h4>Caption dan arsip</h4><div class="fgrid">${field('Hashtag baku', `<input class="in" id="kh" maxlength="300" value="${esc(c.hashtag)}">`)}${field('Penutup caption', `<input class="in" id="kpn" maxlength="300" value="${esc(c.penutup)}">`)}${field('Sembunyikan kartu Done setelah (hari)', `<input class="in" type="number" min="7" max="365" id="kar" value="${c.arsip_hari}">`)}</div>
     <div class="alert err" id="kse" hidden></div><div style="margin-top:12px"><button class="btn" id="kss">Simpan pengaturan</button></div></div>`;

@@ -20,7 +20,7 @@ const DEFAULT = {
     { id: 'template', nama: 'Template', script: 'skip', upload: false, project: 'opsional', off_script: 8, off_design: 0, caption: '' },
     { id: 'perlengkapan', nama: 'Desain Perlengkapan', script: 'skip', upload: false, project: 'none', off_script: 8, off_design: 0, caption: '' },
   ],
-  platforms: [{ id: 'instagram', nama: 'Instagram', aktif: true }, { id: 'tiktok', nama: 'TikTok', aktif: true }, { id: 'youtube', nama: 'YouTube', aktif: true }, { id: 'linkedin', nama: 'LinkedIn', aktif: true }],
+  platforms: [{ id: 'instagram', nama: 'Instagram', aktif: true }, { id: 'tiktok', nama: 'TikTok', aktif: true }, { id: 'linkedin', nama: 'LinkedIn', aktif: true }, { id: 'youtube', nama: 'YouTube', aktif: true }],
   ukuran: [{ id: '1:1', nama: '1:1', aktif: true }, { id: '4:5', nama: '4:5', aktif: true }, { id: '9:16', nama: '9:16', aktif: true }, { id: '16:9', nama: '16:9', aktif: true }],
   hashtag: '#RuangPangan #FoodRescue #ZeroHunger', penutup: 'Ikuti akun Ruang Pangan untuk kabar terbaru.', arsip_hari: 30,
 };
@@ -99,7 +99,7 @@ module.exports = function kontenRouter({ WRITE, ADMIN, idem }) {
     let platforms = []; if (j.upload) { platforms = [...new Set((Array.isArray(b.platforms) ? b.platforms : []).map((p) => str(p, 30)))]; const ok = cfg.platforms.filter((p) => p.aktif).map((p) => p.id); if (!platforms.length) throw bad('Pilih minimal 1 platform upload'); if (platforms.some((p) => !ok.includes(p))) throw bad('Platform tidak valid'); }
     let project_id = null; if (j.project !== 'none' && b.project_id) { project_id = Number(b.project_id); if (!Number.isInteger(project_id) || !(await q1('SELECT 1 x FROM kg_activities WHERE id=?', project_id))) throw bad('Kartu project tidak ditemukan'); }
     if (j.project === 'wajib' && !project_id) throw bad('Jenis ini wajib ditautkan ke kartu project. Buat kartu project lebih dulu.');
-    const tgl_akhir = dateOnly(b.tgl_akhir, j.upload ? 'Tanggal upload' : 'Tanggal selesai', true);
+    const tgl_akhir = dateOnly(j.upload ? b.due?.upload || b.tgl_akhir : b.due?.design || b.tgl_akhir, j.upload ? 'Tenggat Upload' : 'Tenggat Design', true); // tanggal akhir = tenggat tahap terakhir (Upload, atau Design bila tanpa Upload)
     const pics = await picOptions(); const pic = {}; const due = {};
     for (const s of stages.filter((x) => ['script', 'design', 'upload'].includes(x))) { const n = need(b.pic?.[s], `PIC ${s}`, 100); if (!pics.includes(n)) throw bad(`PIC ${s} harus anggota Media & Creative aktif`); pic[s] = n; }
     due.script = needScript ? dateOnly(b.due?.script || addDays(tgl_akhir, -j.off_script), 'Tenggat Script', true) : null; due.design = dateOnly(b.due?.design || addDays(tgl_akhir, -j.off_design), 'Tenggat Design', true); due.upload = j.upload ? tgl_akhir : null;
