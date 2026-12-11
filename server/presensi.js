@@ -9,7 +9,7 @@ const { q, q1, run, tx, onInit, nextCode, nowStr, todayStr, addDays, getSettings
 const { HttpError, bad, str } = require('./logic');
 const FR = require('./foodrescue');
 const { GROUPS } = require('./kegiatan');
-const { TIME_RE, reportOk, opensAt } = require('./jam');
+const { TIME_RE, reportOk, opensAt, presensiRoster } = require('./jam');
 
 const DDL = [
   `CREATE TABLE IF NOT EXISTS presensi_sekret(id SERIAL PRIMARY KEY, code TEXT UNIQUE NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id), member_no TEXT, name TEXT NOT NULL, tgl TEXT NOT NULL, jam TEXT NOT NULL, tujuan TEXT NOT NULL,
@@ -222,6 +222,8 @@ module.exports = function presensiRouter({ ADMIN, idem }) {
     const mine = s ? !!(await q1('SELECT 1 x FROM presensi_aktivitas WHERE sesi_id=? AND user_id=?', s.id, req.user.id)) : false; const ok = !!act.start && TIME_RE.test(act.start); const oa = ok ? opensAt(act.start, await bukaMenit(act.kunci)) : null;
     res.json({ src: act.src, id: act.id, title: act.title, label: act.label, code: act.code, date: act.date, start: ok ? act.start : null, can_operate: await canRun(req.user, act) || !s, pengganti: !(await canOperate(req.user, act)), opens_at: oa, can_open: ok && act.status === 'Direncanakan' && act.date === todayStr() && nowStr().slice(0, 16) >= `${act.date}T${oa}`, opened: !!s, mine, lapor_ok: await reportOk(req.user, act.src, act.id), can_grant: (await require('./akses').canAdd(req.user, 'izin_lapor')) && act.status === 'Direncanakan' && act.date < todayStr() && !s && !(await q1(act.src === 'kg' ? 'SELECT 1 x FROM kg_activities WHERE id=? AND lapor_tanpa_presensi=1' : 'SELECT 1 x FROM fr_agendas WHERE id=? AND lapor_tanpa_presensi=1', act.id)) });
   });
+  /* daftar hadir laporan (dari presensi) untuk form laporan; wajib=false berarti isian manual (aktivitas lama / backdate / izin lapor tanpa presensi / Memori dan Perayaan) */
+  r.get('/presensi/aktivitas/:src/:id/roster', async (req, res) => { const act = await actInfo(req.params.src, req.params.id); const x = await presensiRoster(act.src, act.id); res.json({ wajib: x.wajib, rows: x.rows }); });
   /* admin: izinkan lapor tanpa presensi untuk aktivitas yang terlewat (tanggal sudah lewat, QR tidak pernah dibuka); alasan wajib */
   r.post('/presensi/admin/izin-lapor/:src/:id', async (req, res) => {
     if (!(await require('./akses').canAdd(req.user, 'izin_lapor'))) throw new HttpError(403, 'Anda belum diberi akses untuk mengizinkan lapor tanpa presensi (Pengaturan › Otorisasi Menu)');

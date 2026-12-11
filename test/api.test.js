@@ -744,8 +744,10 @@ test('food rescue: pengaturan donasi, aktivitas, narasi, riwayat, hak akses', as
   const rows = (await call('GET', '/api/fr/agendas')).body; assert.equal(rows.can_manage, false); assert.equal(rows.rows.find((g) => g.id === agR.id).need_confirm, true);
   const noPres = await call('POST', '/api/fr/activities', { ...body({ act_date: TODAY }), agenda_id: agR.id, confirm_joined: true }); assert.equal(noPres.status, 400); assert.match(noPres.body.error, /Presensi dulu/); // laporan wajib didahului presensi
   await hadirPresensi('fr', agR.id, 'regulerfr');
-  const noConf = await call('POST', '/api/fr/activities', { ...body({ act_date: TODAY }), agenda_id: agR.id }); assert.equal(noConf.status, 400); assert.match(noConf.body.error, /Konfirmasi/);
-  assert.equal((await call('POST', '/api/fr/activities', { ...body({ act_date: TODAY }), agenda_id: agR.id, confirm_joined: true })).status, 201);
+  const dariPres = { ...body({ act_date: TODAY }), coordinator: undefined, volunteers: undefined }; // non-admin: regu hadir otomatis dari presensi
+  const luarP = await call('POST', '/api/fr/activities', { ...body({ act_date: TODAY }), agenda_id: agR.id, confirm_joined: true }); assert.equal(luarP.status, 400); assert.match(luarP.body.error, /di luar presensi/);
+  const noConf = await call('POST', '/api/fr/activities', { ...dariPres, agenda_id: agR.id }); assert.equal(noConf.status, 400); assert.match(noConf.body.error, /Konfirmasi/);
+  const repOk = await call('POST', '/api/fr/activities', { ...dariPres, agenda_id: agR.id, confirm_joined: true }); assert.equal(repOk.status, 201); assert.equal(repOk.body.kehadiran.pengganti.length, 1); assert.equal(repOk.body.kehadiran.hadir.length, 0); // hanya yang presensi (pengganti, tidak ditugaskan)
   assert.equal((await call('PUT', '/api/fr/activities/' + ok.body.id, body())).status, 403);
   assert.equal((await call('DELETE', '/api/fr/activities/' + ok.body.id)).status, 403);
   assert.equal((await call('GET', '/api/fr/projects')).status, 403);
@@ -754,6 +756,7 @@ test('food rescue: pengaturan donasi, aktivitas, narasi, riwayat, hak akses', as
   { const mid = (await call('GET', '/api/users')).body.rows.find((u) => u.username === 'massarahannifa').id; assert.equal((await call('PUT', '/api/akses/foodrescue', { user_ids: [mid] })).status, 200); }
   cookie = ''; const lg = await call('POST', '/api/auth/login', { username: 'massarahannifa', password: 'bertumbuh' }); assert.equal(lg.status, 200);
   const mas = (await call('POST', '/api/fr/agendas', { agenda_date: '2099-01-02', project_id: bread.id, coordinator: 'Massara Hannifa', heroes: cfg.heroes.slice(0, 1) })); assert.equal(mas.status, 201);
+  const bdm = await call('POST', '/api/fr/agendas', { agenda_date: '2020-01-01', project_id: bread.id, coordinator: 'Massara Hannifa', heroes: cfg.heroes.slice(0, 1) }); assert.equal(bdm.status, 403); assert.match(bdm.body.error, /backdate/); // backdate: admin saja
   const nt = (await call('GET', '/api/notifications')).body; assert.ok(nt.agenda.some((x) => x.id === mas.body.id && x.role === 'Koordinator'));
   assert.equal((await call('GET', '/api/fr/agendas')).body.rows.find((g) => g.id === mas.body.id).mine, true);
   cookie = adminCookie; assert.equal((await call('GET', '/api/notifications')).body.agenda.length, 0); // admin tidak ditugaskan
@@ -960,12 +963,16 @@ test('Kegiatan umum: penugasan, laporan kehadiran, riwayat', async () => {
   const repBody = { hadir: [cfg.koordinator[0], cfg.people.find((n) => n !== cfg.koordinator[0])], note: 'Acara lancar', photos: [] };
   const noPres = await call('POST', `/api/kg/agendas/${a.body.id}/report`, repBody); assert.equal(noPres.status, 400); assert.match(noPres.body.error, /Presensi dulu/); // laporan wajib didahului presensi
   await hadirPresensi('kg', a.body.id, 'koordkg');
-  const rep = await call('POST', `/api/kg/agendas/${a.body.id}/report`, repBody); assert.equal(rep.status, 201);
-  cookie = adminC;
+  const luar = await call('POST', `/api/kg/agendas/${a.body.id}/report`, repBody); assert.equal(luar.status, 400); assert.match(luar.body.error, /di luar presensi/); // peserta di luar presensi ditolak (hanya admin yang boleh menambah)
+  const ros = (await call('GET', `/api/presensi/aktivitas/kg/${a.body.id}/roster`)).body; assert.equal(ros.wajib, true); assert.equal(ros.rows.length, 1);
+  const rep = await call('POST', `/api/kg/agendas/${a.body.id}/report`, { note: 'Acara lancar', photos: [] }); assert.equal(rep.status, 201); // hadir otomatis dari presensi
+  assert.equal((await require('../server/db').q1('SELECT COUNT(*) c FROM kg_participants WHERE activity_id=? AND hadir=1', a.body.id)).c, 1);
+  const lampau = { grp: 'event_internal', title: 'Lampau', act_date: '2020-01-01', coordinator: cfg.koordinator[0], members: [] }; // backdate: admin saja (dicek di tes Food Rescue)
+  cookie = adminC; assert.equal((await call('POST', '/api/kg/agendas', lampau)).status, 201);
   assert.equal((await call('POST', `/api/kg/agendas/${a.body.id}/report`, { hadir: [cfg.koordinator[0]], note: 'lagi' })).status, 400);
   assert.equal((await call('GET', '/api/kg/agendas?grp=event_internal')).body.rows.some((g) => g.id === a.body.id), false);
   const h = (await call('GET', '/api/kg/activities?grp=event_internal')).body; assert.equal(h.total >= 1, true);
-  const d = (await call('GET', `/api/kg/activities/${a.body.id}`)).body; assert.equal(d.kehadiran.hadir.includes(cfg.koordinator[0]), true); assert.equal(d.kehadiran.tambahan.length, 1);
+  const d = (await call('GET', `/api/kg/activities/${a.body.id}`)).body; assert.equal(d.kehadiran.hadir.includes(cfg.koordinator[0]), true); assert.equal(d.kehadiran.tambahan.length, 0); // hanya yang presensi
   assert.equal((await call('DELETE', `/api/kg/activities/${a.body.id}`)).status, 200);
 });
 

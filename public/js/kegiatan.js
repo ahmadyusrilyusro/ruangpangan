@@ -23,19 +23,20 @@ function agendaForm(grp, cfg, ag, done) {
   });
 }
 
-function reportForm(el, g, confirmed, cfg, onSaved) {
-  const key = uuid(); const tdk = new Set((g.resp?.tidak || []).map((t) => t.name)); const init = [...new Set([g.coordinator, ...g.members, ...(g.resp?.hadir || [])])].filter((n) => n === g.coordinator || !tdk.has(n)); // konfirmatif: yang menjawab Hadir ikut terisi
-  el.innerHTML = `<div class="alert err" id="fe" hidden></div><div class="card"><h3>Kehadiran</h3><div id="fh"></div><div class="small muted" style="margin-top:6px">Hapus nama yang tidak hadir, lalu tambahkan nama peserta tambahan bila ada.</div><div id="fsum" class="alert info small" style="margin-top:14px"></div></div>
+async function reportForm(el, g, confirmed, cfg, onSaved) {
+  const key = uuid(); const ros = await api(`/presensi/aktivitas/kg/${g.id}/roster`).catch(() => ({ wajib: false, rows: [] })); const kunci = ros.wajib && !can('admin'); // wajib presensi: hadir otomatis dari presensi, tanpa tombol tambah (admin boleh menambah)
+  const tdk = new Set((g.resp?.tidak || []).map((t) => t.name)); const asg = [...new Set([g.coordinator, ...g.members, ...(g.resp?.hadir || [])])].filter((n) => n === g.coordinator || !tdk.has(n)); const init = ros.wajib ? ros.rows.map((x) => x.name) : asg; // konfirmatif: yang menjawab Hadir ikut terisi
+  el.innerHTML = `<div class="alert err" id="fe" hidden></div><div class="card"><h3>Kehadiran</h3>${kunci ? `<div id="fh">${ros.rows.length ? `<table class="t"><thead><tr><th>Nama</th><th>Jam</th><th>Status</th></tr></thead><tbody>${ros.rows.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.jam)}</td><td>${esc(x.status)}</td></tr>`).join('')}</tbody></table>` : '<span class="muted">Belum ada yang presensi.</span>'}</div><div class="small muted" style="margin-top:6px">Daftar hadir diambil otomatis dari presensi QR. Peserta yang tidak presensi hanya dapat ditambahkan admin (Presensi › koreksi).</div>` : `<div id="fh"></div><div class="small muted" style="margin-top:6px">${ros.wajib ? 'Admin: daftar terisi dari presensi; tambahkan atau hapus nama bila perlu.' : 'Hapus nama yang tidak hadir, lalu tambahkan nama peserta tambahan bila ada.'}</div>`}<div id="fsum" class="alert info small" style="margin-top:14px"></div></div>
     <div class="card"><h3>Laporan Kegiatan</h3>${field('Catatan', '<textarea class="in" id="fn" rows="5" maxlength="2000" placeholder="Ringkasan jalannya kegiatan, hasil, dan tindak lanjut"></textarea>', { req: 1 })}<div style="margin-top:14px">${field('Foto Kegiatan', '<div id="fp"></div>', { hint: 'Maks. 5 foto' })}</div></div>
     <div style="margin-top:14px"><button class="btn" id="fs">Simpan Laporan</button></div>`;
-  const $ = (s) => el.querySelector(s); const A = new Set(init);
-  const sum = () => { const R = new Set(hp.get()); const li = (x) => (x.length ? esc(x.join(', ')) : '–'); $('#fsum').innerHTML = `<b>Ringkasan</b><br>Ditugaskan: ${li(init)}<br>Tidak hadir: ${li(init.filter((n) => !R.has(n)))}<br>Tambahan: ${li([...R].filter((n) => !A.has(n)))}`; };
-  const hp = multiPick($('#fh'), { onChange: sum, list: cfg.people, values: init, label: 'Peserta hadir', addText: 'Tambah peserta', placeholder: 'Ketik atau pilih nama', req: true });
+  const $ = (s) => el.querySelector(s); const A = new Set(asg);
+  const sum = () => { const R = new Set(hp.get()); const li = (x) => (x.length ? esc(x.join(', ')) : '–'); $('#fsum').innerHTML = `<b>Ringkasan</b><br>Ditugaskan: ${li(asg)}<br>Tidak hadir: ${li(asg.filter((n) => !R.has(n)))}<br>${kunci ? 'Pengganti' : 'Tambahan'}: ${li([...R].filter((n) => !A.has(n)))}`; };
+  const hp = kunci ? { get: () => init } : multiPick($('#fh'), { onChange: sum, list: cfg.people, values: init, label: 'Peserta hadir', addText: 'Tambah peserta', placeholder: 'Ketik atau pilih nama', req: true });
   sum(); const pp = photoPicker($('#fp'), { max: 5, kind: 'foodrescue' });
   $('#fs').onclick = (e) => busy(e.target, async () => {
     const er = $('#fe'); er.hidden = true; const fail = (m) => { er.hidden = false; er.textContent = m; er.scrollIntoView({ block: 'center' }); };
     if (pp.uploading()) return fail('Tunggu hingga unggahan foto selesai');
-    try { await api(`/kg/agendas/${g.id}/report`, { method: 'POST', key, body: { hadir: hp.get(), note: $('#fn').value, photos: pp.get(), confirm_joined: confirmed ? true : undefined } }); onSaved(); } catch (x) { fail(x.message); }
+    try { await api(`/kg/agendas/${g.id}/report`, { method: 'POST', key, body: { hadir: kunci ? undefined : hp.get(), note: $('#fn').value, photos: pp.get(), confirm_joined: confirmed ? true : undefined } }); onSaved(); } catch (x) { fail(x.message); }
   });
 }
 
@@ -76,7 +77,7 @@ export const aktivitas = (grp, label) => async (el) => {
     if (ags.can_add) el.querySelector('#ta').onclick = () => agendaForm(grp, cfg, null, list);
     const find = (id) => ags.rows.find((x) => String(x.id) === String(id));
     const open = (g, confirmed) => { el.innerHTML = `<div style="margin-bottom:12px"><button class="btn ghost" id="bk">← Kembali ke daftar aktivitas</button></div><div class="alert info small">Aktivitas: <b>${esc(g.title)}</b> · ${tgl(g.act_date)}</div><div id="fr"></div>`;
-      el.querySelector('#bk').onclick = list; reportForm(el.querySelector('#fr'), g, confirmed, cfg, () => { toast('Laporan tersimpan'); list(); }); };
+      el.querySelector('#bk').onclick = list; reportForm(el.querySelector('#fr'), g, confirmed, cfg, () => { toast('Laporan tersimpan'); list(); }).catch((x) => toast(x.message, 'error')); };
     el.onclick = async (e) => {
       if (await handleRespond(e, 'kg', list)) return;
       const ed = e.target.closest('[data-ed]'), rm = e.target.closest('[data-rm]'), card = e.target.closest('[data-ag]');

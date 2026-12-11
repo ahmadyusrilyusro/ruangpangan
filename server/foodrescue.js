@@ -3,7 +3,7 @@
    Nilai konversi (berat, rupiah, emisi) per satuan disalin (snapshot) ke tiap aktivitas, sehingga riwayat tidak berubah bila pengaturan diubah. */
 const express = require('express');
 const { q, q1, run, tx, onInit, nextCode, nowStr, todayStr, getSettings, setSetting, audit } = require('./db');
-const { jam, assertPresensi } = require('./jam');
+const { jam, assertPresensi, presensiRoster, hadirPresensi } = require('./jam');
 const { mapsUrl, C, HttpError, bad, str, req: need, oneOf, num, dateOnly, r3, FILE_RE } = require('./logic');
 
 const MAX_PHOTO = 4.5 * 1024 * 1024; // dipakai /upload (kind 'foodrescue')
@@ -220,7 +220,7 @@ const pick = (v, ok, label, { min = 0 } = {}) => {
   for (const n of out) if (!ok.includes(n)) throw bad(`${label} "${n}" tidak ada dalam daftar`);
   return out;
 };
-async function activityInput(b, kind = 'rescue') {
+async function activityInput(b, kind = 'rescue', fromPresensi = false) {
   const prog = kind === 'rescue' ? 'Food Rescue' : 'Food Drive';
   const act_date = dateOnly(b.act_date, 'Tanggal', true);
   let beneficiary_id = null, location, location_id = null, maps_url = null, ben_text = null;
@@ -260,8 +260,8 @@ async function activityInput(b, kind = 'rescue') {
     const ppl = kind === 'terima' ? 0 : Number(bp.people); if (kind !== 'terima' && (!Number.isInteger(ppl) || ppl < 1)) throw bad(`Jumlah penerima manfaat ${p.name} harus bilangan bulat minimal 1`);
     projects.push({ p, people: ppl, lines, kg: r3(tk), co2e: r3(tc), rupiah: Math.round(tr) });
   }
-  const coordinator = need(b.coordinator, 'Koordinator', 100); if (!(await people(false)).includes(coordinator)) throw bad('Koordinator harus anggota aktif Struktur Organisasi Ruang Pangan terkini');
-  const vols = pick(b.volunteers, await people(true), 'Food Heroes', { min: 1 }); const collab = pick(b.collab, await collabs(), 'Kolaborator');
+  const coordinator = need(b.coordinator, 'Koordinator', 100); if (!fromPresensi && !(await people(false)).includes(coordinator)) throw bad('Koordinator harus anggota aktif Struktur Organisasi Ruang Pangan terkini');
+  const vols = fromPresensi ? [...new Set(b.volunteers || [])].filter((n) => n !== coordinator) : pick(b.volunteers, await people(true), 'Food Heroes', { min: 1 }); const collab = pick(b.collab, await collabs(), 'Kolaborator');
   const ph = (v, label) => { const f = str(v, 80); if (!FILE_RE.test(f) || /\.pdf$/.test(f)) throw bad(`${label} wajib diunggah (1 foto)`); return f; };
   return { kind, act_date, beneficiary_id, location, location_id, maps_url, ben_text, projects, coordinator, vols, collab, photo_receive: ph(b.photo_receive, kind === 'distribusi' ? 'Foto bersama penerima manfaat' : 'Foto saat penerimaan'), photo_group: kind === 'rescue' ? ph(b.photo_group, 'Foto bersama penerima manfaat') : null }; // Distribusi: satu foto saja (bersama penerima manfaat)
 }
@@ -381,6 +381,7 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
   });
   r.post('/fr/agendas', ADD_AG, idem, async (req, res) => {
     const kind = oneOf(str(req.body.kind) || 'rescue', KINDS, 'Jenis aktivitas'); const d = await agInput(req.body, kind, true); const t = nowStr();
+    if (d.date < todayStr() && req.user.role !== 'admin') throw new HttpError(403, 'Aktivitas dengan tanggal yang sudah lewat (backdate) hanya dapat ditambahkan admin');
     const id = (await run('INSERT INTO fr_agendas(code,agenda_date,start_time,project_id,coordinator,heroes,kind,mode,beneficiary_id,maps_url,location_id,location_text,ben_text,panitia,jobs,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', await nextCode({ rescue: 'FRG', terima: 'FDG-T', distribusi: 'FDG-D' }[kind], d.date.slice(0, 4)), d.date, d.start, d.project_id, d.coordinator, JSON.stringify(d.heroes), kind, d.mode, d.beneficiary_id, d.maps_url, d.location_id, d.location_text, d.ben_text, d.panitia, d.jobs, req.user.id, t, t)).lastInsertRowid;
     await fillMaps(d);
     if (d.mode === 'konfirmatif') { const pn = await q1('SELECT name FROM fr_projects WHERE id=?', d.project_id); await require('./push').notifyAksanara({ title: 'Konfirmasi kehadiran', body: `Food Drive – Distribusi · ${pn.name} · ${d.date.split('-').reverse().join('/')}. Hadir atau tidak?`, url: '/#/distribusi', tag: 'fr-' + id }); }
@@ -417,7 +418,11 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
     if (!/^\d+$/.test(String(req.body.agenda_id || ''))) throw bad('Pilih agenda yang akan dilaporkan');
     const ag0 = await q1('SELECT kind FROM fr_agendas WHERE id=?', req.body.agenda_id); if (!ag0) throw new HttpError(404, 'Agenda tidak ditemukan');
     await assertPresensi(req.user, 'fr', req.body.agenda_id); // laporan wajib didahului presensi
-    const d = await activityInput(req.body, ag0.kind); const al = await aliases(req.user); let diluarPenugasan = false;
+    const ros = await presensiRoster('fr', req.body.agenda_id); let body = req.body; const dariPresensi = ros.wajib && req.user.role !== 'admin'; // hadir = yang presensi; hanya admin boleh menambah di luar presensi
+    if (dariPresensi) { const names = hadirPresensi(ros, [...(Array.isArray(req.body.volunteers) ? req.body.volunteers : []), req.body.coordinator]); const ag1 = await q1('SELECT coordinator FROM fr_agendas WHERE id=?', req.body.agenda_id); const korIni = await people(false);
+      const coord = names.includes(ag1.coordinator) ? ag1.coordinator : names.includes(req.user.name) ? req.user.name : names.find((n) => korIni.includes(n)) || names[0]; // koordinator pengganti: pelapor (yang presensi), atau anggota Aksanara pertama yang presensi
+      body = { ...req.body, coordinator: coord, volunteers: names.filter((n) => n !== coord) }; }
+    const d = await activityInput(body, ag0.kind, dariPresensi); const al = await aliases(req.user); let diluarPenugasan = false;
     const id = await tx(async () => { // agenda hanya boleh dilaporkan satu kali (pemeriksaan di dalam tx yang diserialkan)
       const ag = await q1('SELECT id,status,coordinator,heroes FROM fr_agendas WHERE id=?', req.body.agenda_id); if (!ag) throw new HttpError(404, 'Agenda tidak ditemukan'); if (ag.status !== 'Direncanakan') throw bad('Agenda ini sudah dilaporkan');
       if (!assignedTo({ coordinator: ag.coordinator, heroes: JSON.parse(ag.heroes) }, al) && req.user.role !== 'admin') { // pelapor di luar penugasan: wajib konfirmasi ikut serta

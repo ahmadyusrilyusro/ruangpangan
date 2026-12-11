@@ -8,7 +8,7 @@ const { HttpError, bad, str, req: need, oneOf, dateOnly, FILE_RE } = require('./
 const FR = require('./foodrescue');
 const PNT = require('./panitia');
 const KF = require('./konfirmasi');
-const { jam, assertPresensi } = require('./jam');
+const { jam, assertPresensi, presensiRoster, hadirPresensi } = require('./jam');
 const PUSH = require('./push');
 const ULTAH = require('./ultah');
 const typeOf = (grp) => (grp.startsWith('event_') ? 'event' : grp.startsWith('sust_') ? 'project' : 'partnership'); // Food Rescue/Drive/Sustainability = project; Event = event; Tetamu, Kemitraan, Pendanaan = partnership
@@ -85,6 +85,7 @@ module.exports = function kegiatanRouter({ WRITE, ADMIN, idem }) {
   });
   r.post('/kg/agendas', ADD, idem, async (req, res) => {
     const d = withCrew(await input(req.body, true), req.body); const t = nowStr();
+    if (d.date < todayStr() && req.user.role !== 'admin') throw new HttpError(403, 'Aktivitas dengan tanggal yang sudah lewat (backdate) hanya dapat ditambahkan admin');
     const id = await tx(async () => { const nid = (await run('INSERT INTO kg_activities(code,grp,mode,title,act_date,start_time,location,description,coordinator,members,panitia,jobs,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', await nextCode(GROUPS[d.grp][1], d.date.slice(0, 4)), d.grp, d.mode, d.title, d.date, d.start, d.location, d.description, d.coordinator, JSON.stringify(d.members), d.panitia, d.jobs, req.user.id, t, t)).lastInsertRowid; await syncAssigned(nid, d); return nid; });
     if (d.mode === 'konfirmatif') await PUSH.notifyAksanara({ title: 'Konfirmasi kehadiran', body: `${d.title} · ${tglId(d.date)}. Hadir atau tidak?`, url: '/#/' + d.grp, tag: 'kg-' + id });
     await audit(req.user, 'TAMBAH', 'kegiatan', id, `${GROUPS[d.grp][0]} · ${d.title}`, req.ip); res.status(201).json(parse(await q1('SELECT * FROM kg_activities WHERE id=?', id)));
@@ -103,7 +104,8 @@ module.exports = function kegiatanRouter({ WRITE, ADMIN, idem }) {
   r.post('/kg/agendas/:id/report', WRITE, idem, async (req, res) => {
     if (!/^\d+$/.test(req.params.id)) throw new HttpError(404, 'Aktivitas tidak ditemukan');
     await assertPresensi(req.user, 'kg', req.params.id); // laporan wajib didahului presensi
-    const hadir = pick(req.body.hadir, await people(true), 'Peserta hadir', 1); const note = need(req.body.note, 'Catatan kegiatan', 2000);
+    const ros = await presensiRoster('kg', req.params.id); // aktivitas wajib presensi: hadir = yang presensi; hanya admin boleh menambah di luar presensi
+    const hadir = ros.wajib && req.user.role !== 'admin' ? hadirPresensi(ros, req.body.hadir) : pick(req.body.hadir, await people(true), 'Peserta hadir', 1); const note = need(req.body.note, 'Catatan kegiatan', 2000);
     const photos = (Array.isArray(req.body.photos) ? req.body.photos : []).map((f) => str(f, 80)).filter(Boolean); if (photos.length > 5 || photos.some((f) => !FILE_RE.test(f))) throw bad('Foto tidak valid (maksimal 5)');
     const al = await FR.aliases(req.user);
     await tx(async () => {
