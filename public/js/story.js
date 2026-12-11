@@ -24,8 +24,11 @@ export async function makeStory(a, { photoSrc } = {}) {
   white('Rp' + dot(T.rupiah), 557, 1346, 900, 88, 700, 'center');
   const porsi = a.projects.flatMap((p) => p.lines).reduce((n, l) => n + l.qty * (l.unit !== 'pcs' && l.pcs_per_unit > 0 ? l.pcs_per_unit : 1), 0);
   [[214, dec(porsi)], [444, dot(T.people)], [674, dec(T.kg) + ' kg'], [904, dec(T.co2e) + ' kg']].forEach(([cx, t]) => white(t, cx, 1548, 190, 44, 700, 'center'));
-  // Sincerely Thank You: anggota (tanpa koordinator), huruf mengecil bila banyak
-  const names = (a.volunteers || []).filter((n) => n !== a.coordinator); const txt = names.length ? names.join(', ') : '-';
+  // Apresiasi kepada: koordinator (pertama) lalu anggota, huruf mengecil bila banyak.
+  // Judul lama "Sincerely Thank You:" menyatu di gambar template, jadi kotak judulnya ditimpa putih lalu judul baru dicetak.
+  x.fillStyle = '#fff'; x.fillRect(66, 1698, 982, 54);
+  x.save(); x.fillStyle = '#316C4D'; x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowBlur = 3; x.shadowOffsetY = 2; x.textBaseline = 'alphabetic'; x.font = font(700, 36); x.fillText('Apresiasi kepada:', 80, 1730); x.restore();
+  const names = [...new Set([a.coordinator, ...(a.volunteers || [])].filter(Boolean))]; const txt = names.length ? names.join(', ') : '-';
   x.fillStyle = '#2B6B5C'; x.textBaseline = 'top'; const box = { x: 80, y: 1756, w: 950, h: 78 };
   for (let sz = 32; sz >= 16; sz -= 2) { x.font = font(500, sz); const words = txt.split(' '); const lines = []; let cur = ''; for (const wd of words) { const t = cur ? cur + ' ' + wd : wd; if (x.measureText(t).width > box.w && cur) { lines.push(cur); cur = wd; } else cur = t; } lines.push(cur);
     if (lines.length * sz * 1.3 <= box.h || sz === 16) { lines.forEach((l, i) => x.fillText(l, box.x, box.y + i * sz * 1.3)); break; } }
