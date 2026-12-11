@@ -1431,6 +1431,9 @@ test('kemitraan akademik: Pemenuhan Responden, tutup manual/otomatis, isi survei
   assert.equal((await call('POST', `/api/akd/${id}/close`, {})).status, 200); assert.equal((await call('GET', '/api/akd?status=open')).body.rows.some((x) => x.id === id), false); assert.equal((await call('GET', '/api/akd?status=closed')).body.rows.some((x) => x.id === id && x.status === 'Ditutup'), true);
   await login(us[1]); assert.equal((await call('POST', `/api/akd/${id}/fill`, { proof })).status, 400, 'sudah ditutup');
   await login('admin', 'rahasia123'); await call('POST', '/api/impacts/hitung-ulang', {}); const pen = await DB.q("SELECT member_no FROM impacts_poin WHERE sumber='akademik' AND ref=? AND variabel='akademik_tidak'", String(id)); const fm = (await DB.q1('SELECT member_no FROM akd_fills WHERE activity_id=?', id)).member_no; assert.ok(pen.length >= 1 && !pen.some((x) => x.member_no === fm), 'yang tidak mengisi kena penalti setelah ditutup, yang mengisi tidak');
+  assert.equal((await DB.q("SELECT 1 FROM impacts_poin WHERE ref=? AND variabel='akademik_c_tidak'", String(id))).length, 0, 'bawaan 0: tanpa poin C');
+  assert.equal((await call('PUT', '/api/akd/poin', { values: { akademik_c_tidak: -3 } })).status, 200); await call('POST', '/api/impacts/hitung-ulang', {});
+  const pc = await DB.q("SELECT member_no,poin FROM impacts_poin WHERE sumber='akademik' AND ref=? AND variabel='akademik_c_tidak'", String(id)); assert.equal(pc.length, pen.length, 'penalti C untuk yang sama'); assert.ok(pc.every((x) => x.member_no !== fm));
   /* tutup otomatis setelah tanggal terakhir lewat */
   await login('admin', 'rahasia123'); const o2 = (await call('POST', '/api/akd', body)).body; await DB.run("UPDATE akd_activities SET deadline='2020-01-01' WHERE id=?", o2.id);
   assert.equal((await call('GET', '/api/akd/' + o2.id)).body.status, 'Ditutup'); assert.equal((await call('GET', '/api/akd?status=closed')).body.rows.some((x) => x.id === o2.id), true);

@@ -49,7 +49,7 @@ module.exports = function akademikRouter({ WRITE, ADMIN, idem }) {
     const closed = req.query.status === 'closed'; const rows = (await q('SELECT * FROM akd_activities ORDER BY deadline DESC, id DESC')).filter((x) => isOpen(x) !== closed);
     if (!closed) rows.reverse(); res.json({ rows: await Promise.all(rows.map((x) => view(x, req.user, false))) });
   });
-  const AK = ['akademik_isi', 'akademik_p1', 'akademik_p2', 'akademik_p3', 'akademik_tidak', 'akademik_pct1', 'akademik_pct2'];
+  const AK = ['akademik_isi', 'akademik_p1', 'akademik_p2', 'akademik_p3', 'akademik_tidak', 'akademik_c_tidak', 'akademik_pct1', 'akademik_pct2'];
   r.get('/akd/poin', ADMIN, async (req, res) => { const p = await PO.params(); res.json({ values: Object.fromEntries(AK.map((k) => [k, p[k]])) }); });
   r.put('/akd/poin', ADMIN, async (req, res) => {
     const inc = req.body.values || {}; const out = PO.validate({ ...(await PO.params()), ...Object.fromEntries(AK.filter((k) => k in inc).map((k) => [k, inc[k]])) }); await setSetting('impacts_params', JSON.stringify(out));
