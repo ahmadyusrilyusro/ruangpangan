@@ -94,6 +94,20 @@ onInit(() => tx(async () => { // project Food Drive awal (idempoten; penanda dic
   await setSetting('seed_fooddrive', '1');
 }));
 
+onInit(() => tx(async () => { // project Food Back to Nature x Sunpride (donasi tidak layak konsumsi) + laporan lama yang hanya membagikan tidak layak (sekali jalan, idempoten)
+  if ((await getSettings()).seed_backtonature === '1') return;
+  const NAME = 'Food Back to Nature x Sunpride', FRUIT = 'Fruit Drive x Sunpride'; const fruit = await q1('SELECT id FROM fr_projects WHERE name=?', FRUIT);
+  if (!fruit) return; // belum ada project Fruit Drive: tidak ada yang disalin, coba lagi pada start berikutnya
+  const t = nowStr();
+  await run("INSERT INTO fr_projects(name,donor,form,emoji,program,sort_no,created_at,updated_at) VALUES(?,'Sunpride','Buah','🌱','drive',102,?,?) ON CONFLICT(name) DO NOTHING", NAME, t, t);
+  const pid = (await q1('SELECT id FROM fr_projects WHERE name=?', NAME)).id;
+  await run('INSERT INTO fr_variants(project_id,name,unit,kg_per_unit,rupiah_per_unit,co2e_per_unit,sort_no) SELECT ?,name,unit,kg_per_unit,rupiah_per_unit,co2e_per_unit,sort_no FROM fr_variants WHERE project_id=? ON CONFLICT(project_id,name) DO NOTHING', pid, fruit.id);
+  await run('INSERT INTO fr_variant_units(variant_id,unit,kg_per_unit,rupiah_per_unit,co2e_per_unit,active,sort_no,pcs_per_unit) SELECT nv.id,u.unit,u.kg_per_unit,u.rupiah_per_unit,u.co2e_per_unit,u.active,u.sort_no,u.pcs_per_unit FROM fr_variant_units u JOIN fr_variants ov ON ov.id=u.variant_id JOIN fr_variants nv ON nv.project_id=? AND nv.name=ov.name WHERE ov.project_id=? ON CONFLICT(variant_id,unit) DO NOTHING', pid, fruit.id);
+  // laporan Distribusi lama yang seluruh barisnya Tidak Layak: nama project pada laporan menjadi Food Back to Nature (tautan varian/stok tidak diubah)
+  await run("UPDATE fr_act_projects SET project_name=? WHERE project_name=? AND activity_id IN (SELECT id FROM fr_activities WHERE kind='distribusi') AND EXISTS (SELECT 1 FROM fr_act_lines l WHERE l.act_project_id=fr_act_projects.id) AND NOT EXISTS (SELECT 1 FROM fr_act_lines l WHERE l.act_project_id=fr_act_projects.id AND COALESCE(l.grade,'layak')<>'tidak')", NAME, FRUIT);
+  await setSetting('seed_backtonature', '1');
+}));
+
 onInit(() => tx(async () => { // varian yang belum punya satuan: satuan awal diambil dari kolom varian (idempoten)
   await run('INSERT INTO fr_variant_units(variant_id,unit,kg_per_unit,rupiah_per_unit,co2e_per_unit,active,sort_no) SELECT v.id,v.unit,v.kg_per_unit,v.rupiah_per_unit,v.co2e_per_unit,v.active,1 FROM fr_variants v WHERE NOT EXISTS (SELECT 1 FROM fr_variant_units u WHERE u.variant_id=v.id)');
 }));
