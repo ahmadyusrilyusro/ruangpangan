@@ -67,7 +67,7 @@ function formRapat(cfg, r, done) {
 
 function formNotula(r, cfg, done) {
   const key = uuid();
-  const m = modal('Notula Rapat', `<div class="alert err" id="ne" hidden></div><div class="alert info small">Notula harus diisi hari ini. Setelah disimpan, rapat berstatus Selesai dan tidak dapat diubah notulis.</div><div class="fgrid" style="margin-top:10px">
+  const m = modal('Notula Rapat', `<div class="alert err" id="ne" hidden></div><div class="alert info small">${r.notula_izin ? "Notula susulan diizinkan admin; tetap tercatat terlambat." : "Notula harus diisi hari ini."} Setelah disimpan, rapat berstatus Selesai dan tidak dapat diubah notulis.</div><div class="fgrid" style="margin-top:10px">
     ${field('Ringkasan Pembahasan', '<textarea class="in" id="nr" rows="6" maxlength="4000"></textarea>', { req: 1, cls: 'full' })}
     ${r.ambil_keputusan ? `<div class="full"><label class="f">Hasil Keputusan <span class="req">*</span></label>${r.putusan.map((p, i) => `<div style="margin-bottom:8px"><div class="small"><b>${i + 1}.</b> ${esc(p)}</div><textarea class="in" data-h="${i}" rows="2" maxlength="1000" placeholder="Putusan yang diambil"></textarea></div>`).join('')}</div>` : ''}
     <div class="full"><label class="f">Tindak Lanjut</label><div id="ntl"></div><button type="button" class="btn ghost" id="ntla">${icon('plus')} Tambah tindak lanjut</button></div>
@@ -93,7 +93,7 @@ function bindKode(host, done) {
 function detail(r, cfg, done) {
   const SC = cfg.scopes; const bt = [];
   if (r.status !== 'Selesai' && !r.tidak_selesai) bt.push('<button class="btn ghost" id="dw">Salin Narasi WhatsApp</button>');
-  if (r.can_mulai) bt.push('<button class="btn" id="dm">Mulai Rapat</button>'); if (r.can_akhir) bt.push('<button class="btn ghost" id="da">Akhiri Rapat</button>'); if (r.can_notula) bt.push('<button class="btn" id="dn">Isi Notula</button>');
+  if (r.can_mulai) bt.push('<button class="btn" id="dm">Mulai Rapat</button>'); if (r.can_akhir) bt.push('<button class="btn ghost" id="da">Akhiri Rapat</button>'); if (r.can_notula) bt.push('<button class="btn" id="dn">Isi Notula</button>'); if (r.can_izin) bt.push(r.notula_izin ? '<button class="btn ghost" id="di">Cabut Izin Notula Susulan</button>' : '<button class="btn ghost" id="di">Izinkan Notula Susulan</button>');
   const n = r.notula || {};
   const body = `${r.kode ? `<div class="alert info" style="text-align:center"><div class="small">Kode presensi (bacakan di rapat)</div><div style="font-size:34px;font-weight:700;letter-spacing:8px">${esc(r.kode)}</div><div class="small">Presensi lewat ${cfg.late_min} menit dari jam patokan = terlambat. Kedaluwarsa otomatis ${cfg.kode_jam} jam setelah dimulai.</div></div>` : ''}
     ${kv([['Status', sBadge(r)], ['Jenis', esc(r.jenis)], ['Ruang lingkup', esc(scopeText(r, SC))], ['Tanggal', esc(tgl(r.act_date))], ['Jam patokan', `${esc(r.start_time)} WIB · ${r.durasi} menit`], ['Format', esc(r.format)], ['Lokasi / tautan', tautan(r.lokasi)], ['Pemimpin rapat', esc(r.pemimpin)], ['Notulis', esc(r.notulis)], ['Point of Discussion', ul(r.pod)],
@@ -107,6 +107,7 @@ function detail(r, cfg, done) {
   if ($('#dw')) $('#dw').onclick = () => salin(narasi(r, SC));
   if ($('#dm')) $('#dm').onclick = (e) => busy(e.target, async () => { try { await api(`/rapat/${r.id}/mulai`, { method: 'POST', key: uuid() }); toast('Rapat dimulai'); reload(); } catch (x) { toast(x.message, 'err'); } });
   if ($('#da')) $('#da').onclick = async (e) => { if (await confirmBox({ title: 'Akhiri rapat?', message: 'Kode presensi ditutup dan tidak dapat dipakai lagi.', confirmText: 'Akhiri' })) busy(e.target, async () => { try { await api(`/rapat/${r.id}/akhir`, { method: 'POST' }); reload(); } catch (x) { toast(x.message, 'err'); } }); };
+  if ($('#di')) $('#di').onclick = (e) => busy(e.target, async () => { try { await api(`/rapat/${r.id}/izin-notula`, { method: 'POST', body: { izin: !r.notula_izin } }); toast(r.notula_izin ? 'Izin notula susulan dicabut' : 'Notulis kini boleh menulis notula susulan'); reload(); } catch (x) { toast(x.message, 'err'); } });
   if ($('#dn')) $('#dn').onclick = () => { m.close(); formNotula(r, cfg, done); };
 }
 

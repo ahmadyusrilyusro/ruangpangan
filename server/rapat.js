@@ -21,6 +21,7 @@ onInit(() => tx(async () => {
     putusan TEXT NOT NULL DEFAULT '[]', lampiran TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'Direncanakan', kode TEXT, mulai_at TEXT, mulai_by INTEGER, akhir_at TEXT, notula TEXT NOT NULL DEFAULT '{}', notula_by INTEGER, notula_at TEXT,
     created_by INTEGER REFERENCES users(id), created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`);
   await run("ALTER TABLE rapat ADD COLUMN IF NOT EXISTS depts TEXT NOT NULL DEFAULT '[]'");
+  await run('ALTER TABLE rapat ADD COLUMN IF NOT EXISTS notula_izin INTEGER NOT NULL DEFAULT 0'); // admin mengizinkan notula disusulkan setelah hari pelaksanaan
   await run('CREATE INDEX IF NOT EXISTS ix_rapat ON rapat(act_date, status)');
   await run('CREATE TABLE IF NOT EXISTS rapat_hadir(id SERIAL PRIMARY KEY, rapat_id INTEGER NOT NULL REFERENCES rapat(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id), member_no TEXT, name TEXT NOT NULL, scan_at TEXT NOT NULL, status TEXT NOT NULL, UNIQUE(rapat_id, user_id))');
 }));
@@ -65,7 +66,7 @@ async function view(r, user, al, hadirAll) {
   return { ...rest, peserta_total: peserta.size, peserta_names: [...peserta, r.pemimpin, r.notulis].filter((n, i, a) => a.indexOf(n) === i).sort(), hadir: hadir.map((h) => ({ name: h.name, status: h.status, jam: h.scan_at.slice(11, 16) })), mine: mine ? { status: mine.status, jam: mine.scan_at.slice(11, 16) } : null,
     status_tampil: tidakSelesai ? 'Tidak Selesai' : r.status, tidak_selesai: tidakSelesai, is_peserta: isPeserta || isNotulis || isPemimpin, is_notulis: isNotulis,
     kode: kelola && aktif ? r.kode : null, kode_aktif: aktif,
-    can_mulai: kelola && r.status === 'Direncanakan' && r.act_date === today && now >= bukaAt(r, mb), can_akhir: kelola && aktif, can_notula: isNotulis && r.status === 'Berlangsung' && r.act_date === today,
+    can_mulai: kelola && r.status === 'Direncanakan' && r.act_date === today && now >= bukaAt(r, mb), can_akhir: kelola && aktif, can_notula: isNotulis && r.status === 'Berlangsung' && (r.act_date === today || (!!r.notula_izin && r.act_date < today)), notula_izin: !!r.notula_izin, can_izin: user.role === 'admin' && r.status === 'Berlangsung' && !!r.mulai_at && r.act_date < today,
     can_presensi: aktif && !mine && (isPeserta || isNotulis || isPemimpin) };
 }
 
@@ -133,10 +134,15 @@ module.exports = function rapatRouter({ ADMIN, idem }) {
     const t = nowStr(); await run('INSERT INTO rapat_hadir(rapat_id,user_id,member_no,name,scan_at,status) VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING', x.id, req.user.id, req.user.member_no || null, req.user.name, t, statusHadir(x, t));
     res.json(await one(x.id, req.user));
   });
+  r.post('/rapat/:id/izin-notula', ADMIN, async (req, res) => {
+    const x = await load(req.params.id); const on = req.body?.izin !== false;
+    if (x.status !== 'Berlangsung' || !x.mulai_at || x.act_date >= todayStr()) throw bad('Izin notula susulan hanya untuk rapat yang sudah dimulai, belum bernotula, dan harinya sudah lewat');
+    await run('UPDATE rapat SET notula_izin=?, updated_at=? WHERE id=?', on ? 1 : 0, nowStr(), x.id); await audit(req.user, on ? 'IZIN_NOTULA' : 'CABUT_IZIN_NOTULA', 'rapat', x.id, x.title, req.ip); res.json(await one(x.id, req.user));
+  });
   r.post('/rapat/:id/notula', idem, async (req, res) => {
     const x = await load(req.params.id); const al = await FR.aliases(req.user);
     if (!al.has(x.notulis)) throw new HttpError(403, 'Notula hanya dapat ditulis oleh notulis rapat ini'); if (x.status === 'Selesai') throw bad('Notula sudah diisi');
-    if (x.status !== 'Berlangsung') throw bad('Mulai rapat terlebih dahulu sebelum mengisi notula'); if (x.act_date !== todayStr()) throw bad('Notula harus diisi pada hari pelaksanaan rapat');
+    if (x.status !== 'Berlangsung') throw bad('Mulai rapat terlebih dahulu sebelum mengisi notula'); if (x.act_date !== todayStr() && !(x.notula_izin && x.act_date < todayStr())) throw bad('Notula harus diisi pada hari pelaksanaan rapat (atau minta admin mengizinkan notula susulan)');
     const b = req.body; const keputusan = x.ambil_keputusan ? x.putusan.map((p, i) => ({ putusan: p, hasil: need((b.keputusan || [])[i]?.hasil, `Hasil putusan ${i + 1}`, 1000) })) : [];
     const tl = (Array.isArray(b.tindak_lanjut) ? b.tindak_lanjut : []).map((t) => ({ tugas: str(t?.tugas, 300), pj: str(t?.pj, 150), tenggat: str(t?.tenggat, 10) })).filter((t) => t.tugas || t.pj).slice(0, 30);
     const rp = (await view(x, req.user, al, [])).peserta_names; for (const t of tl) { if (!t.tugas || !t.pj) throw bad('Setiap tindak lanjut harus punya tugas dan penanggung jawab'); if (!rp.includes(t.pj)) throw bad(`Penanggung jawab "${t.pj}" harus peserta rapat ini (sesuai ruang lingkup)`); if (t.tenggat) dateOnly(t.tenggat, 'Tenggat', false); }

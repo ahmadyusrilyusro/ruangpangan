@@ -1479,6 +1479,18 @@ test('Rapat dan Diskusi: rencana, mulai, presensi kode 6 digit, notula, poin', a
   /* poin: hadir (A), presensi (P), peran (T); ubah/hapus hanya admin */
   await PO.sync(true); const rows = await DB.q("SELECT variabel,aspek FROM impacts_poin WHERE sumber='rapat'"); assert.ok(rows.some((x) => x.variabel === 'rapat_hadir' && x.aspek === 'A')); assert.ok(rows.some((x) => x.variabel === 'rapat_peran' && x.aspek === 'T')); assert.ok(rows.some((x) => /^rapat_(tepat_waktu|terlambat)$/.test(x.variabel) && x.aspek === 'P'));
   assert.equal((await call('DELETE', `/api/rapat/${id}`)).status, 403); cookie = adminC; assert.equal((await call('DELETE', `/api/rapat/${id}`)).status, 200);
+  /* notula susulan: lewat hari H tanpa notula = pengurang C untuk pemimpin dan notulis; admin dapat mengizinkan notula susulan (tetap terlambat) */
+  const pl = await call('POST', '/api/rapat', { ...body, act_date: '2026-12-01' }); assert.equal(pl.status, 201); const pid = pl.body.id;
+  assert.equal(pl.body.can_izin, false, 'belum dimulai'); assert.equal((await call('POST', `/api/rapat/${pid}/izin-notula`, {})).status, 400);
+  await DB.run("UPDATE rapat SET status='Berlangsung', mulai_at='2026-12-01 00:05:00' WHERE id=?", pid); await PO.sync(true);
+  const telat = async () => DB.q("SELECT variabel,aspek FROM impacts_poin WHERE ref=? AND sumber='rapat' AND variabel IN ('rapat_notula_telat','rapat_peran')", 'rp:' + pid);
+  assert.ok((await telat()).some((x) => x.variabel === 'rapat_notula_telat' && x.aspek === 'C'), 'telat: pengurang C');
+  await call('POST', '/api/auth/login', { username: 'devipermatasari', password: 'bertumbuh' }); const nb = { ringkasan: 'Susulan', keputusan: [{ hasil: 'ok' }] };
+  assert.equal((await call('POST', `/api/rapat/${pid}/notula`, nb)).status, 400, 'tanpa izin ditolak'); assert.equal((await call('POST', `/api/rapat/${pid}/izin-notula`, {})).status, 403, 'bukan admin');
+  cookie = adminC; const iz = await call('POST', `/api/rapat/${pid}/izin-notula`, {}); assert.equal(iz.status, 200); assert.equal(iz.body.notula_izin, true);
+  await call('POST', '/api/auth/login', { username: 'devipermatasari', password: 'bertumbuh' }); assert.equal((await call('POST', `/api/rapat/${pid}/notula`, nb)).status, 200, 'dengan izin boleh susulan');
+  await PO.sync(true); const sesudah = await telat(); assert.ok(sesudah.some((x) => x.variabel === 'rapat_notula_telat'), 'tetap dihitung terlambat'); assert.ok(!sesudah.some((x) => x.variabel === 'rapat_peran'), 'tanpa poin peran');
+  cookie = adminC; await call('DELETE', `/api/rapat/${pid}`);
 });
 
 test('Papan IMPACTS: akses rincian menurut peran (sendiri, TL, VP, President, Yayasan, admin)', async () => {
