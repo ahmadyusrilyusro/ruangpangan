@@ -27,9 +27,12 @@ export async function makeStory(a, { photoSrc } = {}) {
   const fit = (t, maxW, sz, wt, min = 18) => { while (sz > min) { x.font = font(wt, sz); if (x.measureText(t).width <= maxW) break; sz -= 1; } x.font = font(wt, sz); return sz; };
   const white = (t, X, Y, maxW, sz, wt, align = 'left') => { x.save(); x.fillStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 8; x.shadowOffsetY = 2; x.textAlign = align; x.textBaseline = 'alphabetic'; fit(t, maxW, sz, wt); x.fillText(t, X, Y); x.restore(); };
   white(tgl(a.act_date), 110, 1176, 900, 40, 700); white(a.location || '', 110, 1228, 900, 42, 400);
-  const T = a.totals || { people: 0, kg: 0, co2e: 0, rupiah: 0 };
+  const T0 = a.totals || { people: 0, kg: 0, co2e: 0, rupiah: 0 };
+  // Food Drive Distribusi: story hanya menghitung yang layak konsumsi (porsi, berat, CO2e, rupiah dari baris layak); penerima manfaat tetap.
+  const lines = a.projects.flatMap((p) => p.lines).filter((l) => (l.grade || 'layak') !== 'tidak'), sum = (k) => lines.reduce((n, l) => n + (Number(l[k]) || 0), 0);
+  const T = a.kind === 'distribusi' ? { people: T0.people, kg: sum('kg'), co2e: sum('co2e'), rupiah: sum('rupiah') } : T0;
   white(tp.rp.prefix + dot(T.rupiah), tp.rp.x, tp.rp.y, tp.rp.maxW, tp.rp.size, 700, tp.rp.align);
-  const porsi = a.projects.flatMap((p) => p.lines).reduce((n, l) => n + l.qty * (l.unit !== 'pcs' && l.pcs_per_unit > 0 ? l.pcs_per_unit : 1), 0);
+  const porsi = lines.reduce((n, l) => n + l.qty * (l.unit !== 'pcs' && l.pcs_per_unit > 0 ? l.pcs_per_unit : 1), 0);
   [[214, dec(porsi)], [444, dot(T.people)], [674, dec(T.kg) + ' kg'], [904, dec(T.co2e) + ' kg']].forEach(([cx, t]) => white(t, cx, 1548, 190, 44, 700, 'center'));
   // Apresiasi kepada: koordinator (pertama) lalu anggota, huruf mengecil bila banyak.
   // Judul lama "Sincerely Thank You:" menyatu di gambar template, jadi kotak judulnya ditimpa putih lalu judul baru dicetak.
