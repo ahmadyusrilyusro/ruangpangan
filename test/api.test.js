@@ -1550,3 +1550,39 @@ test('kartu ucapan ulang tahun: menu otorisasi tersedia, anggota tidak dikenal 4
   assert.equal((await call('GET', '/api/ultah/kartu/999999')).status, 404);
   assert.equal((await call('GET', '/api/ultah/kartu/abc')).status, 404);
 });
+
+test('manajemen konten: aturan jenis, bukti saat geser, otorisasi, dan pengaturan admin', async () => {
+  const DB = require('../server/db'); cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const cfg = (await call('GET', '/api/konten/config')).body; assert.equal(cfg.can_plan, true); assert.equal(cfg.config.jenis.length, 7); assert.ok(cfg.pics.length >= 2, 'ada pilihan PIC'); const [p1, p2] = cfg.pics;
+  const t = (await DB.nowStr?.()) || ''; const pr = await DB.run("INSERT INTO kg_activities(code,grp,title,act_date,coordinator,created_at,updated_at) VALUES(?,?,?,?,?,?,?)", 'T-KTN-1', 'event_internal', 'Event Uji Konten', '2026-12-20', p1, '2026-12-01T00:00:00', '2026-12-01T00:00:00'); const projId = pr.lastInsertRowid;
+  const base = { jenis_id: 'hari_besar', title: 'Hari Ibu', bentuk: 'non_video', ukuran: '4:5', platforms: ['instagram'], tgl_akhir: '2026-12-22', pic: { design: p1, upload: p2 } };
+  assert.equal((await call('POST', '/api/konten/items', { ...base, ukuran: '3:2' })).status, 400, 'ukuran harus dari daftar');
+  assert.equal((await call('POST', '/api/konten/items', { ...base, platforms: [] })).status, 400, 'platform wajib untuk jenis dengan Upload');
+  assert.equal((await call('POST', '/api/konten/items', { ...base, jenis_id: 'acara' })).status, 400, 'Kebutuhan Acara wajib project');
+  const a = await call('POST', '/api/konten/items', { ...base, jenis_id: 'acara', project_id: projId }); assert.equal(a.status, 201); assert.deepEqual(a.body.stages, ['plan', 'design', 'upload', 'done'], 'tanpa Script'); assert.equal(a.body.pic_utama, p1);
+  assert.equal((await call('POST', '/api/konten/items', { ...base, jenis_id: 'edukasi', pic: { design: p1, upload: p2 } })).status, 400, 'Script wajib: PIC script harus ada');
+  const e = await call('POST', '/api/konten/items', { ...base, jenis_id: 'edukasi', title: 'Edukasi', pic: { script: p2, design: p1, upload: p1 } }); assert.equal(e.status, 201); assert.equal(e.body.pic_utama, p2, 'PIC utama bawaan = PIC script'); assert.deepEqual(e.body.stages, ['plan', 'script', 'design', 'upload', 'done']);
+  const v1 = await call('POST', '/api/konten/items', { ...base, jenis_id: 'lap_video', title: 'V', project_id: projId, pic: { design: p1, upload: p1 } }); assert.deepEqual(v1.body.stages, ['plan', 'design', 'upload', 'done'], 'Script pilihan: tanpa centang');
+  const v2 = await call('POST', '/api/konten/items', { ...base, jenis_id: 'lap_video', title: 'V2', project_id: projId, need_script: true, pic: { script: p2, design: p1, upload: p1 } }); assert.ok(v2.body.stages.includes('script'));
+  const tp = await call('POST', '/api/konten/items', { ...base, jenis_id: 'template', title: 'Tpl', platforms: [], pic: { design: p1 } }); assert.deepEqual(tp.body.stages, ['plan', 'design', 'done'], 'Template tanpa Upload dan tanpa Script'); assert.deepEqual(tp.body.platforms, []);
+  // bukti saat geser (konten edukasi: plan → script → design → upload → done)
+  const mv = (id, ke, url) => call('POST', `/api/konten/items/${id}/pindah`, { ke, url }); const id = e.body.id;
+  assert.equal((await mv(id, 'design')).status, 400, 'tidak boleh loncat tahap'); assert.equal((await mv(id, 'script')).status, 200);
+  assert.equal((await mv(id, 'design')).status, 400, 'tautan script wajib'); assert.equal((await mv(id, 'design', 'bukan-tautan')).status, 400); assert.equal((await mv(id, 'design', 'https://docs.google.com/x')).status, 200);
+  assert.equal((await mv(id, 'upload')).status, 400, 'tautan desain wajib'); assert.equal((await mv(id, 'upload', 'https://drive.google.com/d')).status, 200);
+  assert.equal((await mv(id, 'done')).status, 400, 'tautan postingan wajib'); const dn = await mv(id, 'done', 'https://instagram.com/p/x'); assert.equal(dn.status, 200); assert.ok(dn.body.done_at); assert.equal(dn.body.evid.done.url, 'https://instagram.com/p/x');
+  const cp = await call('POST', `/api/konten/items/${id}/caption`); assert.equal(cp.status, 200); assert.ok(cp.body.caption.includes('Edukasi') && cp.body.caption.includes('#RuangPangan'));
+  const t1 = tp.body.id; assert.equal((await mv(t1, 'design')).status, 200); assert.equal((await mv(t1, 'done')).status, 400, 'berkas wajib'); assert.equal((await mv(t1, 'done', 'https://drive.google.com/f')).status, 200);
+  assert.equal((await call('GET', '/api/konten/items')).body.rows.length >= 5, true);
+  // otorisasi: anggota reguler tanpa akses tidak dapat merencanakan, tetapi dapat melihat
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'staff1', password: 'password1' });
+  assert.equal((await call('GET', '/api/konten/items')).status, 200); assert.equal((await call('POST', '/api/konten/items', { ...base, jenis_id: 'acara', project_id: projId })).status, 403); assert.equal((await mv(a.body.id, 'design')).status, 403, 'bukan PIC');
+  assert.equal((await call('PUT', '/api/konten/config', cfg.config)).status, 403); assert.equal((await call('DELETE', '/api/konten/items/' + a.body.id)).status, 403);
+  // pengaturan admin
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const bad = { ...cfg.config, jenis: [{ ...cfg.config.jenis[0], script: 'aneh' }] }; assert.equal((await call('PUT', '/api/konten/config', bad)).status, 400);
+  const ok = { ...cfg.config, hashtag: '#Uji', arsip_hari: 14, jenis: cfg.config.jenis.map((j) => (j.id === 'hari_besar' ? { ...j, script: 'wajib' } : j)) }; assert.equal((await call('PUT', '/api/konten/config', ok)).status, 200);
+  assert.deepEqual((await call('POST', '/api/konten/items', { ...base, pic: { script: p1, design: p1, upload: p1 } })).body.stages, ['plan', 'script', 'design', 'upload', 'done'], 'aturan baru berlaku untuk kartu baru');
+  assert.deepEqual((await call('GET', `/api/konten/items`)).body.rows.find((x) => x.id === a.body.id).stages, ['plan', 'design', 'upload', 'done'], 'kartu lama tidak berubah');
+  assert.equal((await call('DELETE', '/api/konten/items/' + a.body.id)).status, 200);
+});
