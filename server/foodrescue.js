@@ -260,6 +260,7 @@ async function activityInput(b, kind = 'rescue', fromPresensi = false) {
     const ppl = kind === 'terima' ? 0 : Number(bp.people); if (kind !== 'terima' && (!Number.isInteger(ppl) || ppl < 1)) throw bad(`Jumlah penerima manfaat ${p.name} harus bilangan bulat minimal 1`);
     projects.push({ p, people: ppl, lines, kg: r3(tk), co2e: r3(tc), rupiah: Math.round(tr) });
   }
+  if (kind === 'distribusi' && new Set(projects.flatMap((x) => x.lines.map((l) => l.grade))).size > 1) throw bad('Donasi layak konsumsi dan tidak layak konsumsi harus dilaporkan terpisah: buat satu laporan untuk yang layak dan satu laporan lagi untuk yang tidak layak');
   const coordinator = need(b.coordinator, 'Koordinator', 100); if (!fromPresensi && !(await people(false)).includes(coordinator)) throw bad('Koordinator harus anggota aktif Struktur Organisasi Ruang Pangan terkini');
   const vols = fromPresensi ? [...new Set(b.volunteers || [])].filter((n) => n !== coordinator) : pick(b.volunteers, await people(true), 'Food Heroes', { min: 1 }); const collab = pick(b.collab, await collabs(), 'Kolaborator');
   const ph = (v, label) => { const f = str(v, 80); if (!FILE_RE.test(f) || /\.pdf$/.test(f)) throw bad(`${label} wajib diunggah (1 foto)`); return f; };
@@ -283,15 +284,16 @@ const pcsOf = (l) => (l.pcs_per_unit > 0 && l.unit !== 'pcs' ? ` (${dec(l.qty * 
 function portions(lines) { const m = new Map(); for (const l of lines) { const x = m.get(l.unit) || { n: 0, p: 0 }; x.n += l.qty; x.p += l.qty * (l.pcs_per_unit > 0 && l.unit !== 'pcs' ? l.pcs_per_unit : 0); m.set(l.unit, x); } return [...m].map(([u, x]) => `${dec(x.n)} ${u}${x.p ? ` (${dec(x.p)} pcs)` : ''}`).join(' + '); }
 function narasi(a) { // judul bagian dibungkus *…* agar tebal di WhatsApp
   const P = a.projects; const emoji = [...new Set(P.map((p) => p.emoji))].join(''); const kind = a.kind || 'rescue';
-  const title = { rescue: 'LAPORAN FOOD RESCUE', terima: 'LAPORAN FOOD DRIVE: TERIMA DAN PILAH', distribusi: 'LAPORAN FOOD DRIVE: DISTRIBUSI' }[kind];
+  const btn = kind === 'distribusi' && P.length > 0 && P.every((p) => /back to nature/i.test(p.project_name)); // Food Back to Nature: donasi tidak layak konsumsi yang diolah
+  const title = btn ? 'LAPORAN FOOD BACK TO NATURE' : { rescue: 'LAPORAN FOOD RESCUE', terima: 'LAPORAN FOOD DRIVE: TERIMA DAN PILAH', distribusi: 'LAPORAN FOOD DRIVE: DISTRIBUSI' }[kind];
   const L = [`📢 ${title} ${emoji}`, `*${P.map((p) => p.project_name).join(' + ')}*`, '', '*Detail Kegiatan*', `1. Hari, Tanggal: ${tgl(a.act_date)}`, `2. ${kind === 'terima' ? 'Lokasi Penerimaan' : 'Lokasi Pembagian'}: ${a.location}`];
   const x = kind === 'distribusi' ? 2 : 0; if (x) L.push(`3. Google Maps: ${a.maps_url || '-'}`, `4. Penerima Manfaat: ${a.penerima || '-'}`);
   if (P.length === 1) L.push(`${3 + x}. Bentuk Donasi: ${P[0].form}`, `${4 + x}. Donatur: ${P[0].donor}`);
   else P.forEach((p, i) => L.push(`${3 + x + i * 2}. Bentuk Donasi ${i + 1}: ${p.form}`, `${4 + x + i * 2}. Donatur ${i + 1}: ${p.donor}`));
   L.push(`${L.length - 3}. Kolaborator: ${a.collab && a.collab.length ? a.collab.join(', ') : '-'}`, '');
-  const porsi = (p) => { const o = [`1. Jumlah Porsi: ${portions(p.lines)}`]; if (p.lines.length > 1 || p.lines.some((l) => l.grade === 'tidak')) p.lines.forEach((l) => o.push(`    - ${l.variant_name}: ${dec(l.qty)} ${l.unit}${pcsOf(l)}${kind === 'distribusi' ? ` (${GRADE_NAME[l.grade] || GRADE_NAME.layak})` : ''}`)); return o; };
+  const porsi = (p) => { const o = [`1. Jumlah Porsi${btn ? ' Diolah' : ''}: ${portions(p.lines)}`]; if (p.lines.length > 1 || p.lines.some((l) => l.grade === 'tidak')) p.lines.forEach((l) => o.push(`    - ${l.variant_name}: ${dec(l.qty)} ${l.unit}${pcsOf(l)}${kind === 'distribusi' ? ` (${GRADE_NAME[l.grade] || GRADE_NAME.layak})` : ''}`)); return o; };
   const pilah = (p) => ['*Hasil Pilah:*', ...p.lines.flatMap((l) => [`- ${l.variant_name} (${l.unit}) diterima ${dec(l.qty)}`, `    Layak Konsumsi: ${dec(l.qty_layak ?? l.qty)}${l.deadline_layak ? ` · distribusi paling lambat ${tglS(l.deadline_layak)}` : ''}`, `    Tidak Layak Konsumsi: ${dec(l.qty_tidak || 0)}${l.deadline_tidak ? ` · distribusi paling lambat ${tglS(l.deadline_tidak)}` : ''}`])];
-  const gr = (p) => (kind === 'distribusi' ? ['layak', 'tidak'].map((g) => { const ls = p.lines.filter((l) => (l.grade || 'layak') === g); return `    ${GRADE_NAME[g]}: ${ls.length ? portions(ls) : '0'}`; }) : []);
+  const gr = (p) => (kind === 'distribusi' && !btn ? ['layak', 'tidak'].map((g) => { const ls = p.lines.filter((l) => (l.grade || 'layak') === g); return `    ${GRADE_NAME[g]}: ${ls.length ? portions(ls) : '0'}`; }) : []);
   const impact = (p) => [...porsi(p), ...gr(p), `2. Jumlah Penerima Manfaat: ${dot(p.people)} orang`, `3. Estimasi Berat Donasi: ${kg(p.kg)}`, `4. Estimasi Pencegahan Emisi Co2: ${dec(p.co2e)} kg CO2e`, `5. Estimasi Penyetaraan Rupiah: ${rp(p.rupiah)}`];
   if (kind === 'terima') { // laporan penerimaan: hanya donasi yang diterima (tanpa penerima manfaat dan keluasan dampak)
     L.push('*Detail Donasi:*');

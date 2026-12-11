@@ -2,10 +2,11 @@ import { modal, toast, photoUrl, esc } from './core.js';
 
 /* Story Instagram (1125×2000): template + data laporan, digambar di browser (canvas) dan dapat diunduh.
    Template baru = satu gambar 1125×2000 di public/img + satu entri di TEMPLATES (posisi sama bila rancangannya sama).
-   kind = jenis laporan; photo = kolom foto bersama penerima manfaat (Food Drive Distribusi hanya punya photo_receive); judul = true bila judul "Apresiasi kepada:" harus dicetak di atas template lama. */
+   kind = jenis laporan; grade = kondisi donasi yang dihitung di story (Food Drive Distribusi: layak / tidak layak konsumsi, dilaporkan terpisah); photo = kolom foto bersama penerima manfaat (Food Drive Distribusi hanya punya photo_receive); judul = true bila judul "Apresiasi kepada:" harus dicetak di atas template lama. */
 const TEMPLATES = [
-  { project: 'Bread Rescue x Holland Bakery', kind: 'rescue', photo: 'photo_group', img: '/img/story-bread-rescue.webp', judul: true, rp: { x: 557, y: 1346, size: 88, align: 'center', prefix: 'Rp', maxW: 900 }, names: { x: 80, w: 950 } },
-  { project: 'Fruit Drive x Sunpride', kind: 'distribusi', photo: 'photo_receive', img: '/img/story-fruit-drive.webp', judul: false, rp: { x: 557, y: 1346, size: 88, align: 'center', prefix: 'Rp', maxW: 900 }, names: { x: 103, w: 920 } },
+  { project: 'Bread Rescue x Holland Bakery', kind: 'rescue', grade: 'layak', photo: 'photo_group', img: '/img/story-bread-rescue.webp', judul: true, rp: { x: 557, y: 1346, size: 88, align: 'center', prefix: 'Rp', maxW: 900 }, names: { x: 80, w: 950 } },
+  { project: 'Fruit Drive x Sunpride', kind: 'distribusi', grade: 'layak', photo: 'photo_receive', img: '/img/story-fruit-drive.webp', judul: false, rp: { x: 557, y: 1346, size: 88, align: 'center', prefix: 'Rp', maxW: 900 }, names: { x: 103, w: 920 } },
+  { project: 'Food Back to Nature x Sunpride', kind: 'distribusi', grade: 'tidak', photo: 'photo_receive', img: '/img/story-food-back-to-nature.webp', judul: false, rp: { x: 557, y: 1346, size: 88, align: 'center', prefix: 'Rp', maxW: 900 }, names: { x: 103, w: 920 } },
 ];
 const templateOf = (a) => Array.isArray(a.projects) ? TEMPLATES.find((t) => a.kind === t.kind && !!a[t.photo] && a.projects.some((p) => p.project_name === t.project)) : undefined;
 export const storyEligible = (a) => !!templateOf(a);
@@ -28,8 +29,8 @@ export async function makeStory(a, { photoSrc } = {}) {
   const white = (t, X, Y, maxW, sz, wt, align = 'left') => { x.save(); x.fillStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 8; x.shadowOffsetY = 2; x.textAlign = align; x.textBaseline = 'alphabetic'; fit(t, maxW, sz, wt); x.fillText(t, X, Y); x.restore(); };
   white(tgl(a.act_date), 110, 1176, 900, 40, 700); white(a.location || '', 110, 1228, 900, 42, 400);
   const T0 = a.totals || { people: 0, kg: 0, co2e: 0, rupiah: 0 };
-  // Food Drive Distribusi: story hanya menghitung yang layak konsumsi (porsi, berat, CO2e, rupiah dari baris layak); penerima manfaat tetap.
-  const lines = a.projects.flatMap((p) => p.lines).filter((l) => (l.grade || 'layak') !== 'tidak'), sum = (k) => lines.reduce((n, l) => n + (Number(l[k]) || 0), 0);
+  // Food Drive Distribusi: story hanya menghitung donasi sesuai kondisi template (layak atau tidak layak konsumsi): porsi, berat, CO2e, rupiah dari barisnya; penerima manfaat tetap.
+  const lines = a.projects.flatMap((p) => p.lines).filter((l) => (l.grade || 'layak') === tp.grade), sum = (k) => lines.reduce((n, l) => n + (Number(l[k]) || 0), 0);
   const T = a.kind === 'distribusi' ? { people: T0.people, kg: sum('kg'), co2e: sum('co2e'), rupiah: sum('rupiah') } : T0;
   white(tp.rp.prefix + dot(T.rupiah), tp.rp.x, tp.rp.y, tp.rp.maxW, tp.rp.size, 700, tp.rp.align);
   const porsi = lines.reduce((n, l) => n + l.qty * (l.unit !== 'pcs' && l.pcs_per_unit > 0 ? l.pcs_per_unit : 1), 0);
