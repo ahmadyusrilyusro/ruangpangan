@@ -65,7 +65,7 @@ async function kirim(x, ke, url, redraw) { try { await api(`/konten/items/${x.id
 function geser(x, ke, redraw) {
   if (!x.stages.includes(ke)) return toast('Tahap itu dilewati untuk jenis konten ini', 'err'); const from = x.stages.indexOf(x.status), to = x.stages.indexOf(ke); if (to === from) return;
   const b = to > from ? buktiOf(x, ke) : null; if (!b) return kirim(x, ke, '', redraw);
-  const m = modal(`Pindah ke ${STG[ke]}`, `<div class="alert err" id="ke" hidden></div><p class="small">${esc(x.title)}. ${esc(b[1])} wajib diisi lebih dulu.</p>${field(b[1], `<input class="in" id="ku" placeholder="https://" value="${esc(x.evid[b[0]]?.url || '')}">`, { req: 1 })}`,
+  const m = modal(`Pindah ke ${STG[ke]}`, `<div class="alert err" id="ke" hidden></div><p class="small">${esc(x.title)}. ${esc(b[1])} wajib diisi lebih dulu.</p>${field(b[1], `<input class="in" id="ku" placeholder="Tempel tautan, mis. docs.google.com/…" value="${esc(x.evid[b[0]]?.url || '')}">`, { req: 1 })}`,
     { footer: '<button class="btn ghost" data-close>Batal</button><button class="btn" id="kok">Simpan dan pindah</button>' });
   m.el.querySelector('#kok').onclick = (e) => busy(e.currentTarget, async () => { const ok = await kirim(x, ke, m.el.querySelector('#ku').value, redraw); if (ok) m.close(); });
 }

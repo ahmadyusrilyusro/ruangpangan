@@ -38,7 +38,7 @@ const js = (s, d) => { try { return JSON.parse(s || ''); } catch { return d; } }
 const parse = (x) => ({ ...x, platforms: js(x.platforms, []), stages: js(x.stages, []), pic: js(x.pic, {}), due: js(x.due, {}), evid: js(x.evid, {}) });
 const config = async () => ({ ...DEFAULT, ...js((await q1('SELECT data FROM konten_config WHERE id=1'))?.data, {}) });
 const addDays = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
-const url = (v, label) => { const u = str(v, 1000); if (!/^https?:\/\/[^\s]+$/i.test(u)) throw bad(`${label} harus berupa tautan yang diawali http:// atau https://`); return u; };
+const url = (v, label) => { let u = str(v, 1000); if (u && !/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) u = 'https://' + u.replace(/^\/+/, ''); if (!/^https?:\/\/[^\s\/]+\.[^\s\/]+(\S*)$/i.test(u)) throw bad(`${label} tidak valid. Tempel tautan yang bisa dibuka, mis. docs.google.com/…`); return u; }; // awalan https:// ditambahkan otomatis bila tidak ada
 const BUKTI = { design: ['script', 'Tautan script'], upload: ['design', 'Tautan desain'], done: ['done', 'Tautan postingan atau berkas'] }; // tahap tujuan → kunci bukti
 
 /* tahap yang dipakai kartu menurut aturan jenis (dan pilihan "perlu script") */

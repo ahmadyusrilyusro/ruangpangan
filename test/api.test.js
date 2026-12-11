@@ -1568,7 +1568,7 @@ test('manajemen konten: aturan jenis, bukti saat geser, otorisasi, dan pengatura
   // bukti saat geser (konten edukasi: plan → script → design → upload → done)
   const mv = (id, ke, url) => call('POST', `/api/konten/items/${id}/pindah`, { ke, url }); const id = e.body.id;
   assert.equal((await mv(id, 'design')).status, 400, 'tidak boleh loncat tahap'); assert.equal((await mv(id, 'script')).status, 200);
-  assert.equal((await mv(id, 'design')).status, 400, 'tautan script wajib'); assert.equal((await mv(id, 'design', 'bukan-tautan')).status, 400); assert.equal((await mv(id, 'design', 'https://docs.google.com/x')).status, 200);
+  assert.equal((await mv(id, 'design')).status, 400, 'tautan script wajib'); assert.equal((await mv(id, 'design', 'bukan tautan')).status, 400); const g1 = await mv(id, 'design', 'docs.google.com/x'); assert.equal(g1.status, 200); assert.equal(g1.body.evid.script.url, 'https://docs.google.com/x', 'awalan https:// ditambahkan otomatis');
   assert.equal((await mv(id, 'upload')).status, 400, 'tautan desain wajib'); assert.equal((await mv(id, 'upload', 'https://drive.google.com/d')).status, 200);
   assert.equal((await mv(id, 'done')).status, 400, 'tautan postingan wajib'); const dn = await mv(id, 'done', 'https://instagram.com/p/x'); assert.equal(dn.status, 200); assert.ok(dn.body.done_at); assert.equal(dn.body.evid.done.url, 'https://instagram.com/p/x');
   const cp = await call('POST', `/api/konten/items/${id}/caption`); assert.equal(cp.status, 200); assert.ok(cp.body.caption.includes('Edukasi') && cp.body.caption.includes('#RuangPangan'));
