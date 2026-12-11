@@ -31,7 +31,7 @@ const dayOf = (md, year) => (md === '02-29' && !leap(year) ? `${year}-02-28` : `
 async function inMonth(month, user) {
   const y = +month.slice(0, 4), mm = month.slice(5, 7); const ws = await q('SELECT celebrant_id,from_id FROM birthday_wishes WHERE year=?', y);
   const pic = await canAdd(user, 'ucapan_ultah'), hariIni = todayStr();
-  return (await members()).filter((m) => dayOf(m.md, y).slice(5, 7) === mm).map((m) => ({ kartu: dayOf(m.md, y) === hariIni && (pic || m.id === user.id),  type: 'birthday', date: dayOf(m.md, y), kind: 'Ulang Tahun', name: m.name, full: m.full, position: m.position, division: m.division, loc: '', tag: '', userId: m.id, self: m.id === user.id, count: ws.filter((w) => w.celebrant_id === m.id).length, wished: ws.some((w) => w.celebrant_id === m.id && w.from_id === user.id) }));
+  return (await members()).filter((m) => dayOf(m.md, y).slice(5, 7) === mm).map((m) => ({ kartu: dayOf(m.md, y) <= hariIni && y === +hariIni.slice(0, 4) && (pic || m.id === user.id),  type: 'birthday', date: dayOf(m.md, y), kind: 'Ulang Tahun', name: m.name, full: m.full, position: m.position, division: m.division, loc: '', tag: '', userId: m.id, self: m.id === user.id, count: ws.filter((w) => w.celebrant_id === m.id).length, wished: ws.some((w) => w.celebrant_id === m.id && w.from_id === user.id) }));
 }
 /* notifikasi lonceng untuk yang berulang tahun: rekan yang merayakan hari ini */
 async function received(user) {
@@ -50,13 +50,13 @@ function router({ WRITE }) {
     if (ins.changes > 0) await PUSH.sendToUsers([id], { title: 'Selamat ulang tahun 🎂', body: 'Seorang rekan merayakan ulang tahunmu di Rangkulan!', url: '/#/home', tag: 'ultah-' + id }).catch(() => {});
     res.status(201).json({ ok: true, count: (await q1('SELECT COUNT(*) c FROM birthday_wishes WHERE celebrant_id=? AND year=?', id, y)).c });
   });
-  /* data kartu ucapan (gambar dibuat di browser): hanya hari H, untuk yang berulang tahun dan PIC (Otorisasi Menu: ucapan_ultah). Departemen: President = Executive, lainnya nama divisi */
+  /* data kartu ucapan (gambar dibuat di browser): sejak hari H sampai akhir tahun berjalan (tanggal yang sudah lewat tetap bisa), untuk yang berulang tahun dan PIC (Otorisasi Menu: ucapan_ultah). Departemen: President = Executive, lainnya nama divisi */
   r.get('/ultah/kartu/:id', async (req, res) => {
     const id = parseInt(req.params.id, 10); const m = id ? (await members()).find((x) => x.id === id) : null; if (!m) throw new HttpError(404, 'Anggota tidak ditemukan');
-    const t = todayStr(); if (dayOf(m.md, +t.slice(0, 4)) !== t) throw bad('Kartu ucapan hanya dapat dibuat pada hari ulang tahunnya');
+    const t = todayStr(), tgl = dayOf(m.md, +t.slice(0, 4)); if (tgl > t) throw bad('Kartu ucapan baru dapat dibuat mulai hari ulang tahunnya');
     if (m.id !== req.user.id && !(await canAdd(req.user, 'ucapan_ultah'))) throw new HttpError(403, 'Anda belum diberi akses kartu ucapan ulang tahun. Hubungi administrator.');
     const ph = await q1('SELECT photo_ceremony FROM user_profiles WHERE user_id=?', id); if (!ph?.photo_ceremony) throw bad(`Foto seremoni ${m.name} belum diunggah di profil`);
-    res.json({ nama: m.name, dept: m.position === 'President' ? 'Executive' : (m.division || m.position || ''), tanggal: t, photo: ph.photo_ceremony });
+    res.json({ nama: m.name, dept: m.position === 'President' ? 'Executive' : (m.division || m.position || ''), tanggal: tgl, photo: ph.photo_ceremony });
   });
   /* batalkan perayaan (seperti membatalkan like) */
   r.delete('/ultah/rayakan/:id', WRITE, async (req, res) => {
