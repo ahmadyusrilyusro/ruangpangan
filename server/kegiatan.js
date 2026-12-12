@@ -20,6 +20,9 @@ const GROUPS = { sust_creative: ['Food Creative Campaign', 'SCC'], sust_nature: 
 const MENU_OF = (g) => (g.startsWith('sust_') ? 'sustainability' : g === 'delegasi' || g === 'pemateri' ? 'tetamu' : g.startsWith('kemitraan_') ? 'kemitraan' : g.startsWith('pendanaan_') ? 'pendanaan' : 'event');
 const KEYS = Object.keys(GROUPS);
 /* setiap kategori (project, partnership, event) punya dua jenis penugasan: langsung dan konfirmatif. Bawaan: langsung; untuk event: konfirmatif. */
+/* kategori event (Ruang Pangan Event); Catalyst konfirmatif dapat dibatasi per angkatan masuk kuliah */
+const KATEGORI = ['Open Recruitment', 'Welcoming Party', 'Farewell Party', 'One Fine Day', 'Ruang Pangan Catalyst', 'Ruang Pangan Academy', 'Sport and Play'];
+const CATALYST = 'Ruang Pangan Catalyst', ANGKATAN = ['23', '24', '25', '26'];
 const modesOf = (g) => (/^event_/.test(g) ? ['konfirmatif', 'langsung'] : ['langsung', 'konfirmatif']);
 
 const DDL = [
@@ -31,6 +34,7 @@ const DDL = [
 DDL.push('ALTER TABLE kg_activities ADD COLUMN IF NOT EXISTS start_time TEXT', 'ALTER TABLE kg_activities ADD COLUMN IF NOT EXISTS lapor_tanpa_presensi INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE kg_activities ADD COLUMN IF NOT EXISTS lapor_izin_alasan TEXT');
 DDL.push("ALTER TABLE kg_activities ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'langsung'");
 DDL.push("ALTER TABLE kg_activities ADD COLUMN IF NOT EXISTS panitia TEXT NOT NULL DEFAULT 'Lunik'", "ALTER TABLE kg_activities ADD COLUMN IF NOT EXISTS jobs TEXT NOT NULL DEFAULT '{}'");
+DDL.push("ALTER TABLE kg_activities ADD COLUMN IF NOT EXISTS kategori TEXT NOT NULL DEFAULT ''", "ALTER TABLE kg_activities ADD COLUMN IF NOT EXISTS angkatan TEXT NOT NULL DEFAULT '[]'");
 onInit(() => tx(async () => { for (const s of DDL) await run(s); }));
 
 const people = async (withYayasan) => (await q(`SELECT DISTINCT name FROM org_members WHERE status='Aktif' AND ${withYayasan ? "(org='Yayasan' OR (org='Ruang Pangan' AND period LIKE 'Aksanara%'))" : "org='Ruang Pangan' AND period LIKE 'Aksanara%'"} ORDER BY name`)).map((x) => x.name);
@@ -43,7 +47,7 @@ const pick = (v, ok, label, min = 0) => {
 const AKSES = require('./akses');
 const ADD = AKSES.ADD((req) => MENU_OF(KEYS.includes(req.body?.grp) ? req.body.grp : 'event_internal'));
 const MANAGE = (req, res, next) => (req.user.role === 'admin' ? next() : res.status(403).json({ error: 'Hanya administrator yang dapat mengubah atau menghapus aktivitas' })); // ubah/hapus: admin saja
-const parse = (x) => ({ ...x, jobs: JSON.parse(x.jobs || '{}'), members: JSON.parse(x.members || '[]'), photos: JSON.parse(x.photos || '[]') });
+const parse = (x) => ({ ...x, angkatan: JSON.parse(x.angkatan || '[]'), jobs: JSON.parse(x.jobs || '{}'), members: JSON.parse(x.members || '[]'), photos: JSON.parse(x.photos || '[]') });
 const grpOf = (v) => oneOf(str(v), KEYS, 'Kategori');
 
 /* aktivitas terbuka yang menugaskan pengguna ini (untuk lonceng notifikasi) */
@@ -55,7 +59,11 @@ async function myActivities(user) {
 
 module.exports = function kegiatanRouter({ WRITE, ADMIN, idem }) {
   const r = express.Router();
-  const input = async (b, strict = true) => ({
+  const input = async (b, strict = true) => { const d = await input0(b, strict); let kategori = '', angkatan = [];
+    if (d.grp === 'event_internal') { kategori = str(b.kategori, 50) || ''; if (kategori) oneOf(kategori, KATEGORI, 'Kategori'); else if (strict) throw bad('Pilih kategori event'); }
+    if (kategori === CATALYST && d.mode === 'konfirmatif') { angkatan = [...new Set((Array.isArray(b.angkatan) ? b.angkatan : []).map(String))].sort(); if (!angkatan.length || angkatan.some((a) => !ANGKATAN.includes(a))) throw bad('Pilih minimal satu angkatan (23, 24, 25, 26)'); }
+    return { ...d, kategori, angkatan }; };
+  const input0 = async (b, strict = true) => ({
     start: jam(b.start_time, strict), grp: grpOf(b.grp), mode: oneOf(str(b.mode) || modesOf(grpOf(b.grp))[0], modesOf(grpOf(b.grp)), 'Jenis penugasan'), title: need(b.title, 'Nama kegiatan', 150), date: dateOnly(b.act_date, 'Tanggal', true), location: str(b.location, 150) || '', description: str(b.description, 1000) || '',
     coordinator: await (async () => { const c = need(b.coordinator, 'Koordinator', 100); if (!(await people(false)).includes(c)) throw bad('Koordinator harus anggota aktif Struktur Organisasi Ruang Pangan terkini'); return c; })(),
     members: pick(b.members, await people(true), 'Anggota Regu Tugas'),
@@ -65,7 +73,7 @@ module.exports = function kegiatanRouter({ WRITE, ADMIN, idem }) {
     await run('DELETE FROM kg_participants WHERE activity_id=?', id);
     for (const n of new Set([d.coordinator, ...d.members])) await run('INSERT INTO kg_participants(activity_id,name,assigned,hadir) VALUES(?,?,1,0)', id, n);
   }
-  r.get('/kg/config', async (req, res) => res.json({ modes: modesOf(KEYS.includes(req.query.grp) ? req.query.grp : ''), can_manage: req.user.role === 'admin', can_add: await AKSES.canAdd(req.user, MENU_OF(KEYS.includes(req.query.grp) ? req.query.grp : 'event_internal')), people: await people(true), koordinator: await people(false) }));
+  r.get('/kg/config', async (req, res) => res.json({ kategori: req.query.grp === 'event_internal' ? KATEGORI : [], catalyst: CATALYST, angkatan: ANGKATAN, modes: modesOf(KEYS.includes(req.query.grp) ? req.query.grp : ''), can_manage: req.user.role === 'admin', can_add: await AKSES.canAdd(req.user, MENU_OF(KEYS.includes(req.query.grp) ? req.query.grp : 'event_internal')), people: await people(true), koordinator: await people(false) }));
   r.get('/kg/agendas', async (req, res) => {
     const grp = grpOf(req.query.grp); const al = await FR.aliases(req.user);
     const rows = (await q("SELECT * FROM kg_activities WHERE grp=? AND status='Direncanakan' ORDER BY act_date, id", grp)).map(parse).map((g) => { const mine = al.has(g.coordinator) || g.members.some((m) => al.has(m)); return { ...g, mine, need_confirm: false, can_report: mine && g.act_date <= todayStr() }; });
@@ -86,14 +94,15 @@ module.exports = function kegiatanRouter({ WRITE, ADMIN, idem }) {
   r.post('/kg/agendas', ADD, idem, async (req, res) => {
     const d = withCrew(await input(req.body, true), req.body); const t = nowStr();
     if (d.date < todayStr() && req.user.role !== 'admin') throw new HttpError(403, 'Aktivitas dengan tanggal yang sudah lewat (backdate) hanya dapat ditambahkan admin');
-    const id = await tx(async () => { const nid = (await run('INSERT INTO kg_activities(code,grp,mode,title,act_date,start_time,location,description,coordinator,members,panitia,jobs,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', await nextCode(GROUPS[d.grp][1], d.date.slice(0, 4)), d.grp, d.mode, d.title, d.date, d.start, d.location, d.description, d.coordinator, JSON.stringify(d.members), d.panitia, d.jobs, req.user.id, t, t)).lastInsertRowid; await syncAssigned(nid, d); return nid; });
-    if (d.mode === 'konfirmatif') await PUSH.notifyAksanara({ title: 'Konfirmasi kehadiran', body: `${d.title} · ${tglId(d.date)}. Hadir atau tidak?`, url: '/#/' + d.grp, tag: 'kg-' + id });
+    const id = await tx(async () => { const nid = (await run('INSERT INTO kg_activities(code,grp,mode,title,act_date,start_time,location,description,coordinator,members,panitia,jobs,kategori,angkatan,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', await nextCode(GROUPS[d.grp][1], d.date.slice(0, 4)), d.grp, d.mode, d.title, d.date, d.start, d.location, d.description, d.coordinator, JSON.stringify(d.members), d.panitia, d.jobs, d.kategori, JSON.stringify(d.angkatan), req.user.id, t, t)).lastInsertRowid; await syncAssigned(nid, d); return nid; });
+    if (d.mode === 'konfirmatif') { const pl = { title: 'Konfirmasi kehadiran', body: `${d.title}${d.angkatan.length ? ' (angkatan ' + d.angkatan.join(', ') + ')' : ''} · ${tglId(d.date)}. Hadir atau tidak?`, url: '/#/' + d.grp, tag: 'kg-' + id };
+      if (d.angkatan.length) { try { await PUSH.sendToUsers((await KF.cohorts()).filter((c) => d.angkatan.includes(c.yy)).map((c) => c.uid), pl); } catch { /* push gagal tidak menggagalkan penyimpanan */ } } else await PUSH.notifyAksanara(pl); }
     await audit(req.user, 'TAMBAH', 'kegiatan', id, `${GROUPS[d.grp][0]} · ${d.title}`, req.ip); res.status(201).json(parse(await q1('SELECT * FROM kg_activities WHERE id=?', id)));
   });
   r.put('/kg/agendas/:id', MANAGE, async (req, res) => {
     const cur = await q1('SELECT id,status,grp FROM kg_activities WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Aktivitas tidak ditemukan'); if (cur.status !== 'Direncanakan') throw bad('Aktivitas yang sudah dilaporkan tidak dapat diubah');
     const d = withCrew(await input({ ...req.body, grp: cur.grp }, false), req.body);
-    await tx(async () => { await run('UPDATE kg_activities SET mode=?,title=?,act_date=?,start_time=COALESCE(?,start_time),location=?,description=?,coordinator=?,members=?,panitia=?,jobs=?,updated_at=? WHERE id=?', d.mode, d.title, d.date, d.start, d.location, d.description, d.coordinator, JSON.stringify(d.members), d.panitia, d.jobs, nowStr(), cur.id); await syncAssigned(cur.id, d); });
+    await tx(async () => { await run('UPDATE kg_activities SET mode=?,title=?,act_date=?,start_time=COALESCE(?,start_time),location=?,description=?,coordinator=?,members=?,panitia=?,jobs=?,kategori=?,angkatan=?,updated_at=? WHERE id=?', d.mode, d.title, d.date, d.start, d.location, d.description, d.coordinator, JSON.stringify(d.members), d.panitia, d.jobs, d.kategori, JSON.stringify(d.angkatan), nowStr(), cur.id); await syncAssigned(cur.id, d); });
     await audit(req.user, 'UBAH', 'kegiatan', cur.id, d.title, req.ip); res.json(parse(await q1('SELECT * FROM kg_activities WHERE id=?', cur.id)));
   });
   r.delete('/kg/agendas/:id', MANAGE, async (req, res) => {

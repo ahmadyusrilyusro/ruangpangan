@@ -26,18 +26,30 @@ function groupByDept(names, info) {
 }
 const myName = async (user) => { const al = await aliases(user); return (await aksanara()).find((n) => al.has(n)) || null; }; // nama pengguna di daftar Aksanara (null = bukan Aksanara)
 
+/* angkatan masuk kuliah (2 digit) tiap anggota Aksanara: tahun mulai pendidikan D3/D4/S1 paling awal di Profil; tanpa data = tidak diketahui (dikecualikan dari konfirmasi per angkatan) */
+async function cohorts() {
+  const out = [];
+  for (const r of await q("SELECT o.name, u.id uid, p.data FROM org_members o JOIN users u ON u.member_no=o.member_no AND u.active=1 JOIN user_profiles p ON p.user_id=u.id WHERE o.status='Aktif' AND o.org='Ruang Pangan' AND o.period LIKE 'Aksanara%' ORDER BY o.id")) {
+    let d = {}; try { d = JSON.parse(r.data || '{}'); } catch { /* profil rusak: tidak diketahui */ }
+    const ys = (Array.isArray(d.education) ? d.education : []).filter((e) => e && ['D3', 'D4', 'S1'].includes(e.jenjang) && /^\d{4}-\d{2}$/.test(e.mulai || '')).map((e) => e.mulai.slice(0, 4)).sort();
+    if (ys.length) out.push({ name: r.name, uid: r.uid, yy: ys[0].slice(2) });
+  }
+  return out;
+}
+const angOf = (g) => { try { const a = typeof g.angkatan === 'string' ? JSON.parse(g.angkatan) : g.angkatan; return Array.isArray(a) ? a : []; } catch { return []; } };
+
 /* tambahkan rekap jawaban ke baris aktivitas konfirmatif */
 async function attach(src, rows, user) {
   const ids = rows.filter((g) => g.mode === 'konfirmatif').map((g) => g.id); if (!ids.length) return rows;
-  const info = await aksanaraInfo(), all = info.map((m) => m.name), me = await myName(user);
+  const info0 = await aksanaraInfo(), me = await myName(user); const co = rows.some((g) => g.mode === 'konfirmatif' && angOf(g).length) ? await cohorts() : [];
   const rs = await q(`SELECT agenda_id,name,answer,note FROM ag_responses WHERE src=? AND agenda_id IN (${ids.map(() => '?').join(',')}) ORDER BY COALESCE(first_answered_at, answered_at), id`, src, ...ids); // urutan konfirmasi = jawaban pertama
-  return rows.map((g) => { if (g.mode !== 'konfirmatif') return g; const mine = rs.filter((r) => r.agenda_id === g.id); const done = new Set(mine.map((r) => r.name));
-    return { ...g, can_respond: !!me, my_response: mine.find((r) => r.name === me) || null, resp: { hadir: mine.filter((r) => r.answer === 'Hadir').map((r) => r.name), tidak: mine.filter((r) => r.answer !== 'Hadir').map((r) => ({ name: r.name, note: r.note })), belum: all.filter((n) => !done.has(n)), belum_grup: groupByDept(all.filter((n) => !done.has(n)), info) } }; });
+  return rows.map((g) => { if (g.mode !== 'konfirmatif') return g; const ang = angOf(g), ok = new Set(co.filter((c) => ang.includes(c.yy)).map((c) => c.name)), info = ang.length ? info0.filter((m) => ok.has(m.name)) : info0, all = info.map((m) => m.name); const mine = rs.filter((r) => r.agenda_id === g.id && (!ang.length || ok.has(r.name))); const done = new Set(mine.map((r) => r.name));
+    return { ...g, can_respond: !!me && (!ang.length || ok.has(me)), my_response: mine.find((r) => r.name === me) || null, resp: { hadir: mine.filter((r) => r.answer === 'Hadir').map((r) => r.name), tidak: mine.filter((r) => r.answer !== 'Hadir').map((r) => ({ name: r.name, note: r.note })), belum: all.filter((n) => !done.has(n)), belum_grup: groupByDept(all.filter((n) => !done.has(n)), info) } }; });
 }
 /* aktivitas konfirmatif yang belum dijawab pengguna (lonceng notifikasi) */
 async function pending(user) {
   const me = await myName(user); if (!me) return [];
-  const kg = await q("SELECT x.id,x.grp,x.title,x.act_date FROM kg_activities x WHERE x.status='Direncanakan' AND x.mode='konfirmatif' AND NOT EXISTS(SELECT 1 FROM ag_responses r WHERE r.src='kg' AND r.agenda_id=x.id AND r.name=?) ORDER BY x.act_date", me);
+  const co = await cohorts(), yy = co.find((c) => c.name === me)?.yy; const kg = (await q("SELECT x.id,x.grp,x.title,x.act_date,x.angkatan FROM kg_activities x WHERE x.status='Direncanakan' AND x.mode='konfirmatif' AND NOT EXISTS(SELECT 1 FROM ag_responses r WHERE r.src='kg' AND r.agenda_id=x.id AND r.name=?) ORDER BY x.act_date", me)).filter((g) => { const a = angOf(g); return !a.length || (yy && a.includes(yy)); });
   const fr = await q("SELECT g.id,g.kind,g.agenda_date act_date,p.name title FROM fr_agendas g JOIN fr_projects p ON p.id=g.project_id WHERE g.status='Direncanakan' AND g.mode='konfirmatif' AND NOT EXISTS(SELECT 1 FROM ag_responses r WHERE r.src='fr' AND r.agenda_id=g.id AND r.name=?) ORDER BY g.agenda_date", me);
   return [...kg.map((g) => ({ id: g.id, agenda_date: g.act_date, project_name: g.title, label: 'Konfirmasi kehadiran', role: 'Hadir atau tidak?', link: '#/' + g.grp })), ...fr.map((g) => ({ id: g.id, agenda_date: g.act_date, project_name: g.title, label: 'Konfirmasi kehadiran', role: 'Hadir atau tidak?', link: g.kind === 'rescue' ? '#/foodrescue' : '#/fooddrive' }))];
 }
@@ -49,7 +61,8 @@ function router({ WRITE, ADMIN }) {
     if (answer === 'Tidak hadir' && !note) throw bad('Isi catatan alasan tidak hadir');
     const me = await myName(req.user); if (!me) throw new HttpError(403, 'Hanya anggota Ruang Pangan (Aksanara) yang menjawab konfirmasi kehadiran');
     await tx(async () => {
-      const g = await q1(`SELECT id,status,mode,${src === 'kg' ? 'act_date' : 'agenda_date'} d,start_time FROM ${TABLE[src]} WHERE id=?`, req.body.agenda_id); if (!g) throw new HttpError(404, 'Aktivitas tidak ditemukan');
+      const g = await q1(`SELECT id,status,mode,${src === 'kg' ? 'act_date' : 'agenda_date'} d,start_time${src === 'kg' ? ',angkatan' : ''} FROM ${TABLE[src]} WHERE id=?`, req.body.agenda_id); if (!g) throw new HttpError(404, 'Aktivitas tidak ditemukan');
+      const ang = src === 'kg' ? angOf(g) : []; if (ang.length && !(await cohorts()).some((c) => c.name === me && ang.includes(c.yy))) throw new HttpError(403, `Konfirmasi ini khusus angkatan ${ang.join(', ')}`);
       if (g.start_time && nowStr() >= `${g.d}T${g.start_time}:00`) throw bad('Konfirmasi sudah ditutup karena aktivitas telah dimulai');
       if (g.mode !== 'konfirmatif') throw bad('Aktivitas ini tidak memakai konfirmasi kehadiran'); if (g.status !== 'Direncanakan') throw bad('Aktivitas sudah dilaporkan; konfirmasi ditutup');
       const old = await q1('SELECT answer FROM ag_responses WHERE src=? AND agenda_id=? AND name=?', src, g.id, me); if (old?.answer === 'Hadir' && answer === 'Tidak hadir') throw bad('Jawaban Hadir tidak dapat diubah menjadi Tidak hadir');
@@ -66,4 +79,4 @@ function router({ WRITE, ADMIN }) {
   });
   return r;
 }
-module.exports = { router, attach, pending, aksanaraInfo, groupByDept };
+module.exports = { router, cohorts, attach, pending, aksanaraInfo, groupByDept };
