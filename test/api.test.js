@@ -840,6 +840,14 @@ test('pengaturan donasi: satuan ganda per varian, stok per satuan, hapus varian 
   const a2 = await ag('distribusi'); const dist = (qty, unit) => call('POST', '/api/fr/activities', rep(a2, { location: 'Asrama Uji', ben_text: 'Asrama Uji', photo_group: f1, projects: [{ project_id: fruit.id, people: 9, lines: [{ variant_id: vs[0].id, unit, qty }] }] }));
   assert.equal((await dist(6, 'box')).status, 400); // stok dihitung per satuan
   const dd = await dist(2, 'box'); assert.equal(dd.status, 201); assert.equal(dd.body.totals.kg, 24); assert.equal(dd.body.totals.rupiah, 300000);
+  { // Food Back to Nature: varian dari stok Tidak Layak project Food Drive (donatur sama), hanya kondisi Tidak Layak
+    const a4 = await ag('terima'); const tt = await call('POST', '/api/fr/activities', rep(a4, { location: 'Gudang', projects: [{ project_id: fruit.id, lines: [{ variant_id: vs[0].id, unit: 'pcs', qty: 4, qty_layak: 0, qty_tidak: 4, deadline_tidak: '2026-12-01' }] }] })); assert.equal(tt.status, 201);
+    const btn = (await call('GET', '/api/fr/config?kind=distribusi')).body.projects.find((p) => /back to nature/i.test(p.name)); assert.ok(btn, 'project Food Back to Nature ada');
+    const bv = btn.variants.find((v) => v.id === vs[0].id); assert.ok(bv, 'varian dari stok Tidak Layak tampil'); assert.deepEqual(bv.grades, ['tidak']); assert.equal(bv.units.find((u) => u.unit === 'pcs').stock_tidak, 4);
+    const a5 = await ag('distribusi'); const bd = (qty, grade) => call('POST', '/api/fr/activities', rep(a5, { location: 'Kebun Uji', ben_text: 'Kompos', photo_group: f1, projects: [{ project_id: btn.id, people: 2, lines: [{ variant_id: vs[0].id, unit: 'pcs', qty, grade }] }] }));
+    assert.equal((await bd(2, 'layak')).status, 400); assert.equal((await bd(5, 'tidak')).status, 400); const ok5 = await bd(3, 'tidak'); assert.equal(ok5.status, 201); assert.equal(ok5.body.projects[0].project_name, 'Food Back to Nature x Sunpride');
+    assert.equal((await call('DELETE', '/api/fr/activities/' + ok5.body.id)).status, 200); assert.equal((await call('DELETE', '/api/fr/activities/' + tt.body.id)).status, 200); await call('DELETE', '/api/fr/agendas/' + a5.id); await call('DELETE', '/api/fr/agendas/' + a4.id);
+  }
   // hapus varian/project: ditolak selama stok ada atau masih ada aktivitas terbuka; riwayat tetap utuh sesudahnya
   assert.equal((await call('DELETE', '/api/fr/variants/' + vs[0].id)).status, 400);
   assert.equal((await call('PUT', '/api/fr/projects/' + fruit.id, { ...fruit, variants: [vs[1]] })).status, 400); // menghapus varian lewat form pun dicek stoknya

@@ -94,9 +94,10 @@ async function form(el, { kind = 'rescue', initial, agenda, confirmed, onSaved, 
   const ros = agenda && !initial ? await api(`/presensi/aktivitas/fr/${agenda.id}/roster`).catch(() => ({ wajib: false, rows: [] })) : { wajib: false, rows: [] }; const kunci = ros.wajib && state.user.role !== 'admin'; // wajib presensi: regu hadir otomatis dari presensi, tanpa tombol tambah (admin boleh menambah)
   const GN = { layak: 'Layak Konsumsi', tidak: 'Tidak Layak Konsumsi' };
   const stk = (u, g) => (g === 'tidak' ? u.stock_tidak : u.stock_layak) || 0;
-  const availUnits = (v, g) => (v?.units || []).filter((u) => kind !== 'distribusi' || (g ? stk(u, g) > 0 : stk(u, 'layak') > 0 || stk(u, 'tidak') > 0)); // Distribusi: hanya satuan/kondisi yang masih ada stoknya
+  const gr = (v) => v?.grades || ['layak', 'tidak']; // Food Back to Nature: hanya Tidak Layak Konsumsi
+  const availUnits = (v, g) => (v?.units || []).filter((u) => kind !== 'distribusi' || (g ? gr(v).includes(g) && stk(u, g) > 0 : gr(v).some((x) => stk(u, x) > 0))); // Distribusi: hanya satuan/kondisi yang masih ada stoknya
   const availVars = (pr) => (pr?.variants || []).filter((v) => availUnits(v).length);
-  const firstGrade = (v) => (availUnits(v, 'layak').length ? 'layak' : 'tidak');
+  const firstGrade = (v) => gr(v).find((g) => availUnits(v, g).length) || gr(v)[0];
   const newLine = (v, qty = '') => ({ vid: v ? String(v.id) : '', grade: v ? firstGrade(v) : 'layak', unit: v ? availUnits(v, firstGrade(v))[0].unit : '', qty, lay: '', tdk: '', dl: '', dt: '' });
   const autoLine = (pr, qty = '') => { const vs = availVars(pr); return newLine(vs.length === 1 ? vs[0] : null, qty); };
   const S = initial ? { date: initial.act_date, ben: initial.beneficiary_id ? String(initial.beneficiary_id) : '__lain', loc: initial.beneficiary_id ? '' : initial.location, coord: initial.coordinator,

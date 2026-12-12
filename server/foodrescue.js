@@ -142,6 +142,11 @@ const stockOf = (m, variantId, unit, grade) => { // tanpa grade = jumlah semua k
   const f = (g) => { const x = m.get(sk(variantId, unit, g)); return x ? net(x) : 0; };
   return grade ? f(grade) : r3(f('layak') + f('tidak'));
 };
+/* Food Back to Nature: donasi Tidak Layak Konsumsi yang diolah. Variannya diambil dari stok Tidak Layak project Food Drive lain dengan donatur sama (varian bernama sama); laporan memakai varian sumber itu sehingga stoknya berkurang. */
+const isBtn = (p) => /back to nature/i.test(p.name || '');
+const mapBtn = (ps) => ps.map((p) => { if (!isBtn(p)) return p; const src = ps.filter((s) => !isBtn(s) && s.donor === p.donor).flatMap((s) => s.variants);
+  return { ...p, variants: p.variants.map((v) => { const sv = src.find((x) => x.name.toLowerCase() === v.name.toLowerCase()); return sv ? { ...sv, grades: ['tidak'] } : null; }).filter(Boolean) }; });
+const mapIf = (kind, ps) => (kind === 'distribusi' ? mapBtn(ps) : ps);
 async function projectsWithVariants(all, program, withStock) {
   const ps = await q(`SELECT * FROM fr_projects WHERE 1=1 ${all ? '' : 'AND active=1'} ${program ? 'AND program=?' : ''} ORDER BY sort_no, id`, ...(program ? [program] : []));
   const vs = await q(`SELECT * FROM fr_variants ${all ? '' : 'WHERE active=1'} ORDER BY sort_no, id`); const us = await q(`SELECT * FROM fr_variant_units ${all ? '' : 'WHERE active=1'} ORDER BY sort_no, id`); const sm = withStock ? await stockMap() : null;
@@ -256,7 +261,7 @@ async function activityInput(b, kind = 'rescue', fromPresensi = false) {
     if (!Array.isArray(bp.lines) || !bp.lines.length) throw bad(`Minimal satu varian donasi untuk ${p.name}`);
     const usedV = new Set(); let tk = 0, tc = 0, tr = 0; const lines = [];
     for (const l of bp.lines) {
-      const v = await q1('SELECT * FROM fr_variants WHERE id=? AND project_id=?', l.variant_id, p.id); if (!v || (!v.active && !bp.keep)) throw bad(`Varian tidak valid untuk ${p.name}`);
+      const btn = kind === 'distribusi' && isBtn(p); const v = btn ? await q1("SELECT v.* FROM fr_variants v JOIN fr_projects sp ON sp.id=v.project_id WHERE v.id=? AND sp.program='drive' AND sp.donor=? AND sp.id<>? AND sp.name NOT ILIKE '%back to nature%'", l.variant_id, p.donor, p.id) : await q1('SELECT * FROM fr_variants WHERE id=? AND project_id=?', l.variant_id, p.id); if (!v || (!v.active && !bp.keep)) throw bad(`Varian tidak valid untuk ${p.name}`);
       const us = await q('SELECT * FROM fr_variant_units WHERE variant_id=? ORDER BY sort_no, id', v.id); const un = str(l.unit) || (us.find((x) => x.active) || {}).unit;
       const u = us.find((x) => x.unit === un && (x.active || bp.keep)); if (!u) throw bad(`Satuan ${un || ''} tidak tersedia untuk ${v.name}`);
       const dk = v.id + '|' + u.unit + '|' + (kind === 'distribusi' ? str(l.grade) || 'layak' : ''); if (usedV.has(dk)) throw bad(`Varian ${v.name} (${u.unit}) dipilih dua kali`); usedV.add(dk);
@@ -268,7 +273,7 @@ async function activityInput(b, kind = 'rescue', fromPresensi = false) {
         if (Math.abs(ql + qt - qty) > 0.0005) throw bad(`Pilah ${v.name} (${u.unit}): Layak (${dec(ql)}) + Tidak Layak (${dec(qt)}) harus sama dengan jumlah diterima (${dec(qty)})`);
         const dd = (val, label) => { const d0 = dateOnly(val, `Tenggat distribusi ${label} ${v.name}`, true); if (d0 < act_date) throw bad(`Tenggat distribusi ${label} ${v.name} tidak boleh sebelum tanggal penerimaan`); return d0; };
         if (ql > 0) dl = dd(l.deadline_layak, 'Layak Konsumsi'); if (qt > 0) dt = dd(l.deadline_tidak, 'Tidak Layak Konsumsi');
-      } else if (kind === 'distribusi') grade = oneOf(str(l.grade) || 'layak', GRADES, 'Kondisi makanan');
+      } else if (kind === 'distribusi') { grade = oneOf(str(l.grade) || 'layak', GRADES, 'Kondisi makanan'); if (btn && grade !== 'tidak') throw bad(`${p.name} hanya memakai stok Tidak Layak Konsumsi`); }
       tk += k; tc += c; tr += r; lines.push({ variant_id: v.id, variant_name: v.name, unit: u.unit, qty, grade, ql, qt, dl, dt, ppu: u.pcs_per_unit || null, kgu: u.kg_per_unit || 0, rpu: u.rupiah_per_unit || 0, cu: u.co2e_per_unit || 0, kg: r3(k), co2e: r3(c), rupiah: Math.round(r) });
     }
     const ppl = kind === 'terima' ? 0 : Number(bp.people); if (kind !== 'terima' && (!Number.isInteger(ppl) || ppl < 1)) throw bad(`Jumlah penerima manfaat ${p.name} harus bilangan bulat minimal 1`);
@@ -368,8 +373,8 @@ async function myAgendas(user) {
 
 module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
   const r = express.Router();
-  r.get('/fr/config', async (req, res) => { const kind = KINDS.includes(req.query.kind) ? req.query.kind : 'rescue'; res.json({ can_manage: req.user.role === 'admin', can_add: await AKSES.canAdd(req.user, menuOf(req.query.kind)), projects: await projectsWithVariants(false, programOf(kind), kind === 'distribusi'), heroes: await people(true), koordinator: await people(false), kolaborator: await collabs(), units: C.UNITS, locations: kind === 'distribusi' ? await q("SELECT id,name,city,maps_url FROM locations WHERE status='Aktif' ORDER BY (name='Kesekretariatan Ruang Pangan') DESC, name") : [], beneficiaries: kind === 'terima' ? [] : await q("SELECT id,name,city,maps_url FROM beneficiaries WHERE status='Aktif' ORDER BY name") }); });
-  r.get('/fr/projects', ADMIN, async (req, res) => res.json({ projects: await projectsWithVariants(true, KINDS.includes(req.query.kind) ? programOf(req.query.kind) : null, req.query.kind === 'distribusi'), units: C.UNITS }));
+  r.get('/fr/config', async (req, res) => { const kind = KINDS.includes(req.query.kind) ? req.query.kind : 'rescue'; res.json({ can_manage: req.user.role === 'admin', can_add: await AKSES.canAdd(req.user, menuOf(req.query.kind)), projects: mapIf(kind, await projectsWithVariants(false, programOf(kind), kind === 'distribusi')), heroes: await people(true), koordinator: await people(false), kolaborator: await collabs(), units: C.UNITS, locations: kind === 'distribusi' ? await q("SELECT id,name,city,maps_url FROM locations WHERE status='Aktif' ORDER BY (name='Kesekretariatan Ruang Pangan') DESC, name") : [], beneficiaries: kind === 'terima' ? [] : await q("SELECT id,name,city,maps_url FROM beneficiaries WHERE status='Aktif' ORDER BY name") }); });
+  r.get('/fr/projects', ADMIN, async (req, res) => res.json({ projects: mapIf(req.query.kind, await projectsWithVariants(true, KINDS.includes(req.query.kind) ? programOf(req.query.kind) : null, req.query.kind === 'distribusi')), units: C.UNITS }));
   r.post('/fr/projects', ADMIN, async (req, res) => { const d = projectInput(req.body); const id = await saveProject(null, d); await audit(req.user, 'TAMBAH', 'pengaturan donasi', id, d.name, req.ip); res.status(201).json({ id }); });
   r.put('/fr/projects/:id', ADMIN, async (req, res) => {
     const cur = await q1('SELECT id FROM fr_projects WHERE id=?', req.params.id); if (!cur) throw new HttpError(404, 'Project tidak ditemukan');
