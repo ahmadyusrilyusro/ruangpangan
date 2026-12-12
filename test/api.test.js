@@ -781,6 +781,7 @@ test('food drive: terima → stok → distribusi (stok tidak boleh negatif)', as
   assert.ok(!/Penerima Manfaat|Keluasan Dampak/.test(t.body.narasi));
   // Stok
   const stok = async (g = 'layak') => { const pr = (await call('GET', '/api/fd/stok')).body[g].find((p) => p.id === bread.id); return pr ? pr.variants[0].units[0] : { in: 0, stock: 0 }; }; // project/varian tanpa stok tidak ditampilkan
+  { const rw = (await call('GET', '/api/fr/activities?kind=terima')).body.rows.find((r) => r.id === t.body.id); assert.match(rw.terima_layak, /40/); assert.match(rw.terima_tidak, /10/); } // Riwayat Terima menampilkan hasil Pilah
   assert.deepEqual([(await stok()).in, (await stok()).stock], [40, 40]); assert.deepEqual([(await stok('tidak')).in, (await stok('tidak')).stock], [10, 10]); // dua section stok
   assert.equal((await stok()).deadline, '2026-11-25'); assert.equal((await stok('tidak')).deadline, '2026-11-23'); assert.equal(typeof (await stok()).days_left, 'number'); assert.equal((await stok()).expired, true); // tenggat lewat hanya ditandai
   // Pilah wajib dan harus pas dengan jumlah diterima; tenggat wajib bila ada isinya

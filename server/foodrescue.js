@@ -424,7 +424,9 @@ module.exports = function foodRescueRouter({ WRITE, ADMIN, idem }) {
     if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.to || '')) { w += ' AND x.act_date<=?'; a.push(req.query.to); }
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 10)); const p = Math.max(1, parseInt(req.query.page, 10) || 1);
     const total = (await q1(`SELECT COUNT(*) c FROM fr_activities x ${w}`, ...a)).c;
-    const rows = await q(`SELECT x.id,x.code,x.act_date,x.location,x.coordinator,x.kind, COALESCE(x.ben_text,(SELECT b.name FROM beneficiaries b WHERE b.id=x.beneficiary_id)) penerima,
+    const rows = await q(`SELECT x.id,x.code,x.act_date,x.location,x.coordinator,x.kind,
+      (SELECT string_agg(l.variant_name || ' ' || CAST(l.qty_layak AS TEXT) || ' ' || l.unit, ', ' ORDER BY l.id) FROM fr_act_lines l JOIN fr_act_projects ap ON ap.id=l.act_project_id WHERE ap.activity_id=x.id AND l.qty_layak>0) terima_layak,
+      (SELECT string_agg(l.variant_name || ' ' || CAST(l.qty_tidak AS TEXT) || ' ' || l.unit, ', ' ORDER BY l.id) FROM fr_act_lines l JOIN fr_act_projects ap ON ap.id=l.act_project_id WHERE ap.activity_id=x.id AND l.qty_tidak>0) terima_tidak, COALESCE(x.ben_text,(SELECT b.name FROM beneficiaries b WHERE b.id=x.beneficiary_id)) penerima,
       (SELECT string_agg(l.variant_name || ' ' || CAST(l.qty AS TEXT) || ' ' || l.unit, ', ' ORDER BY l.id) FROM fr_act_lines l JOIN fr_act_projects ap ON ap.id=l.act_project_id WHERE ap.activity_id=x.id AND l.grade='layak') porsi_layak,
       (SELECT string_agg(l.variant_name || ' ' || CAST(l.qty AS TEXT) || ' ' || l.unit, ', ' ORDER BY l.id) FROM fr_act_lines l JOIN fr_act_projects ap ON ap.id=l.act_project_id WHERE ap.activity_id=x.id AND l.grade='tidak') porsi_tidak,
       (SELECT string_agg(l.variant_name || ' ' || CAST(l.qty AS TEXT) || ' ' || l.unit, ', ' ORDER BY l.id) FROM fr_act_lines l JOIN fr_act_projects ap ON ap.id=l.act_project_id WHERE ap.activity_id=x.id) porsi,
