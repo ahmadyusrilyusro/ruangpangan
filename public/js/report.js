@@ -1,4 +1,4 @@
-import { esc, toast, rkLogo } from './core.js';
+import { esc, toast, rkLogo, initCounters } from './core.js';
 
 /* Individual Report (IQR/IAR) · TAMPILAN SAJA. Data di bawah adalah contoh (mock) dengan bentuk yang sama seperti rencana API;
    rumus: skala = clamp(mentah ÷ acuan × 100, 0, 100); IQR = Σ bobot × skala; IAR = rata-rata IQR kuartal yang sudah ditutup. */
@@ -10,10 +10,10 @@ const MOCK = {
   orang: { nama: 'Nadia Putri Rahma', no: 'RP-2026-0142', posisi: 'Team Member', dept: 'Social Impact', tim: 'Tim Food Rescue', periode: 'Aksanara 2026/2027' },
   bobot: { I: 10, M: 15, P: 20, A: 0, C: 15, T: 10, S: 30 }, acuan: { I: 8, M: 21, P: 34, A: 1, C: 13, T: 21, S: 55 },
   kuartal: {
-    '2026-Q4': { mentah: { I: 5, M: 21, P: 21, A: 0, C: 5, T: 3, S: 34 }, tutup: true, rank: [7, 52], rankDept: [2, 5], rankTim: [1, 8], kg: 86 },
-    '2027-Q1': { mentah: { I: 8, M: 21, P: 21, A: 0, C: 8, T: 8, S: 34 }, tutup: true, rank: [4, 55], rankDept: [1, 5], rankTim: [1, 8], kg: 112 },
-    '2027-Q2': { mentah: { I: 5, M: 13, P: 34, A: 0, C: 8, T: 5, S: 34 }, tutup: true, rank: [6, 55], rankDept: [2, 5], rankTim: [1, 8], kg: 97 },
-    '2027-Q3': { mentah: { I: 3, M: 8, P: 13, A: 0, C: 5, T: 3, S: 21 }, tutup: false, rank: [12, 55], rankDept: [3, 5], rankTim: [2, 8], kg: 41 },
+    '2026-Q4': { mentah: { I: 5, M: 21, P: 21, A: 0, C: 5, T: 3, S: 34 }, tutup: true, rank: [7, 52], rankDept: [2, 5], rankTim: [1, 8], kg: 86, project: 4, mitra: 2, penerima: 120 },
+    '2027-Q1': { mentah: { I: 8, M: 21, P: 21, A: 0, C: 8, T: 8, S: 34 }, tutup: true, rank: [4, 55], rankDept: [1, 5], rankTim: [1, 8], kg: 112, project: 5, mitra: 3, penerima: 156 },
+    '2027-Q2': { mentah: { I: 5, M: 13, P: 34, A: 0, C: 8, T: 5, S: 34 }, tutup: true, rank: [6, 55], rankDept: [2, 5], rankTim: [1, 8], kg: 97, project: 4, mitra: 1, penerima: 134 },
+    '2027-Q3': { mentah: { I: 3, M: 8, P: 13, A: 0, C: 5, T: 3, S: 21 }, tutup: false, rank: [12, 55], rankDept: [3, 5], rankTim: [2, 8], kg: 41, project: 2, mitra: 1, penerima: 58 },
   },
   dipertahankan: [['Relawan Food Rescue', '+34', 'hadir 6 kali'], ['Dokumentasi kegiatan', '+21', '7 laporan'], ['Konfirmasi tepat waktu', '+13', '9 kegiatan']],
   ditingkatkan: [['Koordinator kegiatan', '0', 'belum pernah memimpin'], ['Kemitraan baru', '+3', 'baru 1 mitra'], ['Hadir tanpa penugasan', '+2', 'bisa lebih sering']],
@@ -22,6 +22,9 @@ const MOCK = {
   atasan: { dari: 'Rizky Pratama, VP Social Impact', isi: 'Nadia konsisten hadir di Food Rescue dan rapi sekali soal dokumentasi. Triwulan depan coba ambil peran koordinator satu kegiatan ya, kami yakin kamu siap!' },
   yayasan: { dari: 'Perwakilan Yayasan', isi: 'Terima kasih sudah ikut menjaga pangan tetap sampai ke piring. Pertahankan semangatnya dan terus ajak teman-teman baru.' },
 };
+const FK = { co2: 2.483, rp: 136990, porsi: 0.25 }; // contoh: faktor dari Pengaturan, 1 porsi = 0,25 kg
+const nid = (n) => new Intl.NumberFormat('id-ID').format(Math.round(n));
+const dampak = (qs) => { const t = qs.reduce((a, q) => { const k = MOCK.kuartal[q]; a.project += k.project; a.mitra += k.mitra; a.penerima += k.penerima; a.kg += k.kg; return a; }, { project: 0, mitra: 0, penerima: 0, kg: 0 }); return { ...t, porsi: t.kg / FK.porsi, co2: t.kg * FK.co2, rp: t.kg * FK.rp }; };
 const f1 = (n) => (Math.round(n * 10) / 10).toFixed(1).replace('.', ',');
 const f2 = (n) => (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
 const hitung = (q) => {
@@ -74,6 +77,11 @@ export default async function (el) {
         <div class="rr-chips"><span>🏅 Peringkat <b>#${cur.rank[0]}</b> dari ${cur.rank[1]}</span><span>🏢 Departemen <b>#${cur.rankDept[0]}</b>/${cur.rankDept[1]}</span><span>👥 Tim <b>#${cur.rankTim[0]}</b>/${cur.rankTim[1]}</span></div></div>
       <div class="rr-hr"><div class="rr-ringw">${ringSvg(skor)}<div class="rr-ringc"><small>${annual ? 'IAR' : 'IQR'}</small><b>${f2(skor)}</b><small>dari 100</small></div></div>
         <div class="rr-lvl"><span class="rr-lem">${lv[1]}</span><div><b>${lv[2]}</b><small>${esc(lv[3])}</small></div></div></div></section>
+
+    ${(() => { const d = dampak(annual ? tutup : [st.q]), T = (e, n, u, l, c, pre = '') => `<div class="rr-dt" style="--c:${c}"><span class="rr-de">${e}</span><div class="rr-dn">${pre ? `<small>${pre}</small>` : ''}<b class="count" data-count="${nid(n)}">${nid(n)}</b>${u ? `<small>${u}</small>` : ''}</div><div class="rr-dl">${l}</div></div>`; return `<section class="rr-dampak"><div class="rr-dh"><h3>👣 Jejak Dampak</h3><p class="small">${annual ? 'Sepanjang tahun kepengurusan' : 'Selama kuartal ini'}, kamu ikut menghadirkan:</p></div><div class="rr-dg">
+      ${T('🍞', d.project, 'project', 'Project diikuti', '#2B6B5C')}${T('🤝', d.mitra, 'mitra', 'Partnership dijalin', '#5C8F82')}${T('🍱', d.porsi, 'porsi', 'Porsi diselamatkan', '#D98C5F')}${T('🧑‍🤝‍🧑', d.penerima, 'orang', 'Penerima manfaat', '#C9B76D')}
+      ${T('⚖️', d.kg, 'kg', 'Berat donasi pangan', '#7FA37A')}${T('🌍', d.co2, 'kg CO₂e', `Emisi dicegah · setara ± ${nid(d.co2 / 21)} pohon/tahun`, '#3E8E7E')}${T('💰', d.rp, '', 'Nilai pangan diselamatkan', '#B8923A', 'Rp')}</div>
+      <p class="rr-dn2">Hitungan kontribusi dari kegiatan yang kamu hadiri; emisi dan rupiah memakai faktor konversi Ruang Pangan (estimasi).</p></section>`; })()}
     ${annual ? `<section class="card rr-sec"><h3>🌤️ Pertumbuhan sepanjang tahun</h3><p class="small muted">IAR = rata-rata IQR kuartal yang sudah ditutup (${tutup.length} dari 4): ${tutup.map((q) => f2(hitung(q).iqr)).join(' + ')} ÷ ${tutup.length} = <b>${f2(iar)}</b>.</p>${trend(qs, '')}</section>` : ''}
     <section class="card rr-sec"><h3>🫙 Toples panen per perspective</h3><p class="small muted">Makin penuh toples, makin tinggi skor 0–100 (dibanding skor acuan). Skor akhir = jumlah bobot × skor tiap toples.</p>
       <div class="rr-jars">${jars}</div>
@@ -84,11 +92,12 @@ export default async function (el) {
       <section class="rr-box keep"><h3>🌳 Terus Dirawat</h3><small>Yang sudah subur, pertahankan!</small>${top.map((x) => `<div class="rr-it"><span>${x.em}</span><div><b>${esc(x.nama)}</b><small>skor ${f1(x.sk)}</small></div></div>`).join('')}<hr>${MOCK.dipertahankan.map(([a, p, k]) => `<div class="rr-var"><span>${esc(a)}<small>${esc(k)}</small></span><b>${esc(p)}</b></div>`).join('')}</section>
       <section class="rr-box grow"><h3>💧 Perlu Disiram</h3><small>Ladang yang masih haus perhatian.</small>${low.map((x) => `<div class="rr-it"><span>${x.em}</span><div><b>${esc(x.nama)}</b><small>skor ${f1(x.sk)}</small></div></div>`).join('')}<hr>${MOCK.ditingkatkan.map(([a, p, k]) => `<div class="rr-var"><span>${esc(a)}<small>${esc(k)}</small></span><b>${esc(p)}</b></div>`).join('')}</section>
       <section class="rr-box bug"><h3>🐛 Awas Hama</h3><small>Variabel pengurang poin.</small>${MOCK.dihindari.map(([a, n, p]) => `<div class="rr-var"><span>${esc(a)}<small>${esc(n)} kejadian</small></span><b class="neg">${esc(p)}</b></div>`).join('')}<div class="rr-var tot"><span>Total pengurang</span><b class="neg">−5</b></div><p class="small muted" style="margin:10px 0 0">Hama bisa diusir: hadir tepat waktu dan konfirmasi sebelum kegiatan. 💪</p></section></div>
-    <section class="card rr-sec"><h3>🧑‍🌾 Jejak aktivitas</h3><div class="rr-act">${MOCK.aktivitas.map(([e, l, v]) => `<div><span>${e}</span><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join('')}<div class="rr-kg"><span>🥕</span><b>${cur.kg} kg</b><small>pangan ikut terselamatkan</small></div></div></section>
+    <section class="card rr-sec"><h3>🧑‍🌾 Jejak aktivitas</h3><div class="rr-act">${MOCK.aktivitas.map(([e, l, v]) => `<div><span>${e}</span><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join('')}</div></section>
     <div class="rr-two"><section class="rr-note a"><div class="rr-pin">📌</div><h3>Catatan Atasan</h3><p>“${esc(MOCK.atasan.isi)}”</p><small>— ${esc(MOCK.atasan.dari)}</small></section>
       <section class="rr-note b"><div class="rr-pin">📌</div><h3>Catatan Yayasan</h3><p>“${esc(MOCK.yayasan.isi)}”</p><small>— ${esc(MOCK.yayasan.dari)}</small></section></div>
     ${annual ? '' : `<section class="card rr-sec"><h3>🌤️ Pertumbuhan antar kuartal</h3>${trend(qs, st.q)}</section>`}
     <p class="rr-foot">Dibuat dengan 💚 oleh Rangkulan · Ruang Pangan · Yayasan Harmoni Dampak Lestari Indonesia</p>`;
+    initCounters(body, { duration: 1400 });
     requestAnimationFrame(() => requestAnimationFrame(() => { body.querySelectorAll('.rr-fill').forEach((f) => { f.style.height = f.dataset.h + '%'; }); body.querySelectorAll('.rr-arc').forEach((a) => { a.style.strokeDashoffset = a.dataset.to; }); body.querySelectorAll('.rr-tbar i').forEach((i) => i.classList.add('go')); }));
   };
   el.querySelector('#rr-mode').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; st.mode = b.dataset.m; el.querySelectorAll('#rr-mode button').forEach((x) => x.classList.toggle('on', x === b)); el.querySelector('#rr-q').style.display = st.mode === 'IAR' ? 'none' : ''; draw(); };
