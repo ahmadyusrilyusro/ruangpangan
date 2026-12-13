@@ -1625,3 +1625,23 @@ test('Event: tujuh kategori dan konfirmasi Catalyst per angkatan masuk kuliah (t
   assert.equal((await call('POST', '/api/ag/respond', { src: 'kg', agenda_id: ok.body.id, answer: 'Hadir' })).status, 200);
   const r2 = (await row()).resp; assert.ok(r2.hadir.includes(a.name));
 });
+
+test('Event: peta anggota per angkatan di konfigurasi form', async () => {
+  cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const p = (await call('GET', '/api/kg/config?grp=event_internal')).body.peta; assert.deepEqual(Object.keys(p.angkatan), ['23', '24', '25', '26']); assert.ok(Array.isArray(p.lain) && Array.isArray(p.tanpa));
+  assert.equal((await call('GET', '/api/kg/config?grp=delegasi')).body.peta, null);
+});
+
+test('Event: Catalyst hanya angkatan 25, angkatan lain tidak bisa konfirmasi', async () => {
+  const DB = require('../server/db'); cookie = ''; await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
+  const org = await DB.q("SELECT name,member_no FROM org_members WHERE org='Ruang Pangan' AND period LIKE 'Aksanara%' AND status='Aktif' AND member_no IS NOT NULL"); const us = []; for (const o of org.slice(0, 5)) us.push({ ...o, ...(await DB.q1('SELECT id,username FROM users WHERE member_no=?', o.member_no)) });
+  const yrs = ['2025-08', '2023-08', '2024-08', '2026-08', null];
+  for (const [i, u] of us.entries()) { if (yrs[i]) await DB.run('INSERT INTO user_profiles(user_id,data,updated_at) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET data=excluded.data', u.id, JSON.stringify({ education: [{ jenjang: 'S1', mulai: yrs[i] }] }), '2026-12-01T00:00:00'); else await DB.run('DELETE FROM user_profiles WHERE user_id=?', u.id); }
+  const cfg = (await call('GET', '/api/kg/config?grp=event_internal')).body;
+  const mk = await call('POST', '/api/kg/agendas', { grp: 'event_internal', kategori: 'Ruang Pangan Catalyst', mode: 'konfirmatif', angkatan: ['25'], title: 'Catalyst 25', act_date: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), start_time: '09:00', coordinator: cfg.koordinator[0], members: [] }); assert.equal(mk.status, 201);
+  const res = [];
+  for (const [i, u] of us.entries()) { cookie = ''; await call('POST', '/api/auth/login', { username: u.username, password: 'bertumbuh' });
+    const row = (await call('GET', '/api/kg/agendas?grp=event_internal')).body.rows.find((x) => x.id === mk.body.id);
+    res.push([yrs[i], row.can_respond, (await call('POST', '/api/ag/respond', { src: 'kg', agenda_id: mk.body.id, answer: 'Hadir' })).status]); }
+  assert.deepEqual(res, [['2025-08', true, 200], ['2023-08', false, 403], ['2024-08', false, 403], ['2026-08', false, 403], [null, false, 403]]);
+});

@@ -73,7 +73,9 @@ module.exports = function kegiatanRouter({ WRITE, ADMIN, idem }) {
     await run('DELETE FROM kg_participants WHERE activity_id=?', id);
     for (const n of new Set([d.coordinator, ...d.members])) await run('INSERT INTO kg_participants(activity_id,name,assigned,hadir) VALUES(?,?,1,0)', id, n);
   }
-  r.get('/kg/config', async (req, res) => res.json({ kategori: req.query.grp === 'event_internal' ? KATEGORI : [], catalyst: CATALYST, angkatan: ANGKATAN, modes: modesOf(KEYS.includes(req.query.grp) ? req.query.grp : ''), can_manage: req.user.role === 'admin', can_add: await AKSES.canAdd(req.user, MENU_OF(KEYS.includes(req.query.grp) ? req.query.grp : 'event_internal')), people: await people(true), koordinator: await people(false) }));
+  async function petaAngkatan() { const co = await KF.cohorts(), all = (await KF.aksanaraInfo()).map((m) => m.name), by = (y) => co.filter((c) => c.yy === y).map((c) => c.name);
+    return { angkatan: Object.fromEntries(ANGKATAN.map((y) => [y, by(y)])), lain: co.filter((c) => !ANGKATAN.includes(c.yy)).map((c) => `${c.name} (${c.yy})`), tanpa: all.filter((n) => !co.some((c) => c.name === n)) }; }
+  r.get('/kg/config', async (req, res) => res.json({ peta: req.query.grp === 'event_internal' ? await petaAngkatan() : null, kategori: req.query.grp === 'event_internal' ? KATEGORI : [], catalyst: CATALYST, angkatan: ANGKATAN, modes: modesOf(KEYS.includes(req.query.grp) ? req.query.grp : ''), can_manage: req.user.role === 'admin', can_add: await AKSES.canAdd(req.user, MENU_OF(KEYS.includes(req.query.grp) ? req.query.grp : 'event_internal')), people: await people(true), koordinator: await people(false) }));
   r.get('/kg/agendas', async (req, res) => {
     const grp = grpOf(req.query.grp); const al = await FR.aliases(req.user);
     const rows = (await q("SELECT * FROM kg_activities WHERE grp=? AND status='Direncanakan' ORDER BY act_date, id", grp)).map(parse).map((g) => { const mine = al.has(g.coordinator) || g.members.some((m) => al.has(m)); return { ...g, mine, need_confirm: false, can_report: mine && g.act_date <= todayStr() }; });
