@@ -137,6 +137,7 @@ api.use(require('./presensi')({ ADMIN, idem }));
 api.use(require('./rapat')({ ADMIN, idem }));
 api.use(require('./formulir')({ WRITE, ADMIN, idem }));
 api.use(require('./konten')({ WRITE, ADMIN, idem }));
+require('./seed-konten-mnc'); // setelah modul konten: tabel konten_item dibuat di onInit-nya
 api.use(require('./innovative')());
 api.use(require('./kas')({ ADMIN, idem }));
 api.use(require('./bondong')({ ADMIN, idem }));

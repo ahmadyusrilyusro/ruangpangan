@@ -2,7 +2,7 @@ process.env.QR_OPEN_MENIT = '1440'; // tes lama membuka QR kapan saja; jendela 3
 'use strict';
 const os = require('os'), fs = require('fs'), path = require('path');
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-'));
-process.env.ADMIN_PASSWORD = 'rahasia123'; process.env.SEED_KEGIATAN_PR = '0'; process.env.PROFILE_LOCK = 'off'; process.env.SEED_SAMPLE_AGENDA = '0'; // dua agenda contoh diuji terpisah; kunci profil 100% hanya dinyalakan di tesnya sendiri
+process.env.ADMIN_PASSWORD = 'rahasia123'; process.env.SEED_KEGIATAN_PR = '0'; process.env.SEED_KONTEN_MNC = '0'; process.env.PROFILE_LOCK = 'off'; process.env.SEED_SAMPLE_AGENDA = '0'; // dua agenda contoh diuji terpisah; kunci profil 100% hanya dinyalakan di tesnya sendiri
 const test = require('node:test'); const assert = require('node:assert');
 const app = require('../server/index.js');
 let base, cookie = '';
@@ -564,7 +564,7 @@ test('kunci profil penuh: profil belum 100% hanya dapat membuka Profil (admin di
     assert.equal((await call('PUT', '/api/profile', { ...(await fullBody()), social: { email: '', linkedin: '', instagram: '' } })).status, 400);
     await call('POST', '/api/auth/login', { username: 'admin', password: 'rahasia123' });
     assert.equal((await call('GET', '/api/auth/me')).body.profile_lock, null, 'admin selalu bisa'); assert.equal((await call('GET', '/api/alumni')).status, 200);
-  } finally { process.env.SEED_KEGIATAN_PR = '0'; process.env.PROFILE_LOCK = 'off'; }
+  } finally { process.env.SEED_KEGIATAN_PR = '0'; process.env.SEED_KONTEN_MNC = '0'; process.env.PROFILE_LOCK = 'off'; }
 });
 
 test('akun untuk seluruh alumni + masuk memakai Nomor ID RP', async () => {

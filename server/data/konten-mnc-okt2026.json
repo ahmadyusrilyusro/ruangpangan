@@ -1,0 +1,927 @@
+[
+ {
+  "title": "MUG",
+  "jenis_id": "perlengkapan",
+  "bentuk": "non_video",
+  "ukuran": "4:5",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "RPA",
+  "tgl_akhir": "2026-10-10",
+  "stages": [
+   "plan",
+   "design",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "design": "Rizqiana Amaliya Putri"
+  },
+  "due": {
+   "design": "2026-10-10"
+  },
+  "selesai": {
+   "design": "2026-10-10",
+   "done": "2026-10-10"
+  },
+  "link": "https://canva.link/ohugj0g44oh31pd"
+ },
+ {
+  "title": "PPT RPA (1)",
+  "jenis_id": "perlengkapan",
+  "bentuk": "non_video",
+  "ukuran": "4:5",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "RPA",
+  "tgl_akhir": "2026-10-15",
+  "stages": [
+   "plan",
+   "design",
+   "done"
+  ],
+  "pic_utama": "Cahayassa Pratama",
+  "pic": {
+   "design": "Cahayassa Pratama"
+  },
+  "due": {
+   "design": "2026-10-15"
+  },
+  "selesai": {
+   "design": "2026-10-15",
+   "done": "2026-10-15"
+  },
+  "link": "https://canva.link/yce1i0cuq8zettg"
+ },
+ {
+  "title": "PPT RPA (2)",
+  "jenis_id": "perlengkapan",
+  "bentuk": "non_video",
+  "ukuran": "4:5",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "RPA",
+  "tgl_akhir": "2026-10-15",
+  "stages": [
+   "plan",
+   "design",
+   "done"
+  ],
+  "pic_utama": "M. Hanif Zaidil",
+  "pic": {
+   "design": "M. Hanif Zaidil"
+  },
+  "due": {
+   "design": "2026-10-15"
+  },
+  "selesai": {
+   "design": "2026-10-15",
+   "done": "2026-10-15"
+  },
+  "link": "https://canva.link/yce1i0cuq8zettg"
+ },
+ {
+  "title": "Poster RPA",
+  "jenis_id": "acara",
+  "bentuk": "non_video",
+  "ukuran": "4:5",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "RPA",
+  "tgl_akhir": "2026-10-08",
+  "stages": [
+   "plan",
+   "design",
+   "upload",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "design": "Ashwa Nur Afifah",
+   "upload": "Rizqiana Amaliya Putri"
+  },
+  "due": {
+   "design": "2026-10-08"
+  },
+  "selesai": {
+   "design": "2026-10-08",
+   "upload": "2026-10-08",
+   "done": "2026-10-08"
+  },
+  "link": "https://canva.link/"
+ },
+ {
+  "title": "Sertifikat mentor",
+  "jenis_id": "perlengkapan",
+  "bentuk": "non_video",
+  "ukuran": "4:5",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "RPA",
+  "tgl_akhir": "2026-10-18",
+  "stages": [
+   "plan",
+   "design",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "design": "Septi Uli Artha P."
+  },
+  "due": {
+   "design": "2026-10-18"
+  },
+  "selesai": {
+   "design": "2026-10-18",
+   "done": "2026-10-18"
+  },
+  "link": "https://canva.link/uydgqh9ds7hvpcv"
+ },
+ {
+  "title": "Sertifikat peserta",
+  "jenis_id": "perlengkapan",
+  "bentuk": "non_video",
+  "ukuran": "4:5",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "RPA",
+  "tgl_akhir": "2026-10-18",
+  "stages": [
+   "plan",
+   "design",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "design": "Septi Uli Artha P."
+  },
+  "due": {
+   "design": "2026-10-18"
+  },
+  "selesai": {
+   "design": "2026-10-18",
+   "done": "2026-10-18"
+  },
+  "link": "https://canva.link/krpew9np4bvbioo"
+ },
+ {
+  "title": "Aftermath RPA (1)",
+  "jenis_id": "lap_carousel",
+  "bentuk": "non_video",
+  "ukuran": "4:5",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "RPA",
+  "tgl_akhir": "2026-10-27",
+  "stages": [
+   "plan",
+   "script",
+   "design",
+   "upload",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "script": "Rizqiana Amaliya Putri",
+   "design": "Ashwa Nur Afifah",
+   "upload": "Rizqiana Amaliya Putri"
+  },
+  "due": {
+   "script": "2026-10-27",
+   "design": "2026-10-27"
+  },
+  "selesai": {
+   "script": "2026-10-27",
+   "design": "2026-10-27",
+   "upload": "2026-10-27",
+   "done": "2026-10-27"
+  },
+  "link": "https://canva.link/xfuq3j0lh11mod8"
+ },
+ {
+  "title": "Aftermath RPA (2)",
+  "jenis_id": "lap_carousel",
+  "bentuk": "non_video",
+  "ukuran": "4:5",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "RPA",
+  "tgl_akhir": "2026-10-27",
+  "stages": [
+   "plan",
+   "script",
+   "design",
+   "upload",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "script": "Rizqiana Amaliya Putri",
+   "design": "M. Hanif Zaidil",
+   "upload": "Rizqiana Amaliya Putri"
+  },
+  "due": {
+   "script": "2026-10-27",
+   "design": "2026-10-27"
+  },
+  "selesai": {
+   "script": "2026-10-27",
+   "design": "2026-10-27",
+   "upload": "2026-10-27",
+   "done": "2026-10-27"
+  },
+  "link": "https://canva.link/xfuq3j0lh11mod8"
+ },
+ {
+  "title": "Reels after event RPA",
+  "jenis_id": "lap_video",
+  "bentuk": "video",
+  "ukuran": "9:16",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "RPA",
+  "tgl_akhir": "2026-10-26",
+  "stages": [
+   "plan",
+   "script",
+   "design",
+   "upload",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "script": "Tiara Aprilia",
+   "design": "Rizqiana Amaliya Putri",
+   "upload": "Cahayassa Pratama"
+  },
+  "due": {
+   "script": "2026-10-26",
+   "design": "2026-10-26"
+  },
+  "selesai": {
+   "script": "2026-10-26",
+   "design": "2026-10-26",
+   "upload": "2026-10-26",
+   "done": "2026-10-26"
+  },
+  "link": "https://drive.google.com/drive/folders/1ZGNZJFM4FnUzSAwGfIy5kIdbd9dQ28Nu?usp=drive_link"
+ },
+ {
+  "title": "Sponsorship Bento Kopi",
+  "jenis_id": "lap_video",
+  "bentuk": "video",
+  "ukuran": "9:16",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "RPA",
+  "tgl_akhir": "2026-10-28",
+  "stages": [
+   "plan",
+   "script",
+   "design",
+   "upload",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "script": "Nashita Shafiyah",
+   "design": "Rizqiana Amaliya Putri",
+   "upload": "Cahayassa Pratama"
+  },
+  "due": {
+   "script": "2026-10-28",
+   "design": "2026-10-28"
+  },
+  "selesai": {
+   "script": "2026-10-28",
+   "design": "2026-10-28",
+   "upload": "2026-10-28",
+   "done": "2026-10-28"
+  },
+  "link": "https://drive.google.com/drive/folders/1ZGNZJFM4FnUzSAwGfIy5kIdbd9dQ28Nu?usp=drive_link"
+ },
+ {
+  "title": "Sponsorship Tama Store",
+  "jenis_id": "lap_video",
+  "bentuk": "video",
+  "ukuran": "9:16",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "RPA",
+  "tgl_akhir": "2026-10-28",
+  "stages": [
+   "plan",
+   "script",
+   "design",
+   "upload",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "script": "Cahayassa Pratama",
+   "design": "Rizqiana Amaliya Putri",
+   "upload": "Cahayassa Pratama"
+  },
+  "due": {
+   "script": "2026-10-28",
+   "design": "2026-10-28"
+  },
+  "selesai": {
+   "script": "2026-10-28",
+   "design": "2026-10-28",
+   "upload": "2026-10-28",
+   "done": "2026-10-28"
+  },
+  "link": "https://drive.google.com/drive/folders/1ZGNZJFM4FnUzSAwGfIy5kIdbd9dQ28Nu?usp=drive_link"
+ },
+ {
+  "title": "Bingkai live report CFD",
+  "jenis_id": "template",
+  "bentuk": "non_video",
+  "ukuran": "4:5",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "CFD",
+  "tgl_akhir": "2026-10-12",
+  "stages": [
+   "plan",
+   "design",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "design": "Nabila Hidayatullah"
+  },
+  "due": {
+   "design": "2026-10-12"
+  },
+  "selesai": {
+   "design": "2026-10-12",
+   "done": "2026-10-12"
+  },
+  "link": "https://canva.link/5s4on4rak08acwr"
+ },
+ {
+  "title": "Poster CFD",
+  "jenis_id": "acara",
+  "bentuk": "non_video",
+  "ukuran": "4:5",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "CFD",
+  "tgl_akhir": "2026-10-16",
+  "stages": [
+   "plan",
+   "design",
+   "upload",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "design": "Septi Uli Artha P.",
+   "upload": "Rizqiana Amaliya Putri"
+  },
+  "due": {
+   "design": "2026-10-16"
+  },
+  "selesai": {
+   "design": "2026-10-16",
+   "upload": "2026-10-16",
+   "done": "2026-10-16"
+  },
+  "link": "https://canva.link/cauww1c2waxzu0i"
+ },
+ {
+  "title": "Add yours CFD",
+  "jenis_id": "template",
+  "bentuk": "non_video",
+  "ukuran": "4:5",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "CFD",
+  "tgl_akhir": "2026-10-16",
+  "stages": [
+   "plan",
+   "design",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "design": "Nabila Hidayatullah"
+  },
+  "due": {
+   "design": "2026-10-16"
+  },
+  "selesai": {
+   "design": "2026-10-16",
+   "done": "2026-10-16"
+  },
+  "link": "https://canva.link/kc8mbmm8fffrzn9"
+ },
+ {
+  "title": "Aftermath CFD",
+  "jenis_id": "lap_carousel",
+  "bentuk": "non_video",
+  "ukuran": "4:5",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "CFD",
+  "tgl_akhir": "2026-10-23",
+  "stages": [
+   "plan",
+   "script",
+   "design",
+   "upload",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "script": "Nashita Shafiyah",
+   "design": "Nabila Hidayatullah",
+   "upload": "Rizqiana Amaliya Putri"
+  },
+  "due": {
+   "script": "2026-10-23",
+   "design": "2026-10-23"
+  },
+  "selesai": {
+   "script": "2026-10-23",
+   "design": "2026-10-23",
+   "upload": "2026-10-23",
+   "done": "2026-10-23"
+  },
+  "link": "https://canva.link/559wz4bg335qavu"
+ },
+ {
+  "title": "Reels after event CFD",
+  "jenis_id": "lap_video",
+  "bentuk": "video",
+  "ukuran": "9:16",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "CFD",
+  "tgl_akhir": "2026-10-21",
+  "stages": [
+   "plan",
+   "script",
+   "design",
+   "upload",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "script": "Abyan Arif Kurniawan",
+   "design": "Rizqiana Amaliya Putri",
+   "upload": "Cahayassa Pratama"
+  },
+  "due": {
+   "script": "2026-10-21",
+   "design": "2026-10-21"
+  },
+  "selesai": {
+   "script": "2026-10-21",
+   "design": "2026-10-21",
+   "upload": "2026-10-21",
+   "done": "2026-10-21"
+  },
+  "link": "https://drive.google.com/drive/folders/1aMiCZo8G6PO9uuYygJDgB5siXI1E7Q02?usp=drive_link"
+ },
+ {
+  "title": "Sponsorship Yakult",
+  "jenis_id": "lap_video",
+  "bentuk": "video",
+  "ukuran": "9:16",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "CFD",
+  "tgl_akhir": "2026-10-21",
+  "stages": [
+   "plan",
+   "script",
+   "design",
+   "upload",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "script": "Nashita Shafiyah",
+   "design": "Rizqiana Amaliya Putri",
+   "upload": "Cahayassa Pratama"
+  },
+  "due": {
+   "script": "2026-10-21",
+   "design": "2026-10-21"
+  },
+  "selesai": {
+   "script": "2026-10-21",
+   "design": "2026-10-21",
+   "upload": "2026-10-21",
+   "done": "2026-10-21"
+  },
+  "link": "https://drive.google.com/drive/folders/1aMiCZo8G6PO9uuYygJDgB5siXI1E7Q02?usp=drive_link"
+ },
+ {
+  "title": "Sponsorship Nutrifood",
+  "jenis_id": "lap_video",
+  "bentuk": "video",
+  "ukuran": "9:16",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "CFD",
+  "tgl_akhir": "2026-10-22",
+  "stages": [
+   "plan",
+   "script",
+   "design",
+   "upload",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "script": "Cahayassa Pratama",
+   "design": "Rizqiana Amaliya Putri",
+   "upload": "Cahayassa Pratama"
+  },
+  "due": {
+   "script": "2026-10-22",
+   "design": "2026-10-22"
+  },
+  "selesai": {
+   "script": "2026-10-22",
+   "design": "2026-10-22",
+   "upload": "2026-10-22",
+   "done": "2026-10-22"
+  },
+  "link": "https://drive.google.com/drive/folders/1aMiCZo8G6PO9uuYygJDgB5siXI1E7Q02?usp=drive_link"
+ },
+ {
+  "title": "Sponsorship Yunbie",
+  "jenis_id": "lap_video",
+  "bentuk": "video",
+  "ukuran": "9:16",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "CFD",
+  "tgl_akhir": "2026-10-23",
+  "stages": [
+   "plan",
+   "script",
+   "design",
+   "upload",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "script": "Tiara Aprilia",
+   "design": "Rizqiana Amaliya Putri",
+   "upload": "Cahayassa Pratama"
+  },
+  "due": {
+   "script": "2026-10-23",
+   "design": "2026-10-23"
+  },
+  "selesai": {
+   "script": "2026-10-23",
+   "design": "2026-10-23",
+   "upload": "2026-10-23",
+   "done": "2026-10-23"
+  },
+  "link": "https://drive.google.com/drive/folders/1aMiCZo8G6PO9uuYygJDgB5siXI1E7Q02?usp=drive_link"
+ },
+ {
+  "title": "flayer feeds",
+  "jenis_id": "acara",
+  "bentuk": "non_video",
+  "ukuran": "4:5",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "GTS",
+  "tgl_akhir": "2026-11-24",
+  "stages": [
+   "plan",
+   "design",
+   "upload",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "design": "Septi Uli Artha P.",
+   "upload": "Rizqiana Amaliya Putri"
+  },
+  "due": {
+   "design": "2026-11-24"
+  },
+  "selesai": {
+   "design": "2026-11-24",
+   "upload": "2026-11-24",
+   "done": "2026-11-24"
+  },
+  "link": "https://canva.link/wkwzufvexbozput"
+ },
+ {
+  "title": "banner",
+  "jenis_id": "acara",
+  "bentuk": "non_video",
+  "ukuran": "4:5",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "GTS",
+  "tgl_akhir": "2026-11-24",
+  "stages": [
+   "plan",
+   "design",
+   "upload",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "design": "Septi Uli Artha P."
+  },
+  "due": {
+   "design": "2026-11-24"
+  },
+  "selesai": {
+   "design": "2026-11-24",
+   "done": "2026-11-24"
+  },
+  "link": "https://canva.link/7zvo706j88rbjls"
+ },
+ {
+  "title": "live report",
+  "jenis_id": "template",
+  "bentuk": "non_video",
+  "ukuran": "4:5",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "GTS",
+  "tgl_akhir": "2026-11-24",
+  "stages": [
+   "plan",
+   "design",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "design": "Septi Uli Artha P."
+  },
+  "due": {
+   "design": "2026-11-24"
+  },
+  "selesai": {
+   "design": "2026-11-24",
+   "done": "2026-11-24"
+  },
+  "link": "https://canva.link/u51zfun0qlxentd"
+ },
+ {
+  "title": "aftermath (1)",
+  "jenis_id": "lap_carousel",
+  "bentuk": "non_video",
+  "ukuran": "4:5",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "GTS",
+  "tgl_akhir": "2026-11-27",
+  "stages": [
+   "plan",
+   "script",
+   "design",
+   "upload",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "script": "Rizqiana Amaliya Putri",
+   "design": "Ashwa Nur Afifah",
+   "upload": "Cahayassa Pratama"
+  },
+  "due": {
+   "script": "2026-11-27",
+   "design": "2026-11-27"
+  },
+  "selesai": {
+   "script": "2026-11-27",
+   "design": "2026-11-27",
+   "upload": "2026-11-27",
+   "done": "2026-11-27"
+  },
+  "link": "https://canva.link/28bryjr21qe16pm"
+ },
+ {
+  "title": "aftermath (2)",
+  "jenis_id": "lap_carousel",
+  "bentuk": "non_video",
+  "ukuran": "4:5",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "GTS",
+  "tgl_akhir": "2026-11-27",
+  "stages": [
+   "plan",
+   "script",
+   "design",
+   "upload",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "script": "Rizqiana Amaliya Putri",
+   "design": "M. Hanif Zaidil",
+   "upload": "Cahayassa Pratama"
+  },
+  "due": {
+   "script": "2026-11-27",
+   "design": "2026-11-27"
+  },
+  "selesai": {
+   "script": "2026-11-27",
+   "design": "2026-11-27",
+   "upload": "2026-11-27",
+   "done": "2026-11-27"
+  },
+  "link": "https://canva.link/28bryjr21qe16pm"
+ },
+ {
+  "title": "reels recap",
+  "jenis_id": "lap_video",
+  "bentuk": "video",
+  "ukuran": "9:16",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "GTS",
+  "tgl_akhir": "2026-11-27",
+  "stages": [
+   "plan",
+   "script",
+   "design",
+   "upload",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "script": "Nashita Shafiyah",
+   "design": "Rizqiana Amaliya Putri",
+   "upload": "Cahayassa Pratama"
+  },
+  "due": {
+   "script": "2026-11-27",
+   "design": "2026-11-27"
+  },
+  "selesai": {
+   "script": "2026-11-27",
+   "design": "2026-11-27",
+   "upload": "2026-11-27",
+   "done": "2026-11-27"
+  },
+  "link": "https://www.instagram.com/ruangpangan.id/reel/DgZ32Hzyh26/"
+ },
+ {
+  "title": "banner (1)",
+  "jenis_id": "acara",
+  "bentuk": "non_video",
+  "ukuran": "4:5",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": null,
+  "tgl_akhir": "2026-11-24",
+  "stages": [
+   "plan",
+   "design",
+   "upload",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "design": "Rizqiana Amaliya Putri"
+  },
+  "due": {
+   "design": "2026-11-24"
+  },
+  "selesai": {
+   "design": "2026-11-24",
+   "done": "2026-11-24"
+  },
+  "link": "https://canva.link/tyew3yzl04n3yqz"
+ },
+ {
+  "title": "banner (2)",
+  "jenis_id": "acara",
+  "bentuk": "non_video",
+  "ukuran": "4:5",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": null,
+  "tgl_akhir": "2026-11-24",
+  "stages": [
+   "plan",
+   "design",
+   "upload",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "design": "M. Hanif Zaidil"
+  },
+  "due": {
+   "design": "2026-11-24"
+  },
+  "selesai": {
+   "design": "2026-11-24",
+   "done": "2026-11-24"
+  },
+  "link": "https://canva.link/tyew3yzl04n3yqz"
+ },
+ {
+  "title": "flayer feeds",
+  "jenis_id": "acara",
+  "bentuk": "non_video",
+  "ukuran": "4:5",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "OFD",
+  "tgl_akhir": "2026-11-24",
+  "stages": [
+   "plan",
+   "design",
+   "upload",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "design": "Nabila Hidayatullah",
+   "upload": "Rizqiana Amaliya Putri"
+  },
+  "due": {
+   "design": "2026-11-24"
+  },
+  "selesai": {
+   "design": "2026-11-24",
+   "upload": "2026-11-24",
+   "done": "2026-11-24"
+  },
+  "link": "https://canva.link/p6fclfduyowtg7s"
+ },
+ {
+  "title": "aftermath",
+  "jenis_id": "lap_carousel",
+  "bentuk": "non_video",
+  "ukuran": "4:5",
+  "platforms": [
+   "Instagram"
+  ],
+  "proyek": "OFD",
+  "tgl_akhir": "2026-11-30",
+  "stages": [
+   "plan",
+   "script",
+   "design",
+   "upload",
+   "done"
+  ],
+  "pic_utama": "Rizqiana Amaliya Putri",
+  "pic": {
+   "script": "Rizqiana Amaliya Putri",
+   "design": "M. Hanif Zaidil",
+   "upload": "Cahayassa Pratama"
+  },
+  "due": {
+   "script": "2026-11-30",
+   "design": "2026-11-30"
+  },
+  "selesai": {
+   "script": "2026-11-30",
+   "design": "2026-11-30",
+   "upload": "2026-11-30",
+   "done": "2026-11-30"
+  },
+  "link": "https://canva.link/dhk3602u4idptqv"
+ }
+]
