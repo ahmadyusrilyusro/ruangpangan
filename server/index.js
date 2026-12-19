@@ -135,6 +135,7 @@ require('./seed-kegiatan-pr'); // setelah modul kegiatan: tabel sudah dibuat (ur
 api.use(require('./akademik')({ WRITE, ADMIN, idem }));
 api.use(require('./presensi')({ ADMIN, idem }));
 api.use(require('./rapat')({ ADMIN, idem }));
+require('./seed-tmd'); // setelah modul kegiatan dan rapat (tabel dibuat di onInit masing-masing)
 api.use(require('./formulir')({ WRITE, ADMIN, idem }));
 api.use(require('./konten')({ WRITE, ADMIN, idem }));
 require('./seed-konten-mnc'); // setelah modul konten: tabel konten_item dibuat di onInit-nya
