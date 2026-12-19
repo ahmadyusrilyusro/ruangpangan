@@ -131,6 +131,7 @@ api.use(require('./impacts')());
 api.use(require('./akses').router({ ADMIN }));
 api.use(require('./foodrescue')({ WRITE, ADMIN, idem }));
 api.use(require('./kegiatan')({ WRITE, ADMIN, idem }));
+require('./seed-kegiatan-pr'); // setelah modul kegiatan: tabel sudah dibuat (urutan onInit)
 api.use(require('./akademik')({ WRITE, ADMIN, idem }));
 api.use(require('./presensi')({ ADMIN, idem }));
 api.use(require('./rapat')({ ADMIN, idem }));
